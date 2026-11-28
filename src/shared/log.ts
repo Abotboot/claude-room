@@ -22,6 +22,7 @@ const TEXT: Partial<Record<RoomEventKind, (e: RoomEvent) => string>> = {
   subagent_stop: () => 'Helper finished and left',
   stop: () => 'Finished the task',
   compact: () => 'Compacting memory',
+  teammate_idle: () => 'Idle, resting on the sofa',
 };
 
 /** Returns null for events too noisy to log (e.g. every tool end). */

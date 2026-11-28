@@ -52,6 +52,7 @@ const DOT: Record<Agent['status'], string> = {
   idle: '',
   done: '',
   leaving: '',
+  lounging: '',
 };
 
 export class Sidebar {

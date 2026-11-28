@@ -1,6 +1,7 @@
 import type { Activity } from './labels';
 
-export type AgentStatus = 'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving';
+export type AgentStatus =
+  'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving' | 'lounging';
 
 export interface Agent {
   readonly id: string;

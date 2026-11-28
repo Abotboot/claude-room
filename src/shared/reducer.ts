@@ -14,13 +14,14 @@ const THINKING: Activity = { kind: 'thinking', label: 'Thinking…' };
 const READY: Activity = { kind: 'resting', label: 'Ready for the next task' };
 const DONE: Activity = { kind: 'resting', label: 'Done! Coffee time' };
 const COMPACTING: Activity = { kind: 'resting', label: 'Compacting memory…' };
+const LOUNGING: Activity = { kind: 'resting', label: 'Idle, resting on the sofa' };
 const STARTING: Activity = { kind: 'thinking', label: 'Starting a task' };
 
 export function createRoom(deskCount = DEFAULT_DESKS): RoomState {
   return { agents: {}, bossQueue: [], deskCount };
 }
 
-const agentKey = (e: RoomEvent): string =>
+export const agentKey = (e: RoomEvent): string =>
   e.agentId ? `${e.sessionId}:${e.agentId}` : e.sessionId;
 
 function freeDesk(state: RoomState): number {
@@ -101,6 +102,8 @@ function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
       return back({ status: 'done', activity: DONE });
     case 'compact':
       return back({ status: 'break', activity: COMPACTING });
+    case 'teammate_idle':
+      return back({ status: 'lounging', activity: LOUNGING });
     default:
       return null;
   }

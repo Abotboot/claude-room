@@ -56,6 +56,7 @@ async function boot(): Promise<void> {
       sidebar.setState(s);
     },
     onLog: (entries) => sidebar.addLog(entries),
+    onNote: (note) => director.sendNote(note),
     onStatus: (s) => sidebar.setStatus(s),
   };
 

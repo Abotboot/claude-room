@@ -88,6 +88,25 @@ const DESCRIBERS: Record<string, Describer> = {
   TodoWrite: () => ({ kind: 'planning', label: 'Updating todo list' }),
 };
 DESCRIBERS.Agent = DESCRIBERS.Task as Describer;
+DESCRIBERS.SendMessage = (i) => {
+  const to = messageTarget(i);
+  return { kind: 'delegating', label: to === '*' ? 'Note to the team' : `Note to ${to}` };
+};
+
+const DELEGATION_TOOLS = new Set(['Task', 'Agent']);
+
+/** SendMessage names its recipient in `recipient` (or older `to`); no name means a broadcast. */
+function messageTarget(input: Input): string {
+  return str(input, 'recipient') ?? str(input, 'to') ?? '*';
+}
+
+/** Who a note-like tool call is addressed to, or null when the tool sends no note. */
+export function noteRecipient(tool: string, rawInput: unknown): string | null {
+  const input: Input = rawInput && typeof rawInput === 'object' ? (rawInput as Input) : {};
+  if (tool === 'SendMessage') return truncate(messageTarget(input));
+  if (DELEGATION_TOOLS.has(tool)) return truncate(str(input, 'subagent_type') ?? 'helper');
+  return null;
+}
 
 export function describeTool(tool: string, rawInput: unknown): Activity {
   const input: Input = rawInput && typeof rawInput === 'object' ? (rawInput as Input) : {};

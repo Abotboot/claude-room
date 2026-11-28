@@ -76,6 +76,7 @@ describe('wantFor', () => {
     [{ status: 'error' }, 'seat', 'error'],
     [{ status: 'done' }, 'sofa', 'rest'],
     [{ status: 'break' }, 'coffee', 'coffee'],
+    [{ status: 'lounging' }, 'sofa', 'nap'],
     [{ status: 'idle' }, 'seat', 'sit-idle'],
     [{ activity: { kind: 'reading', label: '' } }, 'bookshelf', 'read'],
     [{ activity: { kind: 'searching', label: '' } }, 'bookshelf', 'read'],

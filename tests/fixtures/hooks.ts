@@ -72,6 +72,24 @@ export const hooks = {
   subStop: { ...base, hook_event_name: 'SubagentStop', agent_id: 'agent-a1' },
   stop: { ...base, hook_event_name: 'Stop', stop_hook_active: false },
   compact: { ...base, hook_event_name: 'PreCompact', trigger: 'auto' },
+  teammateIdle: {
+    ...base,
+    hook_event_name: 'TeammateIdle',
+    teammate_name: 'researcher',
+    team_name: 'shop-team',
+  },
+  sendMessage: {
+    ...base,
+    hook_event_name: 'PreToolUse',
+    tool_name: 'SendMessage',
+    tool_input: { type: 'message', recipient: 'researcher', content: 'Can you check the API?' },
+  },
+  taskStart: {
+    ...base,
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Task',
+    tool_input: { description: 'Review auth', subagent_type: 'code-reviewer', prompt: 'review' },
+  },
 } as const;
 
 export const withSession = <T extends object>(payload: T, session_id: string, cwd = base.cwd) => ({

@@ -145,6 +145,20 @@ describe('reduce', () => {
     expect(s.agents['sess-1']?.status).toBe('leaving');
   });
 
+  it('an idle teammate lounges on the sofa until the next prompt', () => {
+    const s = run([hooks.editStart, hooks.teammateIdle]);
+    expect(s.agents['sess-1']).toMatchObject({
+      status: 'lounging',
+      activity: { kind: 'resting', label: 'Idle, resting on the sofa' },
+    });
+    expect(run([hooks.prompt], s).agents['sess-1']?.status).toBe('working');
+  });
+
+  it('an idle teammate leaves the boss queue', () => {
+    const s = run([hooks.permission, hooks.teammateIdle]);
+    expect(s.bossQueue).toEqual([]);
+  });
+
   it('unknown events change nothing', () => {
     const s0 = run([hooks.sessionStart]);
     const s1 = reduce(s0, ev({ ...hooks.stop, hook_event_name: 'FutureHook' }));

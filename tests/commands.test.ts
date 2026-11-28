@@ -78,7 +78,7 @@ describe('cli commands', () => {
     await install(flags());
     await uninstall(flags());
     expect(read()).toEqual({});
-    expect(logs.join('\n')).toMatch(/Removed 12/);
+    expect(logs.join('\n')).toMatch(/Removed 13/);
   });
 
   it('doctor reports the setup', async () => {

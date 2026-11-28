@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { toRoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
+import { noteFor, type Note } from '../shared/notes';
 import { createRoom, reduce, tick } from '../shared/reducer';
 import type { RoomState } from '../shared/state';
 import { serveStatic } from './static';
@@ -31,7 +32,8 @@ export interface RoomServer {
 export type ServerMessage =
   | { type: 'hello'; state: RoomState; log: LogEntry[] }
   | { type: 'state'; state: RoomState }
-  | { type: 'event'; entry: LogEntry };
+  | { type: 'event'; entry: LogEntry }
+  | { type: 'note'; note: Note };
 
 class BodyTooLarge extends Error {}
 
@@ -94,6 +96,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       log = [...log.slice(-(LOG_LIMIT - 1)), entry];
       broadcast({ type: 'event', entry });
     }
+    const note = noteFor(event, state);
+    if (note) broadcast({ type: 'note', note });
     send(res, 204);
   }
 

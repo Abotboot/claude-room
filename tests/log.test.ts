@@ -22,6 +22,8 @@ describe('toLogEntry', () => {
     [hooks.subStop, 'Helper finished and left'],
     [hooks.stop, 'Finished the task'],
     [hooks.compact, 'Compacting memory'],
+    [hooks.teammateIdle, 'Idle, resting on the sofa'],
+    [hooks.sendMessage, 'Note to researcher'],
   ])('%#', (payload, text) => {
     expect(entry(payload)?.text).toBe(text);
   });

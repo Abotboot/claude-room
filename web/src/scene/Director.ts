@@ -1,11 +1,14 @@
 import { Container } from 'pixi.js';
+import type { Note } from '../../../src/shared/notes';
 import type { RoomState } from '../../../src/shared/state';
 import { Character } from './Character';
+import { childrenOf } from './links';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
 import type { Office } from './Office';
 import { findPath } from './pathfinding';
 import type { SpriteSet } from './sprites';
 import { assignTargets, type Target } from './targets';
+import { TeamLayer } from './TeamLayer';
 
 /** Minimum time at a spot before a non-urgent move, so quick tool calls don't cause jitter. */
 const DWELL_MS = 1_500;
@@ -20,6 +23,8 @@ export class Director {
   private state: RoomState | null = null;
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
+  private readonly team = new TeamLayer();
+  private hovered: string | null = null;
 
   constructor(
     private readonly actors: Container,
@@ -28,6 +33,7 @@ export class Director {
     private readonly sprites: SpriteSet,
   ) {
     for (const front of office.deskFronts) actors.addChild(front);
+    bubbles.addChildAt(this.team, 0);
   }
 
   sync(state: RoomState): void {
@@ -43,6 +49,11 @@ export class Director {
           char.pose = target.pose;
           char.seated = target.seated;
         }
+        const id = agent.id;
+        char.on('pointerover', () => (this.hovered = id));
+        char.on('pointerout', () => {
+          if (this.hovered === id) this.hovered = null;
+        });
         this.chars.set(agent.id, char);
         this.actors.addChild(char);
         this.bubbles.addChild(char.bubble);
@@ -61,6 +72,7 @@ export class Director {
         char.destroy({ children: true });
         this.chars.delete(id);
         this.committed.delete(id);
+        if (this.hovered === id) this.hovered = null;
         continue;
       }
       const head = char.headPoint;
@@ -68,6 +80,26 @@ export class Director {
       char.bubble.alpha = char.alpha;
     }
     this.updateMonitors();
+    this.team.update(dtMs);
+    this.drawLinks();
+  }
+
+  /** A paper plane from sender to recipient, or to the door when the recipient isn't here. */
+  sendNote(note: Note): void {
+    const from = this.chars.get(note.fromId);
+    if (!from) return;
+    const to = note.toId ? this.chars.get(note.toId) : undefined;
+    const door = { x: LAYOUT.door.x, y: LAYOUT.door.y - 40 };
+    this.team.send(from.chestPoint, () => (to && !to.destroyed ? to.chestPoint : door));
+  }
+
+  private drawLinks(): void {
+    const parent = this.hovered ? this.chars.get(this.hovered) : undefined;
+    if (!parent || !this.state || !this.hovered) return this.team.drawLinks(null, []);
+    const kids = childrenOf(this.state, this.hovered)
+      .map((id) => this.chars.get(id)?.chestPoint)
+      .filter((p): p is Point => p !== undefined);
+    this.team.drawLinks(parent.chestPoint, kids);
   }
 
   /** Read-only view of every character, used by the end-to-end tests (`?test`). */

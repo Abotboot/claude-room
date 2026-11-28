@@ -1,5 +1,6 @@
 import { toRoomEvent } from '../../../src/shared/events';
 import { toLogEntry } from '../../../src/shared/log';
+import { noteFor } from '../../../src/shared/notes';
 import { createRoom, reduce, tick } from '../../../src/shared/reducer';
 import type { RoomState } from '../../../src/shared/state';
 import type { FeedHandlers } from './socket';
@@ -29,6 +30,7 @@ const STEPS: Array<(s: string, cwd: string) => Payload> = [
     tool_input: { command: 'npm install jose' },
   }),
   (s, cwd) => ({ session_id: s, cwd, hook_event_name: 'PostToolUse', tool_name: 'Bash' }),
+  (s, cwd) => tool(s, cwd, 'Task', { description: 'Review auth', subagent_type: 'code-reviewer' }),
   (s, cwd) => ({
     session_id: s,
     cwd,
@@ -40,6 +42,7 @@ const STEPS: Array<(s: string, cwd: string) => Payload> = [
     ...tool(s, cwd, 'Read', { file_path: `${cwd}/src/auth/auth.service.ts` }),
     agent_id: `${s}-r`,
   }),
+  (s, cwd) => tool(s, cwd, 'SendMessage', { recipient: 'code-reviewer', content: 'Check JWT' }),
   (s, cwd) => tool(s, cwd, 'Edit', { file_path: `${cwd}/src/app.module.ts` }),
   (s, cwd) => ({
     session_id: s,
@@ -51,6 +54,7 @@ const STEPS: Array<(s: string, cwd: string) => Payload> = [
   (s, cwd) => ({ session_id: s, cwd, hook_event_name: 'SubagentStop', agent_id: `${s}-r` }),
   (s, cwd) => tool(s, cwd, 'Bash', { command: 'git commit -m "fix: rotate refresh tokens"' }),
   (s, cwd) => ({ session_id: s, cwd, hook_event_name: 'Stop' }),
+  (s, cwd) => ({ session_id: s, cwd, hook_event_name: 'TeammateIdle', teammate_name: 'dev' }),
 ];
 
 function tool(s: string, cwd: string, name: string, input: Payload): Payload {
@@ -69,6 +73,8 @@ export function startDemo(handlers: FeedHandlers): () => void {
     handlers.onState(state);
     const entry = toLogEntry(event, state);
     if (entry) handlers.onLog([entry]);
+    const note = noteFor(event, state);
+    if (note) handlers.onNote(note);
   };
 
   PROJECTS.forEach((cwd, i) => {

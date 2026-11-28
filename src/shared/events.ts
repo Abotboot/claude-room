@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { baseName, describeTool, truncate, type Activity } from './labels';
+import { baseName, describeTool, noteRecipient, truncate, type Activity } from './labels';
 
 /** Loose schema: Claude Code adds fields over time, so we only require what we use. */
 export const HookPayloadSchema = z
@@ -14,6 +14,7 @@ export const HookPayloadSchema = z
     agent_type: z.string().max(200).optional(),
     message: z.string().max(10_000).optional(),
     notification_type: z.string().max(100).optional(),
+    teammate_name: z.string().max(200).optional(),
   })
   .passthrough();
 
@@ -32,6 +33,7 @@ export type RoomEventKind =
   | 'subagent_stop'
   | 'stop'
   | 'compact'
+  | 'teammate_idle'
   | 'unknown';
 
 export interface RoomEvent {
@@ -44,6 +46,8 @@ export interface RoomEvent {
   readonly project: string;
   readonly activity: Activity | null;
   readonly message: string | null;
+  /** Who a note (SendMessage, Task/Agent delegation) is addressed to; '*' for everyone. */
+  readonly recipient: string | null;
   readonly at: number;
 }
 
@@ -59,6 +63,7 @@ const SIMPLE_KINDS: Record<string, RoomEventKind> = {
   SubagentStop: 'subagent_stop',
   Stop: 'stop',
   PreCompact: 'compact',
+  TeammateIdle: 'teammate_idle',
 };
 
 function notificationKind(p: HookPayload): RoomEventKind {
@@ -82,6 +87,8 @@ function kindOf(p: HookPayload): RoomEventKind {
 }
 
 function messageOf(kind: RoomEventKind, p: HookPayload, activity: Activity | null): string | null {
+  if (kind === 'teammate_idle')
+    return p.teammate_name ? `${truncate(p.teammate_name)} is idle` : 'Teammate is idle';
   if (kind !== 'needs_boss') return p.message ? truncate(p.message, 120) : null;
   if (p.message) return truncate(p.message, 120);
   if (!activity) return 'I have a question';
@@ -106,6 +113,8 @@ export function toRoomEvent(raw: unknown, now: number): RoomEvent | null {
     project: cwd ? baseName(cwd) : 'unknown',
     activity,
     message: messageOf(kind, p, activity),
+    recipient:
+      kind === 'tool_start' && p.tool_name ? noteRecipient(p.tool_name, p.tool_input) : null,
     at: now,
   };
 }

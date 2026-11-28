@@ -1,4 +1,4 @@
-import { Container, Sprite, Text, type Texture } from 'pixi.js';
+import { Container, Rectangle, Sprite, Text, type Texture } from 'pixi.js';
 import type { Agent } from '../../../src/shared/state';
 import { Bubble, type BubbleStyle } from './Bubble';
 import { LAYOUT, type Point } from './layout';
@@ -12,6 +12,8 @@ const ASK_TAP_MS = 30_000;
 const ASK_SLEEP_MS = 120_000;
 const REST_SLEEP_MS = 45_000;
 const CELEBRATE_MS = 1_800;
+/** An idle teammate looks around on the sofa for a moment before dozing off. */
+const NAP_DOZE_MS = 6_000;
 
 const STILL_ANIM: Record<Pose, AnimName> = {
   'sit-type': 'sit_typing',
@@ -23,6 +25,7 @@ const STILL_ANIM: Record<Pose, AnimName> = {
   plan: 'look_window',
   ask: 'asking',
   rest: 'idle',
+  nap: 'sleeping',
   coffee: 'coffee',
   error: 'error',
   leave: 'idle',
@@ -82,6 +85,10 @@ export class Character extends Container {
     this.addChild(this.body, this.shirt, this.nameTag);
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
+    // Hover target (the Director draws links to subagents while hovered).
+    this.eventMode = 'static';
+    this.cursor = 'pointer';
+    this.hitArea = new Rectangle(-20, -88, 40, 88);
     this.setAnim('idle');
   }
 
@@ -96,6 +103,11 @@ export class Character extends Container {
   /** Bubble anchor in world space (the Director draws bubbles on a layer above everything). */
   get headPoint(): Point {
     return { x: this.x, y: this.y + this.drop - (this.agent.parentId ? 72 : 86) };
+  }
+
+  /** Middle of the body in world space, where "works for" links attach. */
+  get chestPoint(): Point {
+    return { x: this.x, y: this.y + this.drop - (this.agent.parentId ? 34 : 44) };
   }
 
   walk(path: Point[]): void {
@@ -168,6 +180,7 @@ export class Character extends Container {
     }
     if (this.pose === 'rest' && Date.now() - this.agent.updatedAt > REST_SLEEP_MS)
       return 'sleeping';
+    if (this.pose === 'nap' && Date.now() - this.agent.updatedAt < NAP_DOZE_MS) return 'idle';
     if (this.pose === 'leave') return 'walk_up';
     return STILL_ANIM[this.pose];
   }
