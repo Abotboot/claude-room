@@ -11,13 +11,17 @@ import type { RoomState } from '../shared/state';
 import { handleConfigPut } from './config-api';
 import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
-import { isLocalHost, isLocalOrigin, readJson, send } from './http';
+import { readJson, send } from './http';
+import { createLanAccess, type LanOptions, type Viewer } from './lan-access';
+import { forPhone } from './phone-feed';
+import { privateState } from '../shared/privacy';
 import { serveStatic } from './static';
 import { createTranscriptTailer, type TranscriptTailer } from './transcript-tailer';
 import type { EventStore } from './store/types';
 
 export const DEFAULT_PORT = 4777;
 const LOG_LIMIT = 200;
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 export interface RoomServerOptions {
   port?: number;
   host?: string;
@@ -32,10 +36,13 @@ export interface RoomServerOptions {
   store?: EventStore | null;
   /** Where per-project character settings are saved; null/undefined keeps them in memory. */
   configFile?: string | null;
+  /** Phone view on the same Wi-Fi (`--lan`): token-gated, read-only, always private. Off when omitted. */
+  lan?: LanOptions | null;
 }
 
 export interface RoomServer {
   readonly port: number;
+  readonly host: string;
   getState(): RoomState;
   getConfig(): RoomConfig;
   close(): Promise<void>;
@@ -49,13 +56,17 @@ export type ServerMessage =
   | { type: 'config'; config: RoomConfig };
 
 export async function startServer(opts: RoomServerOptions = {}): Promise<RoomServer> {
+  const host = opts.host ?? '127.0.0.1';
+  if (!LOOPBACK_HOSTS.has(host) && !opts.lan)
+    throw new Error('Listening beyond this computer needs the --lan access gate');
+  const access = createLanAccess(opts.lan ?? null);
   const now = opts.now ?? Date.now;
   const limit = opts.maxBodyBytes ?? 1_000_000;
   let state = createRoom();
   let log: LogEntry[] = [];
   const configFile = opts.configFile ?? null;
   let config = configFile ? loadConfig(configFile) : emptyConfig();
-  const clients = new Set<WebSocket>();
+  const clients = new Map<WebSocket, Viewer>();
   const store = opts.store ?? null;
   let storeWarned = false;
 
@@ -79,9 +90,15 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     send(res, 200, { from: q.from, to: q.to, events, truncated });
   };
 
+  const encode = (msg: ServerMessage, viewer: Viewer) =>
+    JSON.stringify(viewer === 'phone' ? forPhone(msg) : msg);
   const broadcast = (msg: ServerMessage) => {
-    const data = JSON.stringify(msg);
-    for (const c of clients) if (c.readyState === c.OPEN) c.send(data);
+    const data: Partial<Record<Viewer, string>> = {};
+    for (const [c, viewer] of clients) {
+      if (c.readyState !== c.OPEN) continue;
+      data[viewer] ??= encode(msg, viewer);
+      c.send(data[viewer]);
+    }
   };
 
   const setState = (next: RoomState) => {
@@ -126,7 +143,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   };
 
   const server = createServer((req, res) => {
-    if (!isLocalHost(req)) return send(res, 403, { error: 'forbidden host' });
+    const viewer = access.http(req, res);
+    if (!viewer) return;
     const url = req.url ?? '/';
     const fail = () => send(res, 500, { error: 'internal error' });
     if (req.method === 'POST' && url === '/event') return void handleEvent(req, res).catch(fail);
@@ -136,7 +154,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (url === '/health') {
       return send(res, 200, { ok: true, name: 'claude-room', version: opts.version ?? 'dev' });
     }
-    if (url === '/api/state') return send(res, 200, state);
+    if (url === '/api/state')
+      return send(res, 200, viewer === 'phone' ? privateState(state) : state);
     if (url === '/api/config') return send(res, 200, config);
     if (url === '/api/events' || url.startsWith('/api/events?')) {
       try {
@@ -151,14 +170,15 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
 
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', (req, socket, head) => {
-    if (!req.url?.startsWith('/ws') || !isLocalHost(req) || !isLocalOrigin(req)) {
+    const viewer = req.url?.startsWith('/ws') ? access.upgrade(req) : null;
+    if (!viewer) {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
-      clients.add(ws);
+      clients.set(ws, viewer);
       ws.on('close', () => clients.delete(ws));
-      ws.send(JSON.stringify({ type: 'hello', state, log, config } satisfies ServerMessage));
+      ws.send(encode({ type: 'hello', state, log, config }, viewer));
     });
   });
 
@@ -167,18 +187,19 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(opts.port ?? DEFAULT_PORT, opts.host ?? '127.0.0.1', () => resolve());
+    server.listen(opts.port ?? DEFAULT_PORT, host, () => resolve());
   });
 
   return {
     port: (server.address() as AddressInfo).port,
+    host: (server.address() as AddressInfo).address,
     getState: () => state,
     getConfig: () => config,
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(timer);
         tailer?.close();
-        for (const c of clients) c.terminate();
+        for (const c of clients.keys()) c.terminate();
         wss.close();
         server.close(() => resolve());
       }),

@@ -13,6 +13,7 @@ const flags = (patch: Partial<Flags> = {}): Flags => ({
   project: false,
   open: false,
   port: 1,
+  lan: false,
   ...patch,
 });
 let home = '';
@@ -101,6 +102,14 @@ describe('cli commands', () => {
     await start(flags({ port: server.port }), 'test');
     await server.close();
     expect(logs.join('\n')).toMatch(/already running/);
+  });
+
+  it('start --lan says to restart when a local-only office already runs', async () => {
+    await install(flags());
+    const server = await startServer({ port: 0 });
+    await start(flags({ port: server.port, lan: true }), 'test');
+    await server.close();
+    expect(logs.join('\n')).toMatch(/--lan/);
   });
 
   it('start explains a busy port used by something else', async () => {

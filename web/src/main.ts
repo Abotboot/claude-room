@@ -23,6 +23,7 @@ import { CostToday } from './ui/costToday';
 import { applyViewMode } from './ui/kiosk';
 import { bindMetersToggle } from './ui/meters';
 import { bindFxToggle } from './ui/fxToggle';
+import { phoneView } from './ui/phone';
 import { bindPrivacyToggle } from './ui/privacy';
 import { loadRoom, saveRoom } from './ui/room-choice';
 import { RoomPicker } from './ui/rooms';
@@ -41,6 +42,8 @@ async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const view = parseViewMode(location.search);
   applyViewMode(view);
+  const phone = phoneView(location.hostname, location.search);
+  document.body.classList.toggle('phone', phone.phone);
   const app = new Application();
   const [sprites] = await Promise.all([
     loadSprites(),
@@ -147,7 +150,7 @@ async function boot(): Promise<void> {
     monitor.refresh();
     showState(shownState);
     sidebar.setLog(viewLog(shownLog));
-  });
+  }, phone.forcePrivacy);
   const replay = new ReplayMode({
     showState: (s, at) => {
       sidebar.setNow(() => at);
@@ -204,7 +207,8 @@ async function boot(): Promise<void> {
   }
   if (demo) startDemo(handlers);
   else connectLive(handlers);
-  if (params.has('replay')) void replay.enter();
+  // Phones have no event history (the server keeps it to this computer).
+  if (params.has('replay') && !phone.phone) void replay.enter();
 
   app.ticker.add((t) => {
     office.update(t.deltaMS);

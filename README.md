@@ -36,9 +36,23 @@ Click the gear under the office to give each project a display name, a shirt col
 hat. Settings are saved in `~/.claude-room/config.json` (or `$CLAUDE_ROOM_HOME`), so every
 browser tab shows the same office and updates live.
 
+## Phone view (same Wi-Fi)
+
+Off by default. To see who is waiting at the boss desk from your phone:
+
+```bash
+npx claude-room --lan
+```
+
+It prints a one-time link and a QR code. Scan it on a phone on the same Wi-Fi. The link
+works once and gives that phone a session cookie; every other device on the network is
+turned away. Phones get a read-only, mobile layout (agents and the boss queue first, the
+office below) with privacy mode always on, and cannot approve, post events, edit settings
+or read the replay history. Without `--lan` the server only listens on `127.0.0.1`.
+
 ## Privacy
 
-- Runs only on your machine and listens on `127.0.0.1`.
+- Runs only on your machine and listens on `127.0.0.1` (unless you opt in with `--lan`).
 - No telemetry, no accounts, no network calls besides your own browser to localhost.
 - The hook never prints anything and always exits 0, so it can't change what Claude does.
 - Room events (not your prompts or file contents) are kept for 30 days in
