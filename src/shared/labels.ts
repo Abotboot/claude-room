@@ -53,16 +53,18 @@ const hostOf = (url: string | null): string | null => {
   }
 };
 
-const mcpLabel = (tool: string): string => {
-  // mcp__<server>__<tool>; server may carry a "claude_ai_" connector prefix.
-  const [, server = 'mcp', ...rest] = tool.split('__');
-  // Strip connector prefixes: claude_ai_<Name> and plugin_<plugin>_<server>.
-  const name = server
+/** Server name of an mcp__<server>__<tool> name, without connector prefixes ('' if missing). */
+export const mcpServerName = (tool: string): string =>
+  (tool.split('__')[1] ?? '')
+    // Strip connector prefixes: claude_ai_<Name> and plugin_<plugin>_<server>.
     .replace(/^claude_ai_/, '')
     .replace(/^plugin_[^_]+_/, '')
-    .replace(/_/g, ' ');
-  const action = rest.join(' ').replace(/[_-]/g, ' ');
-  return `${name}: ${action}`;
+    .replace(/_/g, ' ')
+    .trim();
+
+const mcpLabel = (tool: string): string => {
+  const action = tool.split('__').slice(2).join(' ').replace(/[_-]/g, ' ');
+  return `${mcpServerName(tool) || 'mcp'}: ${action}`;
 };
 
 type Describer = (input: Input) => Omit<Activity, 'tool'>;

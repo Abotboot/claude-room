@@ -37,6 +37,7 @@ const agent = (id: string, status: AgentStatus): Agent => ({
   model: null,
   usage: null,
   todos: [],
+  effect: null,
 });
 
 const room = (agents: Agent[], bossQueue: string[] = []): RoomState => ({

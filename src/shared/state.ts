@@ -1,9 +1,17 @@
 import type { ToolDetail } from './detail';
+import type { EffectKind } from './celebrations';
 import type { Activity } from './labels';
 import type { AgentUsage } from './transcript-meta';
 import type { Todo } from './todos';
 
 export type AgentStatus = 'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving';
+
+/** The latest celebration or courier for an agent; `at` tells the client when it happened. */
+export interface AgentEffect {
+  readonly kind: EffectKind;
+  readonly label: string | null;
+  readonly at: number;
+}
 
 export interface Agent {
   readonly id: string;
@@ -27,6 +35,7 @@ export interface Agent {
   readonly usage: AgentUsage | null;
   /** The agent's own task list (TodoWrite / Task tools, hooks or transcript), newest version. */
   readonly todos: readonly Todo[];
+  readonly effect: AgentEffect | null;
 }
 
 export interface RoomState {

@@ -98,6 +98,7 @@ const agent = (id: string, model: string | null, output: number | null): Agent =
   usage:
     output === null ? null : { input: 0, output, cacheRead: 0, cacheWrite: 0, contextTokens: 0 },
   todos: [],
+  effect: null,
 });
 
 describe('costsOf', () => {

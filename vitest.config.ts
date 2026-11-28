@@ -16,6 +16,7 @@ export default defineConfig({
         'web/src/monitor/view.ts',
         'web/src/scene/energy.ts',
         'web/src/ui/sidebar-meta.ts',
+        'web/src/scene/fx.ts',
         'web/src/audio/cues.ts',
         'web/src/audio/lofi.ts',
         'web/src/audio/prefs.ts',

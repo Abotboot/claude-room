@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { extractDetail, type ToolDetail } from './detail';
+import { effectFor, type RoomEffect, type ToolPhase } from './celebrations';
 import { baseName, describeTool, truncate, type Activity } from './labels';
 import { todoChangeFor, type TodoChange } from './todos';
 
@@ -51,6 +52,8 @@ export interface RoomEvent {
   readonly todos: TodoChange | null;
   /** Capped, redacted code/command for the monitor zoom (tool starts and permission asks). */
   readonly detail: ToolDetail | null;
+  /** Celebration or courier to show for this event (see celebrations.ts). */
+  readonly effect: RoomEffect | null;
   readonly at: number;
 }
 
@@ -96,6 +99,17 @@ function messageOf(kind: RoomEventKind, p: HookPayload, activity: Activity | nul
   return `Can I ${verb}: ${activity.label}?`;
 }
 
+const PHASE: Partial<Record<RoomEventKind, ToolPhase>> = {
+  tool_start: 'start',
+  tool_end: 'end',
+  tool_fail: 'fail',
+};
+
+function effectOf(kind: RoomEventKind, p: HookPayload): RoomEffect | null {
+  const phase = PHASE[kind];
+  return phase && p.tool_name ? effectFor(phase, p.tool_name, p.tool_input) : null;
+}
+
 /** Which transcript a hook payload points at. The path is untrusted: the reader must guard it. */
 export function transcriptRef(raw: unknown): { sessionId: string; path: string } | null {
   const parsed = HookPayloadSchema.safeParse(raw);
@@ -131,6 +145,7 @@ export function toRoomEvent(raw: unknown, now: number): RoomEvent | null {
     message: messageOf(kind, p, activity),
     todos: kind === 'tool_start' && p.tool_name ? todoChangeFor(p.tool_name, p.tool_input) : null,
     detail,
+    effect: effectOf(kind, p),
     at: now,
   };
 }

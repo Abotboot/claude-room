@@ -25,6 +25,18 @@ export const ANIMS = {
 } as const;
 
 export type AnimName = keyof typeof ANIMS;
+
+/** Row order of the courier sheet (32×48 frames, 6 columns). */
+export const COURIER_ANIMS = {
+  idle: { row: 0, frames: 4, fps: 3 },
+  walk_down: { row: 1, frames: 6, fps: 10 },
+  walk_left: { row: 2, frames: 6, fps: 10 },
+  walk_right: { row: 3, frames: 6, fps: 10 },
+  walk_up: { row: 4, frames: 6, fps: 10 },
+  drop_off: { row: 5, frames: 6, fps: 6 },
+} as const;
+export type CourierAnim = keyof typeof COURIER_ANIMS;
+export type CourierFrames = Readonly<Record<CourierAnim, readonly Texture[]>>;
 export type Frames = Readonly<Record<AnimName, readonly Texture[]>>;
 export type { HatName };
 
@@ -33,6 +45,7 @@ export interface SpriteSet {
   readonly agentMask: Frames;
   readonly junior: Frames;
   readonly hats: Readonly<Record<HatName, Frames>>;
+  readonly courier: CourierFrames;
   readonly frameW: number;
   readonly frameH: number;
   readonly juniorH: number;
@@ -41,16 +54,27 @@ export interface SpriteSet {
 
 const BASE = './assets';
 
-function slice(source: TextureSource, w: number, h: number): Frames {
-  const out = {} as Record<AnimName, Texture[]>;
-  for (const [name, a] of Object.entries(ANIMS) as Array<[AnimName, (typeof ANIMS)[AnimName]]>) {
-    out[name] = Array.from(
-      { length: a.frames },
-      (_, i) => new Texture({ source, frame: new Rectangle(i * w, a.row * h, w, h) }),
-    );
-  }
-  return out;
+type Rows = Readonly<Record<string, { readonly row: number; readonly frames: number }>>;
+
+function sliceRows<K extends string>(
+  source: TextureSource,
+  rows: Rows,
+  w: number,
+  h: number,
+): Record<K, Texture[]> {
+  return Object.fromEntries(
+    Object.entries(rows).map(([name, a]) => [
+      name,
+      Array.from(
+        { length: a.frames },
+        (_, i) => new Texture({ source, frame: new Rectangle(i * w, a.row * h, w, h) }),
+      ),
+    ]),
+  ) as Record<K, Texture[]>;
 }
+
+const slice = (source: TextureSource, w: number, h: number): Frames =>
+  sliceRows<AnimName>(source, ANIMS, w, h);
 
 async function load(path: string): Promise<Texture> {
   const tex = await Assets.load<Texture>(`${BASE}/${path}`);
@@ -59,13 +83,14 @@ async function load(path: string): Promise<Texture> {
 }
 
 export async function loadSprites(): Promise<SpriteSet> {
-  const [agent, mask, junior, crown, cap, headband, evening, night] = await Promise.all([
+  const [agent, mask, junior, crown, cap, headband, courier, evening, night] = await Promise.all([
     load('sprites/agent-neutral.png'),
     load('sprites/agent-mask.png'),
     load('sprites/junior.png'),
     load('sprites/hat-crown.png'),
     load('sprites/hat-cap.png'),
     load('sprites/hat-headband.png'),
+    load('sprites/courier.png'),
     load('office-evening.png'),
     load('office-night.png'),
   ]);
@@ -81,6 +106,7 @@ export async function loadSprites(): Promise<SpriteSet> {
       cap: slice(cap.source, W, H),
       headband: slice(headband.source, W, H),
     },
+    courier: sliceRows<CourierAnim>(courier.source, COURIER_ANIMS, W, H),
     frameW: W,
     frameH: H,
     juniorH: JH,

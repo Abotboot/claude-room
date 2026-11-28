@@ -17,6 +17,7 @@ import { WaitNotifier } from './ui/bell';
 import { CostToday } from './ui/costToday';
 import { applyViewMode } from './ui/kiosk';
 import { bindMetersToggle } from './ui/meters';
+import { bindFxToggle } from './ui/fxToggle';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Sidebar } from './ui/sidebar';
 import { Selection, taskAgent, wallAgent } from './ui/selection';
@@ -84,6 +85,8 @@ async function boot(): Promise<void> {
     if (agent) monitor.open(agent);
   };
   const director = new Director(actors, bubbles, office, sprites, pick);
+  world.addChildAt(director.fx.layer, world.getChildIndex(bubbles));
+  bindFxToggle((on) => director.fx.setEnabled(on));
   office.setBackdrop(!view.overlay);
   const sidebar = new Sidebar(select);
   const notifier = new WaitNotifier();

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EFFECT_KINDS } from './celebrations';
 import type { RoomEvent } from './events';
 import { MAX_TODOS, MAX_TODO_TEXT, type TodoChange } from './todos';
 
@@ -35,6 +36,11 @@ const ACTIVITY_KINDS = [
   'resting',
   'other',
 ] as const;
+
+const EffectSchema = z.object({
+  kind: z.enum(EFFECT_KINDS),
+  label: z.string().max(100).nullable(),
+});
 
 const ActivitySchema = z.object({
   kind: z.enum(ACTIVITY_KINDS),
@@ -74,6 +80,10 @@ export const StoredEventSchema = z.object({
   message: z.string().max(10_000).nullable(),
   /** Absent in events stored before the todo whiteboard existed. */
   todos: TodoChangeSchema.nullable().optional(),
+  // Events stored before effects existed have no field: treat as none.
+  effect: EffectSchema.nullable()
+    .optional()
+    .transform((v) => v ?? null),
   at: z.number().int().nonnegative(),
 });
 

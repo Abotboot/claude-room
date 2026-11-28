@@ -57,6 +57,7 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     model: null,
     usage: null,
     todos: [],
+    effect: null,
   };
 }
 
@@ -148,7 +149,8 @@ export function reduce(state: RoomState, e: RoomEvent): RoomState {
   const patch = patchFor(e, agent);
   if (!patch) return state;
 
-  const next: Agent = { ...agent, ...patch, updatedAt: e.at };
+  const effect = e.effect ? { ...e.effect, at: e.at } : agent.effect;
+  const next: Agent = { ...agent, ...patch, effect, updatedAt: e.at };
   const placed = withAgent(state, next);
   return next.status === 'asking' ? joinQueue(placed, id) : leaveQueue(placed, id);
 }

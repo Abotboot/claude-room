@@ -33,6 +33,7 @@ const agent = (id: string, over: Partial<Agent> = {}): Agent => ({
   model: null,
   usage: null,
   todos: [],
+  effect: null,
   ...over,
 });
 
