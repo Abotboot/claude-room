@@ -646,21 +646,15 @@ body.overlay .stage {
 }
 
 .room-tabs {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  top: 12px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  pointer-events: none;
 }
 .room-tabs[hidden],
 .rooms-overview[hidden] {
   display: none;
 }
 .room-tabs button {
-  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -672,7 +666,7 @@ body.overlay .stage {
   background: rgba(28, 23, 21, 0.88);
   color: var(--text);
   cursor: pointer;
-  max-width: 220px;
+  max-width: 100%;
 }
 .room-tabs button span {
   overflow: hidden;
