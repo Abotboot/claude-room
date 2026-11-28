@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner-1280x640.png" alt="Claude Room: watch your AI agents work" width="800"></p>
+
 # Claude Room
 
 Watch your Claude Code agents work as tiny pixel office workers.
@@ -42,4 +44,4 @@ pnpm test && pnpm lint && pnpm typecheck
 
 ## License
 
-MIT
+MIT for the code. Fonts (JetBrains Mono, Pixelify Sans) are under the SIL Open Font License, see `web/public/assets/fonts/LICENSE-fonts.txt`.

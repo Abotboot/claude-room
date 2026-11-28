@@ -3,45 +3,92 @@ import { C } from './palette';
 
 export type BubbleStyle = 'normal' | 'ask' | 'error' | 'done';
 
-const BORDER: Record<BubbleStyle, number> = {
-  normal: C.bubbleLine,
+const FONT = "'Pixelify Sans', 'JetBrains Mono', monospace";
+const ACCENT: Record<BubbleStyle, number> = {
+  normal: C.ink,
   ask: C.ask,
   error: C.error,
-  done: 0x27ae60,
+  done: C.ok,
 };
 
-/** Speech bubble that only re-renders when its text or style changes. */
+/** Speech bubble in the design's style: cream card, dark 2px border, hard shadow, name + text. */
 export class Bubble extends Container {
   private readonly bg = new Graphics();
-  private readonly textNode = new Text({
+  private readonly nameText = new Text({
     text: '',
-    resolution: 4,
-    style: { fontFamily: 'Menlo, Consolas, monospace', fontSize: 9, fill: C.text },
+    resolution: 3,
+    style: { fontFamily: FONT, fontSize: 11, fill: C.inkSoft },
   });
-  private current = '';
+  private readonly bodyText = new Text({
+    text: '',
+    resolution: 3,
+    style: { fontFamily: FONT, fontSize: 14, fill: C.ink },
+  });
+  private readonly badge = new Container();
+  private key = '';
+  private t = 0;
 
   constructor() {
     super();
-    this.addChild(this.bg, this.textNode);
+    const mark = new Text({
+      text: '?',
+      resolution: 3,
+      style: { fontFamily: FONT, fontSize: 20, fill: C.cream },
+    });
+    mark.anchor.set(0.5);
+    const box = new Graphics()
+      .rect(-13, -13, 30, 30)
+      .fill({ color: C.ink, alpha: 0.35 })
+      .rect(-16, -16, 30, 30)
+      .fill(C.ink)
+      .rect(-14, -14, 26, 26)
+      .fill(C.ask);
+    mark.position.set(-1, -1);
+    this.badge.addChild(box, mark);
+    this.addChild(this.bg, this.nameText, this.bodyText, this.badge);
   }
 
-  show(text: string | null, style: BubbleStyle): void {
-    const key = `${style}|${text ?? ''}`;
-    if (key === this.current) return;
-    this.current = key;
-    this.visible = !!text;
-    if (!text) return;
-    const prefix = style === 'ask' ? '? ' : style === 'error' ? '! ' : '';
-    this.textNode.text = prefix + text;
-    const w = Math.ceil(this.textNode.width) + 10;
-    const h = 15;
-    this.textNode.position.set(-w / 2 + 5, -h - 4 + 2);
+  show(name: string, text: string | null, style: BubbleStyle): void {
+    const key = `${name}|${text ?? ''}|${style}`;
+    if (key === this.key) return;
+    this.key = key;
+    this.badge.visible = style === 'ask';
+    const caption = style === 'ask' ? `${name} asks` : name;
+    this.nameText.text = caption;
+    this.bodyText.text = text ?? '';
+    this.bodyText.visible = !!text;
+    const padX = 8;
+    const w = Math.ceil(Math.max(this.nameText.width, text ? this.bodyText.width : 0)) + padX * 2;
+    const h = text ? 38 : 22;
+    const top = -h - 12;
+    const left = -Math.round(w / 2);
+    this.nameText.position.set(left + padX, top + 4);
+    this.bodyText.position.set(left + padX, top + 18);
+    const border = ACCENT[style];
     this.bg
       .clear()
-      .roundRect(-w / 2, -h - 5, w, h, 4)
-      .fill(C.bubble)
-      .stroke({ color: BORDER[style], width: style === 'ask' ? 2 : 1 })
-      .poly([-4, -5, 4, -5, 0, 0])
-      .fill(C.bubble);
+      .rect(left + 3, top + 3, w, h)
+      .fill({ color: C.ink, alpha: 0.35 })
+      .rect(left - 2, top - 2, w + 4, h + 4)
+      .fill(style === 'normal' ? C.ink : border)
+      .rect(left, top, w, h)
+      .fill(C.cream)
+      // pixel tail
+      .rect(-5, top + h, 10, 4)
+      .fill(style === 'normal' ? C.ink : border)
+      .rect(-3, top + h, 6, 2)
+      .fill(C.cream)
+      .rect(-2, top + h + 4, 4, 4)
+      .fill(style === 'normal' ? C.ink : border);
+    if (style === 'ask') this.badge.position.set(0, top - 26);
+  }
+
+  tick(dtMs: number): void {
+    this.t += dtMs;
+    if (!this.badge.visible) return;
+    const phase = (this.t % 1200) / 1200;
+    const s = Math.sin(phase * Math.PI);
+    this.badge.scale.set(1 + 0.12 * s);
+    this.badge.pivot.y = 4 * s;
   }
 }

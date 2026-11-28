@@ -4,17 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Claude Room</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23d97757'/><rect x='5' y='4' width='6' height='9' fill='%23fffaf2'/><circle cx='9.5' cy='9' r='.8' fill='%23d97757'/></svg>"
-    />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./logo-192.png" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <main class="app">
       <section class="stage" aria-label="Animated office">
         <div id="canvas"></div>
-        <div id="empty" class="empty">
+        <div id="empty" class="empty" hidden>
           <h2>The office is empty</h2>
           <p>Start or use <b>Claude Code</b> in any project. Your agents will walk in here.</p>
           <p class="hint">
@@ -22,21 +21,50 @@
             Just looking? <a href="?demo">Open the demo</a>
           </p>
         </div>
+        <div class="controls" role="group" aria-label="Lighting">
+          <div class="seg">
+            <button type="button" data-theme="auto">Auto</button>
+            <button type="button" data-theme="evening">Evening</button>
+            <button type="button" data-theme="night">Night</button>
+          </div>
+        </div>
       </section>
       <aside class="sidebar">
         <header>
           <div class="brand">
-            <span class="logo"></span>Claude Room <span id="status" class="status">…</span>
+            <img src="./logo.svg" alt="" width="32" height="32" />
+            <div>
+              <h1>Claude Room</h1>
+              <div class="sub">
+                <span id="clock"></span> · <span id="status" class="status">connecting</span>
+              </div>
+            </div>
           </div>
-          <div id="counters" class="counters">Connecting…</div>
+          <div class="chips">
+            <span class="chip"
+              ><i class="dot ok"></i><span id="count-working">0</span> working</span
+            >
+            <span id="chip-waiting" class="chip ask"
+              ><i class="dot askc"></i><span id="count-waiting">0</span> waiting for you</span
+            >
+          </div>
         </header>
-        <section id="queue-box" class="queue-box" hidden>
-          <h3>Waiting for you</h3>
-          <ul id="queue"></ul>
-          <p class="tip">Answer them in their Claude Code terminal.</p>
+        <section id="queue-box" class="queue-card" hidden>
+          <div class="queue-head">
+            <span>BOSS QUEUE · <span id="queue-pos"></span></span
+            ><span id="queue-wait" class="mono"></span>
+          </div>
+          <div id="queue-who" class="queue-who"></div>
+          <div id="queue-question" class="queue-q"></div>
+          <div class="queue-tip">Answer it in that agent's Claude Code terminal.</div>
+          <ul id="queue-rest" class="queue-rest"></ul>
+        </section>
+        <section class="room">
+          <h3>IN THE ROOM · <span id="room-count">0</span></h3>
+          <ul id="room"></ul>
         </section>
         <section class="activity">
-          <h3>Activity</h3>
+          <h3>ACTIVITY</h3>
           <ul id="log"></ul>
         </section>
       </aside>

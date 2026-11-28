@@ -2,7 +2,7 @@ import type { RoomEvent } from './events';
 import type { Activity } from './labels';
 import type { Agent, RoomState } from './state';
 
-export const DEFAULT_DESKS = 8;
+export const DEFAULT_DESKS = 6;
 /** How long a leaving agent stays so the client can animate the exit. */
 export const LEAVE_MS = 5_000;
 /** No events for this long → agent is shown as idle. */

@@ -1,5 +1,5 @@
 import type { Agent, RoomState } from '../../../src/shared/state';
-import type { Layout, SpotKind, Tile } from './layout';
+import type { Layout, Point, SpotKind } from './layout';
 
 export type Pose =
   | 'sit-type'
@@ -16,7 +16,9 @@ export type Pose =
   | 'leave';
 
 export interface Target {
-  readonly tile: Tile;
+  readonly point: Point;
+  /** Seated poses are drawn lower, behind the desk. */
+  readonly seated: boolean;
   readonly pose: Pose;
   /** Urgent targets (boss, leaving) interrupt the current one right away. */
   readonly urgent: boolean;
@@ -58,7 +60,7 @@ export function wantFor(agent: Agent): Want {
   }
 }
 
-const tileKey = (t: Tile) => `${t.x},${t.y}`;
+const pointKey = (t: Point) => `${t.x},${t.y}`;
 
 /** Decide where every agent should stand, without two agents sharing a spot. */
 export function assignTargets(state: RoomState, layout: Layout): Map<string, Target> {
@@ -68,30 +70,31 @@ export function assignTargets(state: RoomState, layout: Layout): Map<string, Tar
     (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id),
   );
 
-  const pick = (spots: readonly Tile[], fallback: Tile): Tile => {
-    const free = spots.find((s) => !taken.has(tileKey(s)));
+  const pick = (spots: readonly Point[], fallback: Point): Point => {
+    const free = spots.find((s) => !taken.has(pointKey(s)));
     return free ?? fallback;
   };
 
   // Seats and queue first: they are fixed per agent.
-  const queueTile = (a: Agent): Tile => {
+  const queuePoint = (a: Agent): Point => {
     const i = state.bossQueue.indexOf(a.id);
     return layout.queue[Math.max(0, i)] ?? layout.queue[layout.queue.length - 1] ?? layout.door;
   };
 
   for (const a of agents) {
     const want = wantFor(a);
-    let tile: Tile;
-    if (want.place === 'door') tile = layout.door;
-    else if (want.place === 'queue') tile = queueTile(a);
-    else if (want.place === 'seat') {
-      const desk = layout.desks[a.deskIndex];
-      tile = desk ? desk.seat : pick(layout.spots.lounge, layout.door);
-    } else tile = pick(layout.spots[want.place], pick(layout.spots.lounge, layout.door));
-    if (want.place !== 'door') taken.add(tileKey(tile));
+    const desk = layout.desks[a.deskIndex];
+    let point: Point;
+    if (want.place === 'door') point = layout.door;
+    else if (want.place === 'queue') point = queuePoint(a);
+    else if (want.place === 'seat')
+      point = desk ? desk.chair : pick(layout.spots.lounge, layout.door);
+    else point = pick(layout.spots[want.place], pick(layout.spots.lounge, layout.door));
+    if (want.place !== 'door') taken.add(pointKey(point));
     result.set(a.id, {
-      tile,
+      point,
       pose: want.pose,
+      seated: want.place === 'seat' && !!desk && want.pose.startsWith('sit'),
       urgent: want.place === 'queue' || want.place === 'door',
     });
   }

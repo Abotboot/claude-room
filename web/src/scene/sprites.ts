@@ -1,0 +1,92 @@
+import { Assets, Rectangle, Texture, type TextureSource } from 'pixi.js';
+
+/** Row order of every character sheet (see design: "one row per animation"). */
+export const ANIMS = {
+  idle: { row: 0, frames: 4, fps: 3 },
+  walk_down: { row: 1, frames: 6, fps: 10 },
+  walk_left: { row: 2, frames: 6, fps: 10 },
+  walk_right: { row: 3, frames: 6, fps: 10 },
+  walk_up: { row: 4, frames: 6, fps: 10 },
+  sit_typing: { row: 5, frames: 4, fps: 8 },
+  reading: { row: 6, frames: 4, fps: 3 },
+  at_terminal: { row: 7, frames: 4, fps: 6 },
+  look_window: { row: 8, frames: 4, fps: 2 },
+  asking: { row: 9, frames: 4, fps: 4 },
+  foot_tap: { row: 10, frames: 4, fps: 6 },
+  sleeping: { row: 11, frames: 4, fps: 2 },
+  coffee: { row: 12, frames: 6, fps: 4 },
+  celebrate: { row: 13, frames: 6, fps: 8 },
+  error: { row: 14, frames: 6, fps: 6 },
+  carry_down: { row: 15, frames: 6, fps: 10 },
+  carry_left: { row: 16, frames: 6, fps: 10 },
+  carry_right: { row: 17, frames: 6, fps: 10 },
+  carry_up: { row: 18, frames: 6, fps: 10 },
+} as const;
+
+export type AnimName = keyof typeof ANIMS;
+export type Frames = Readonly<Record<AnimName, readonly Texture[]>>;
+export type HatName = 'crown' | 'cap' | 'headband';
+
+export interface SpriteSet {
+  readonly agent: Frames;
+  readonly agentMask: Frames;
+  readonly junior: Frames;
+  readonly hats: Readonly<Record<HatName, Frames>>;
+  readonly frameW: number;
+  readonly frameH: number;
+  readonly juniorH: number;
+  readonly office: { readonly evening: Texture; readonly night: Texture };
+}
+
+const BASE = './assets';
+
+function slice(source: TextureSource, w: number, h: number): Frames {
+  const out = {} as Record<AnimName, Texture[]>;
+  for (const [name, a] of Object.entries(ANIMS) as Array<[AnimName, (typeof ANIMS)[AnimName]]>) {
+    out[name] = Array.from(
+      { length: a.frames },
+      (_, i) => new Texture({ source, frame: new Rectangle(i * w, a.row * h, w, h) }),
+    );
+  }
+  return out;
+}
+
+async function load(path: string): Promise<Texture> {
+  const tex = await Assets.load<Texture>(`${BASE}/${path}`);
+  tex.source.scaleMode = 'nearest';
+  return tex;
+}
+
+export async function loadSprites(): Promise<SpriteSet> {
+  const [agent, mask, junior, crown, cap, headband, evening, night] = await Promise.all([
+    load('sprites/agent-neutral.png'),
+    load('sprites/agent-mask.png'),
+    load('sprites/junior.png'),
+    load('sprites/hat-crown.png'),
+    load('sprites/hat-cap.png'),
+    load('sprites/hat-headband.png'),
+    load('office-evening.png'),
+    load('office-night.png'),
+  ]);
+  const W = 32;
+  const H = 48;
+  const JH = 40;
+  return {
+    agent: slice(agent.source, W, H),
+    agentMask: slice(mask.source, W, H),
+    junior: slice(junior.source, W, JH),
+    hats: {
+      crown: slice(crown.source, W, H),
+      cap: slice(cap.source, W, H),
+      headband: slice(headband.source, W, H),
+    },
+    frameW: W,
+    frameH: H,
+    juniorH: JH,
+    office: { evening, night },
+  };
+}
+
+/** Sub-texture of a larger texture (used to cut desk fronts out of the office background). */
+export const cut = (tex: Texture, x: number, y: number, w: number, h: number): Texture =>
+  new Texture({ source: tex.source, frame: new Rectangle(x, y, w, h) });

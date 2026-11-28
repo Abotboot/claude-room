@@ -1,15 +1,17 @@
 import type { LogEntry } from '../../../src/shared/log';
-import type { RoomState } from '../../../src/shared/state';
+import type { Agent, RoomState } from '../../../src/shared/state';
 import { SHIRTS, pickBy } from '../scene/palette';
+import { wantFor } from '../scene/targets';
 
 const LOG_LIMIT = 200;
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
+/** Build an element with text content only: event data must never become HTML. */
 const el = (tag: string, cls: string, text?: string): HTMLElement => {
   const e = document.createElement(tag);
   e.className = cls;
-  if (text !== undefined) e.textContent = text; // textContent: never inject HTML from events
+  if (text !== undefined) e.textContent = text;
   return e;
 };
 
@@ -18,69 +20,118 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+const PLACE: Record<string, string> = {
+  bookshelf: 'Bookshelf',
+  terminal: 'Server rack',
+  window: 'Window',
+  whiteboard: 'Whiteboard',
+  coffee: 'Coffee',
+  sofa: 'Sofa',
+  door: 'Door',
+};
+
+export function whereText(a: Agent, queue: readonly string[]): string {
+  const want = wantFor(a);
+  if (want.place === 'queue') return `Boss queue · spot ${queue.indexOf(a.id) + 1}`;
+  if (want.place === 'door') return 'Door · leaving';
+  const place =
+    want.place === 'seat'
+      ? a.deskIndex >= 0
+        ? `Desk ${a.deskIndex + 1}`
+        : 'Lounge'
+      : PLACE[want.place];
+  const doing = a.status === 'working' ? (a.activity?.kind ?? 'working') : a.status;
+  return `${place} · ${doing}`;
+}
+
+const DOT: Record<Agent['status'], string> = {
+  working: 'ok',
+  asking: 'askc',
+  error: 'bad',
+  break: 'warn',
+  idle: '',
+  done: '',
+  leaving: '',
+};
+
 export class Sidebar {
-  private readonly counters = $<HTMLElement>('#counters');
-  private readonly status = $<HTMLElement>('#status');
-  private readonly queue = $<HTMLElement>('#queue');
-  private readonly queueBox = $<HTMLElement>('#queue-box');
-  private readonly log = $<HTMLElement>('#log');
-  private readonly empty = $<HTMLElement>('#empty');
   private state: RoomState | null = null;
 
   constructor() {
-    setInterval(() => this.renderQueue(), 1000);
+    const tick = () => {
+      $('clock').textContent = new Date().toLocaleString([], {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      this.renderQueue();
+    };
+    tick();
+    setInterval(tick, 1000);
   }
 
   setStatus(status: 'live' | 'connecting' | 'offline'): void {
-    this.status.className = `status ${status}`;
-    this.status.textContent =
-      status === 'live' ? 'live' : status === 'connecting' ? 'connecting…' : 'offline';
+    const s = $('status');
+    s.className = `status ${status}`;
+    s.textContent = status;
   }
 
   setState(state: RoomState): void {
     this.state = state;
     const agents = Object.values(state.agents).filter((a) => a.status !== 'leaving');
-    const working = agents.filter((a) => a.status === 'working').length;
     const waiting = state.bossQueue.length;
-    this.counters.textContent = `${working} working · ${waiting} waiting for you · ${agents.length} in the office`;
+    $('count-working').textContent = String(agents.filter((a) => a.status === 'working').length);
+    $('count-waiting').textContent = String(waiting);
+    $('chip-waiting').dataset.zero = String(waiting === 0);
+    $('room-count').textContent = String(agents.length);
     document.title = waiting > 0 ? `(${waiting}) Claude Room` : 'Claude Room';
-    this.empty.hidden = agents.length > 0;
+    $('empty').hidden = agents.length > 0;
+    $('room').replaceChildren(
+      ...agents.map((a) => {
+        const li = el('li', '');
+        const dot = el('i', `dot ${DOT[a.status]}`);
+        const text = el('div', '');
+        text.append(el('span', 'name', a.name), el('span', 'where', whereText(a, state.bossQueue)));
+        li.append(dot, text);
+        return li;
+      }),
+    );
     this.renderQueue();
   }
 
   addLog(entries: LogEntry[]): void {
+    const log = $('log');
     for (const e of entries) {
       const row = el('li', `log-row kind-${e.kind}`);
-      const time = new Date(e.at).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      });
-      const who = el('span', 'who', e.agentName);
-      who.style.setProperty('--c', hex(pickBy(SHIRTS, e.project)));
-      row.append(el('span', 'time', time), who, el('span', 'what', e.text));
-      this.log.prepend(row);
+      const time = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const head = el('div', '');
+      const tag = el('span', 'tag', e.project);
+      tag.style.setProperty('--c', hex(pickBy(SHIRTS, e.project)));
+      head.append(el('span', 'who', e.agentName), tag);
+      row.append(el('span', 'time', time), head, el('span', 'what', e.text));
+      log.prepend(row);
     }
-    while (this.log.children.length > LOG_LIMIT) this.log.lastElementChild?.remove();
+    while (log.children.length > LOG_LIMIT) log.lastElementChild?.remove();
   }
 
   private renderQueue(): void {
     const s = this.state;
     if (!s) return;
-    this.queueBox.hidden = s.bossQueue.length === 0;
-    this.queue.replaceChildren(
-      ...s.bossQueue.flatMap((id) => {
+    const box = $('queue-box');
+    const firstId = s.bossQueue[0];
+    const first = firstId ? s.agents[firstId] : undefined;
+    box.hidden = !first;
+    if (!first) return;
+    $('queue-pos').textContent = `1 of ${s.bossQueue.length}`;
+    $('queue-wait').textContent = clock(Date.now() - (first.waitingSince ?? Date.now()));
+    $('queue-who').textContent = `${first.name} · ${first.project}`;
+    $('queue-question').textContent = first.question ?? '';
+    $('queue-rest').replaceChildren(
+      ...s.bossQueue.slice(1).flatMap((id) => {
         const a = s.agents[id];
-        if (!a) return [];
-        const li = el('li', 'queue-row');
-        const who = el('span', 'who', a.name);
-        who.style.setProperty('--c', hex(pickBy(SHIRTS, a.project)));
-        li.append(
-          who,
-          el('span', 'wait', clock(Date.now() - (a.waitingSince ?? Date.now()))),
-          el('div', 'question', a.question ?? ''),
-        );
-        return [li];
+        return a ? [el('li', '', `${a.name}: ${a.question ?? ''}`)] : [];
       }),
     );
   }

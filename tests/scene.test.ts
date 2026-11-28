@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAYOUT, walkableGrid } from '../web/src/scene/layout';
+import { LAYOUT, toTile, walkableGrid } from '../web/src/scene/layout';
 import { findPath } from '../web/src/scene/pathfinding';
 import { assignTargets, wantFor } from '../web/src/scene/targets';
 import { toRoomEvent } from '../src/shared/events';
@@ -10,15 +10,33 @@ import { hooks, withSession } from './fixtures/hooks';
 const grid = walkableGrid(LAYOUT);
 
 describe('layout', () => {
-  it('every spot, seat, queue tile and the door are walkable and reachable from the door', () => {
+  it('every chair, queue spot and named spot is reachable from the door', () => {
     const all = [
-      ...LAYOUT.desks.map((d) => d.seat),
+      ...LAYOUT.desks.map((d) => d.chair),
       ...LAYOUT.queue,
       ...Object.values(LAYOUT.spots).flat(),
     ];
-    for (const t of all) {
-      expect(grid[t.y]?.[t.x], `tile ${t.x},${t.y}`).toBe(true);
-      expect(findPath(grid, LAYOUT.door, t), `path to ${t.x},${t.y}`).not.toBeNull();
+    const door = toTile(LAYOUT.door);
+    for (const pt of all) {
+      const t = toTile(pt);
+      expect(grid[t.y]?.[t.x], `cell for ${pt.x},${pt.y}`).toBe(true);
+      expect(findPath(grid, door, t), `path to ${pt.x},${pt.y}`).not.toBeNull();
+    }
+  });
+
+  it('blocks the wall and the furniture', () => {
+    expect(grid[toTile({ x: 540, y: 60 }).y]?.[toTile({ x: 540, y: 60 }).x]).toBe(false);
+    expect(grid[toTile({ x: 540, y: 220 }).y]?.[toTile({ x: 540, y: 220 }).x]).toBe(false);
+    const desk = LAYOUT.desks[0]!.front;
+    const t = toTile({ x: desk.x + 20, y: desk.y + 20 });
+    expect(grid[t.y]?.[t.x]).toBe(false);
+  });
+
+  it('has six desks with screens inside the 1080x810 room', () => {
+    expect(LAYOUT.desks).toHaveLength(6);
+    for (const d of LAYOUT.desks) {
+      expect(d.screen.x + d.screen.w).toBeLessThanOrEqual(LAYOUT.width);
+      expect(d.front.y + d.front.h).toBeLessThanOrEqual(LAYOUT.height);
     }
   });
 });
@@ -80,15 +98,21 @@ describe('assignTargets', () => {
       hooks.permission,
     ]);
     const t = assignTargets(s, LAYOUT);
-    expect(t.get('b')).toEqual({ tile: LAYOUT.queue[0], pose: 'ask', urgent: true });
-    expect(t.get('sess-1')?.tile).toEqual(LAYOUT.queue[1]);
+    expect(t.get('b')).toEqual({
+      point: LAYOUT.queue[0],
+      pose: 'ask',
+      seated: false,
+      urgent: true,
+    });
+    expect(t.get('sess-1')?.point).toEqual(LAYOUT.queue[1]);
   });
 
   it('puts working agents at their own desk', () => {
     const s = build([hooks.editStart]);
     expect(assignTargets(s, LAYOUT).get('sess-1')).toEqual({
-      tile: LAYOUT.desks[0]?.seat,
+      point: LAYOUT.desks[0]?.chair,
       pose: 'sit-type',
+      seated: true,
       urgent: false,
     });
   });
@@ -99,12 +123,21 @@ describe('assignTargets', () => {
       withSession(hooks.subTool, 'x'),
       withSession(hooks.subTool, 'y'),
     ]);
-    const tiles = [...assignTargets(s, LAYOUT).values()].map((t) => `${t.tile.x},${t.tile.y}`);
+    const tiles = [...assignTargets(s, LAYOUT).values()].map((t) => `${t.point.x},${t.point.y}`);
     expect(new Set(tiles).size).toBe(3);
   });
 
   it('sends agents without a desk to the lounge', () => {
     const s = build([hooks.editStart], createRoom(0));
-    expect(LAYOUT.spots.lounge).toContainEqual(assignTargets(s, LAYOUT).get('sess-1')?.tile);
+    expect(LAYOUT.spots.lounge).toContainEqual(assignTargets(s, LAYOUT).get('sess-1')?.point);
+  });
+});
+
+describe('theme', async () => {
+  const { autoTheme } = await import('../web/src/ui/theme');
+  it('is night late and early, evening otherwise', () => {
+    expect(autoTheme(new Date(2026, 0, 1, 22))).toBe('night');
+    expect(autoTheme(new Date(2026, 0, 1, 3))).toBe('night');
+    expect(autoTheme(new Date(2026, 0, 1, 14))).toBe('evening');
   });
 });

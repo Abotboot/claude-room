@@ -1,137 +1,147 @@
-/** Office floor plan in tile units. Pure data, no rendering. */
-export interface Tile {
+/**
+ * Floor plan for the designed office background (1080×810, 2× pixel art).
+ * Everything is in world pixels; the walk grid is derived from it.
+ */
+export interface Point {
   readonly x: number;
   readonly y: number;
 }
-
-export interface Rect extends Tile {
+export interface Rect extends Point {
   readonly w: number;
   readonly h: number;
 }
-
-export interface Layout {
-  readonly cols: number;
-  readonly rows: number;
-  readonly tile: number;
-  readonly wallRows: number;
-  readonly obstacles: readonly Rect[];
-  readonly desks: readonly { desk: Rect; seat: Tile }[];
-  readonly boss: { desk: Rect; chair: Tile };
-  readonly queue: readonly Tile[];
-  readonly door: Tile;
-  readonly spots: Readonly<Record<SpotKind, readonly Tile[]>>;
-  readonly props: Readonly<Record<PropKind, Rect>>;
-}
+/** A walk-grid cell. */
+export type Tile = Point;
 
 export type SpotKind =
   'bookshelf' | 'terminal' | 'window' | 'whiteboard' | 'coffee' | 'sofa' | 'lounge';
-export type PropKind =
-  'bookshelf' | 'rack' | 'window' | 'whiteboard' | 'coffee' | 'sofa' | 'plantA' | 'plantB';
 
-const DESK_XS = [3, 8, 13, 18];
-const DESK_ROWS = [8, 12];
+export interface Desk {
+  /** Where the agent stands to sit down (walkable, just behind the desk). */
+  readonly chair: Point;
+  /** Desk area drawn over seated agents so the desk hides their legs. */
+  readonly front: Rect;
+  /** Monitor screen, animated when the owner types. */
+  readonly screen: Rect;
+}
 
-const desks = DESK_ROWS.flatMap((y) =>
-  DESK_XS.map((x) => ({ desk: { x, y, w: 2, h: 1 }, seat: { x, y: y + 1 } })),
+export interface Layout {
+  readonly width: number;
+  readonly height: number;
+  readonly cell: number;
+  /** How far below the chair point a seated agent's feet are drawn. */
+  readonly sitDrop: number;
+  readonly blocked: readonly Rect[];
+  readonly walkableExtra: readonly Rect[];
+  readonly desks: readonly Desk[];
+  readonly door: Point;
+  readonly bossLabel: Point;
+  readonly queue: readonly Point[];
+  readonly spots: Readonly<Record<SpotKind, readonly Point[]>>;
+}
+
+const r = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
+const p = (x: number, y: number): Point => ({ x, y });
+
+const COLS = [0, 1, 2];
+const ROWS = [0, 1];
+const CHAIR_X = [
+  [350, 570, 802],
+  [350, 582, 802],
+];
+
+const desks: Desk[] = ROWS.flatMap((row) =>
+  COLS.map((col) => ({
+    chair: p(CHAIR_X[row]?.[col] ?? 350, 418 + row * 192),
+    front: r(232 + col * 220, 452 + row * 192, 176, 56),
+    screen: r(252 + col * 220, 404 + row * 192, 60, 34),
+  })),
 );
 
-const props: Layout['props'] = {
-  whiteboard: { x: 2, y: 0, w: 4, h: 2 },
-  window: { x: 17, y: 0, w: 4, h: 2 },
-  bookshelf: { x: 23, y: 2, w: 3, h: 1 },
-  rack: { x: 26, y: 5, w: 1, h: 3 },
-  coffee: { x: 26, y: 10, w: 1, h: 1 },
-  sofa: { x: 22, y: 14, w: 3, h: 1 },
-  plantA: { x: 1, y: 2, w: 1, h: 1 },
-  plantB: { x: 26, y: 14, w: 1, h: 1 },
-};
-
-const boss = { desk: { x: 12, y: 3, w: 4, h: 1 }, chair: { x: 13, y: 2 } };
-
 export const LAYOUT: Layout = {
-  cols: 28,
-  rows: 16,
-  tile: 32,
-  wallRows: 2,
+  width: 1080,
+  height: 810,
+  cell: 15,
+  sitDrop: 60,
   desks,
-  boss,
-  door: { x: 0, y: 12 },
+  door: p(56, 160),
+  bossLabel: p(540, 248),
   queue: [
-    { x: 13, y: 5 },
-    { x: 14, y: 5 },
-    { x: 12, y: 5 },
-    { x: 15, y: 5 },
-    { x: 13, y: 6 },
-    { x: 14, y: 6 },
-    { x: 12, y: 6 },
-    { x: 15, y: 6 },
+    p(536, 332),
+    p(476, 332),
+    p(416, 332),
+    p(356, 332),
+    p(596, 332),
+    p(656, 332),
+    p(536, 372),
+    p(476, 372),
   ],
   spots: {
-    bookshelf: [
-      { x: 23, y: 3 },
-      { x: 24, y: 3 },
-      { x: 25, y: 3 },
-    ],
-    terminal: [
-      { x: 25, y: 5 },
-      { x: 25, y: 6 },
-      { x: 25, y: 7 },
-    ],
-    window: [
-      { x: 17, y: 2 },
-      { x: 18, y: 2 },
-      { x: 19, y: 2 },
-      { x: 20, y: 2 },
-    ],
-    whiteboard: [
-      { x: 3, y: 2 },
-      { x: 4, y: 2 },
-      { x: 2, y: 2 },
-      { x: 5, y: 2 },
-    ],
-    coffee: [
-      { x: 25, y: 10 },
-      { x: 25, y: 11 },
-      { x: 24, y: 10 },
-    ],
-    sofa: [
-      { x: 22, y: 13 },
-      { x: 23, y: 13 },
-      { x: 24, y: 13 },
-    ],
-    lounge: [
-      { x: 21, y: 9 },
-      { x: 22, y: 9 },
-      { x: 21, y: 10 },
-      { x: 22, y: 10 },
-      { x: 21, y: 11 },
-      { x: 22, y: 11 },
-    ],
+    bookshelf: [p(150, 210), p(190, 210), p(120, 210)],
+    whiteboard: [p(300, 190), p(350, 190)],
+    window: [p(700, 190), p(860, 190), p(900, 215)],
+    coffee: [p(935, 205), p(880, 205)],
+    terminal: [p(962, 245), p(962, 290)],
+    sofa: [p(905, 778), p(965, 778), p(1025, 778)],
+    lounge: [p(150, 300), p(205, 300), p(260, 300), p(150, 350), p(205, 350), p(260, 350)],
   },
-  props,
-  obstacles: [
-    ...desks.map((d) => d.desk),
-    boss.desk,
-    props.bookshelf,
-    props.rack,
-    props.coffee,
-    props.sofa,
-    props.plantA,
-    props.plantB,
+  blocked: [
+    r(0, 0, 1080, 150), // wall
+    r(0, 0, 14, 810),
+    r(1068, 0, 12, 810),
+    r(0, 800, 1080, 10),
+    r(104, 0, 124, 165), // bookshelf
+    r(418, 118, 244, 166), // boss desk + chair
+    r(754, 134, 52, 60), // globe
+    r(894, 94, 88, 74), // coffee nook
+    r(988, 0, 80, 178), // server rack
+    r(984, 192, 84, 90), // terminal desk
+    ...ROWS.flatMap((row) => COLS.map((col) => r(232 + col * 220, 425 + row * 192, 176, 84))),
+    r(20, 338, 52, 80), // plants
+    r(994, 472, 54, 80),
+    r(16, 648, 56, 80),
+    r(30, 512, 48, 100), // lamps
+    r(930, 396, 44, 98),
+    r(844, 684, 218, 70), // sofa
+    r(802, 708, 46, 64), // side table
   ],
+  walkableExtra: [r(26, 128, 60, 30)], // door mat
 };
 
+const inside = (pt: Point, rc: Rect) =>
+  pt.x >= rc.x && pt.x < rc.x + rc.w && pt.y >= rc.y && pt.y < rc.y + rc.h;
+
+export const toTile = (pt: Point, layout: Layout = LAYOUT): Tile => ({
+  x: Math.floor(pt.x / layout.cell),
+  y: Math.floor(pt.y / layout.cell),
+});
+
+export const tileCenter = (t: Tile, layout: Layout = LAYOUT): Point => ({
+  x: t.x * layout.cell + layout.cell / 2,
+  y: t.y * layout.cell + layout.cell / 2,
+});
+
 export function walkableGrid(layout: Layout): boolean[][] {
-  const grid = Array.from({ length: layout.rows }, (_, y) =>
-    Array.from({ length: layout.cols }, () => y >= layout.wallRows),
+  const cols = Math.ceil(layout.width / layout.cell);
+  const rows = Math.ceil(layout.height / layout.cell);
+  const grid = Array.from({ length: rows }, (_, y) =>
+    Array.from({ length: cols }, (_, x) => {
+      const c = tileCenter({ x, y }, layout);
+      if (layout.walkableExtra.some((rc) => inside(c, rc))) return true;
+      return !layout.blocked.some((rc) => inside(c, rc));
+    }),
   );
-  for (const r of layout.obstacles)
-    for (let y = r.y; y < r.y + r.h; y++)
-      for (let x = r.x; x < r.x + r.w; x++) {
-        const row = grid[y];
-        if (row) row[x] = false;
-      }
-  const doorRow = grid[layout.door.y];
-  if (doorRow) doorRow[layout.door.x] = true;
+  // Every named point must be reachable even if it sits on a cell edge.
+  const named = [
+    layout.door,
+    ...layout.queue,
+    ...layout.desks.map((d) => d.chair),
+    ...Object.values(layout.spots).flat(),
+  ];
+  for (const pt of named) {
+    const t = toTile(pt, layout);
+    const row = grid[t.y];
+    if (row) row[t.x] = true;
+  }
   return grid;
 }

@@ -5,43 +5,51 @@ import { Director } from './scene/Director';
 import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
 import { C } from './scene/palette';
+import { loadSprites } from './scene/sprites';
 import { Sidebar } from './ui/sidebar';
+import { bindThemeButtons } from './ui/theme';
 
 async function boot(): Promise<void> {
   const host = document.getElementById('canvas') as HTMLElement;
   const app = new Application();
-  await app.init({
-    background: C.bg,
-    resizeTo: host,
-    antialias: true,
-    resolution: Math.min(window.devicePixelRatio || 1, 2),
-    autoDensity: true,
-  });
+  const [sprites] = await Promise.all([
+    loadSprites(),
+    document.fonts.load("14px 'Pixelify Sans'").catch(() => []),
+    app.init({
+      background: C.bg,
+      resizeTo: host,
+      antialias: false,
+      roundPixels: true,
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      autoDensity: true,
+    }),
+  ]);
   host.appendChild(app.canvas);
 
   const world = new Container();
-  const office = new Office();
+  const office = new Office(sprites);
   const actors = new Container();
   actors.sortableChildren = true;
-  office.furniture.sortableChildren = true;
-  world.addChild(office, actors);
+  const bubbles = new Container();
+  world.addChild(office, actors, bubbles);
   app.stage.addChild(world);
 
-  const worldW = LAYOUT.cols * LAYOUT.tile;
-  const worldH = LAYOUT.rows * LAYOUT.tile;
   const fit = () => {
-    const scale = Math.min(app.screen.width / worldW, app.screen.height / worldH) * 0.98;
+    const raw = Math.min(app.screen.width / LAYOUT.width, app.screen.height / LAYOUT.height);
+    // Whole or half steps keep pixel art crisp.
+    const scale = raw >= 1 ? Math.floor(raw * 2) / 2 : raw;
     world.scale.set(scale);
     world.position.set(
-      (app.screen.width - worldW * scale) / 2,
-      (app.screen.height - worldH * scale) / 2,
+      Math.round((app.screen.width - LAYOUT.width * scale) / 2),
+      Math.round((app.screen.height - LAYOUT.height * scale) / 2),
     );
   };
   app.renderer.on('resize', fit);
   fit();
 
-  const director = new Director(actors, office);
+  const director = new Director(actors, bubbles, office, sprites);
   const sidebar = new Sidebar();
+  bindThemeButtons((theme) => office.setTheme(theme));
   const handlers: FeedHandlers = {
     onState: (s) => {
       director.sync(s);
@@ -51,8 +59,7 @@ async function boot(): Promise<void> {
     onStatus: (s) => sidebar.setStatus(s),
   };
 
-  const demo = new URLSearchParams(location.search).has('demo');
-  if (demo) startDemo(handlers);
+  if (new URLSearchParams(location.search).has('demo')) startDemo(handlers);
   else connectLive(handlers);
 
   app.ticker.add((t) => {
@@ -61,7 +68,7 @@ async function boot(): Promise<void> {
   });
 }
 
-boot().catch((err) => {
+boot().catch((err: unknown) => {
   console.error('[claude-room] failed to start', err);
-  document.body.textContent = 'Claude Room could not start: your browser needs WebGL or WebGPU.';
+  document.body.textContent = 'Claude Room could not start. Your browser needs WebGL or WebGPU.';
 });

@@ -1,83 +1,88 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Sprite, Text, type Texture } from 'pixi.js';
 import type { Agent } from '../../../src/shared/state';
 import { Bubble, type BubbleStyle } from './Bubble';
-import type { Tile } from './layout';
-import { C, HAIRS, SHIRTS, SKINS, pickBy } from './palette';
+import { LAYOUT, type Point } from './layout';
+import { C, SHIRTS, pickBy } from './palette';
+import { ANIMS, type AnimName, type Frames, type SpriteSet } from './sprites';
 import type { Pose } from './targets';
 
-export type Facing = 'up' | 'down' | 'left' | 'right';
+const SCALE = 2;
+const SPEED_PX_PER_SEC = 150;
+const ASK_TAP_MS = 30_000;
+const ASK_SLEEP_MS = 120_000;
+const REST_SLEEP_MS = 45_000;
+const CELEBRATE_MS = 1_800;
 
-const SPEED_TILES_PER_SEC = 5;
-const FACING_FOR_POSE: Partial<Record<Pose, Facing>> = {
-  terminal: 'right',
-  coffee: 'right',
-  rest: 'down',
-  leave: 'left',
+const STILL_ANIM: Record<Pose, AnimName> = {
+  'sit-type': 'sit_typing',
+  'sit-think': 'sit_typing',
+  'sit-idle': 'sit_typing',
+  read: 'reading',
+  terminal: 'at_terminal',
+  browse: 'look_window',
+  plan: 'look_window',
+  ask: 'asking',
+  rest: 'idle',
+  coffee: 'coffee',
+  error: 'error',
+  leave: 'idle',
 };
 
-/** One agent drawn with simple shapes (swap for sprite sheets later, same API). */
+/** One agent: sprite-sheet body + project-colored shirt, walking along a path of points. */
 export class Character extends Container {
   readonly agentId: string;
-  tile: Tile;
+  /** Position on the walk grid (world px, without the seated drop). */
+  point: Point;
   pose: Pose = 'sit-idle';
-  facing: Facing = 'down';
-  private path: Tile[] = [];
+  seated = false;
+  readonly bubble = new Bubble();
+  private path: Point[] = [];
   private arrivedAt = 0;
   private t = Math.random() * 1000;
-  private readonly tileSize: number;
-  private readonly rig = new Container();
-  private readonly shadow = new Graphics();
-  private readonly legs = new Graphics();
-  private readonly body = new Graphics();
-  private readonly armL = new Graphics();
-  private readonly armR = new Graphics();
-  private readonly head = new Graphics();
-  private readonly prop = new Graphics();
-  private readonly fx = new Graphics();
+  private anim: AnimName = 'idle';
+  private frame = 0;
+  private frameT = 0;
+  private holdAnim: { name: AnimName; until: number } | null = null;
+  private readonly body = new Sprite();
+  private readonly shirt = new Sprite();
   private readonly nameTag: Text;
-  readonly bubble = new Bubble();
-  private shirt: number;
-  private readonly skin: number;
-  private readonly hair: number;
-  private small: boolean;
+  private readonly frames: Frames;
+  private readonly maskFrames: Frames | null;
   private fading = false;
+  private agent: Agent;
+  private drop = 0;
 
-  constructor(agent: Agent, spawn: Tile, tileSize: number) {
+  constructor(agent: Agent, spawn: Point, sprites: SpriteSet) {
     super();
+    this.agent = agent;
     this.agentId = agent.id;
-    this.tile = spawn;
-    this.tileSize = tileSize;
-    this.shirt = pickBy(SHIRTS, agent.project);
-    this.skin = pickBy(SKINS, agent.id);
-    this.hair = pickBy(HAIRS, `${agent.id}h`);
-    this.small = agent.parentId !== null;
+    this.point = spawn;
+    const junior = agent.parentId !== null;
+    this.frames = junior ? sprites.junior : sprites.agent;
+    this.maskFrames = junior ? null : sprites.agentMask;
+    for (const s of [this.body, this.shirt]) {
+      s.anchor.set(0.5, 1);
+      s.scale.set(SCALE);
+      s.roundPixels = true;
+    }
+    this.shirt.tint = pickBy(SHIRTS, agent.project);
+    this.shirt.visible = !junior;
     this.nameTag = new Text({
       text: agent.name,
-      resolution: 4,
+      resolution: 3,
       style: {
-        fontFamily: 'Menlo, Consolas, monospace',
-        fontSize: 8,
-        fill: 0xffffff,
-        stroke: { color: 0x000000, width: 3 },
+        fontFamily: "'Pixelify Sans', monospace",
+        fontSize: 11,
+        fill: C.cream,
+        stroke: { color: C.ink, width: 3 },
       },
     });
     this.nameTag.anchor.set(0.5, 0);
-    this.nameTag.position.set(0, 3);
-    this.rig.addChild(
-      this.shadow,
-      this.legs,
-      this.body,
-      this.armL,
-      this.armR,
-      this.head,
-      this.prop,
-    );
-    this.addChild(this.rig, this.fx, this.nameTag, this.bubble);
-    this.bubble.position.set(0, this.small ? -30 : -36);
-    this.rig.scale.set(this.small ? 0.8 : 1);
-    this.position.set(...this.center(spawn));
+    this.nameTag.position.set(0, 2);
+    this.addChild(this.body, this.shirt, this.nameTag);
+    this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
-    this.drawStatic();
+    this.setAnim('idle');
   }
 
   get walking(): boolean {
@@ -88,11 +93,23 @@ export class Character extends Container {
     return this.walking ? 0 : this.t - this.arrivedAt;
   }
 
-  walk(path: Tile[]): void {
+  /** Bubble anchor in world space (the Director draws bubbles on a layer above everything). */
+  get headPoint(): Point {
+    return { x: this.x, y: this.y + this.drop - (this.agent.parentId ? 72 : 86) };
+  }
+
+  walk(path: Point[]): void {
     this.path = path;
   }
 
+  play(name: AnimName, ms: number): void {
+    this.holdAnim = { name, until: this.t + ms };
+  }
+
   setInfo(agent: Agent): void {
+    const wasWorking = this.agent.status === 'working';
+    if (agent.status === 'done' && wasWorking) this.play('celebrate', CELEBRATE_MS);
+    this.agent = agent;
     if (this.nameTag.text !== agent.name) this.nameTag.text = agent.name;
     const style: BubbleStyle =
       agent.status === 'asking'
@@ -103,11 +120,16 @@ export class Character extends Container {
             ? 'done'
             : 'normal';
     const text = agent.status === 'asking' ? agent.question : (agent.activity?.label ?? null);
-    this.bubble.show(text, style);
+    this.bubble.show(agent.name, text, style);
+    this.nameTag.visible = false;
   }
 
   fadeOut(): void {
     this.fading = true;
+  }
+
+  get holding(): boolean {
+    return this.holdAnim !== null && this.holdAnim.until > this.t;
   }
 
   /** Returns false when the character has fully faded out and can be removed. */
@@ -117,152 +139,81 @@ export class Character extends Container {
       ? Math.max(0, this.alpha - dtMs / 400)
       : Math.min(1, this.alpha + dtMs / 300);
     if (this.fading && this.alpha === 0) return false;
-    this.move(dtMs);
-    this.zIndex = this.y;
-    this.animate();
+    if (!this.holding) this.move(dtMs);
+    const targetDrop = !this.walking && this.seated ? LAYOUT.sitDrop : 0;
+    this.drop +=
+      Math.sign(targetDrop - this.drop) * Math.min(Math.abs(targetDrop - this.drop), dtMs / 4);
+    this.body.y = this.drop;
+    this.shirt.y = this.drop;
+    this.nameTag.y = this.drop + 2;
+    this.zIndex = this.y + this.drop;
+    this.setAnim(this.chooseAnim());
+    this.stepFrame(dtMs);
+    this.bubble.tick(dtMs);
     return true;
   }
 
-  private center(t: Tile): [number, number] {
-    return [t.x * this.tileSize + this.tileSize / 2, t.y * this.tileSize + this.tileSize - 4];
+  private chooseAnim(): AnimName {
+    if (this.holding && this.holdAnim) return this.holdAnim.name;
+    const next = this.path[0];
+    if (next) {
+      const dx = next.x - this.x;
+      const dy = next.y - this.y;
+      if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'walk_right' : 'walk_left';
+      return dy > 0 ? 'walk_down' : 'walk_up';
+    }
+    if (this.pose === 'ask') {
+      const waited = Date.now() - (this.agent.waitingSince ?? Date.now());
+      return waited > ASK_SLEEP_MS ? 'sleeping' : waited > ASK_TAP_MS ? 'foot_tap' : 'asking';
+    }
+    if (this.pose === 'rest' && Date.now() - this.agent.updatedAt > REST_SLEEP_MS)
+      return 'sleeping';
+    if (this.pose === 'leave') return 'walk_up';
+    return STILL_ANIM[this.pose];
+  }
+
+  private setAnim(name: AnimName): void {
+    if (name === this.anim && this.body.texture) return;
+    this.anim = name;
+    this.frame = 0;
+    this.frameT = 0;
+    this.applyFrame();
+  }
+
+  private stepFrame(dtMs: number): void {
+    const a = ANIMS[this.anim];
+    const still = this.pose === 'sit-idle' && this.anim === 'sit_typing';
+    const fps = this.pose === 'sit-think' && this.anim === 'sit_typing' ? 2 : a.fps;
+    if (still) return;
+    this.frameT += dtMs;
+    const step = 1000 / fps;
+    while (this.frameT >= step) {
+      this.frameT -= step;
+      this.frame = (this.frame + 1) % a.frames;
+      this.applyFrame();
+    }
+  }
+
+  private applyFrame(): void {
+    const tex = this.frames[this.anim][this.frame] as Texture;
+    this.body.texture = tex;
+    if (this.maskFrames) this.shirt.texture = this.maskFrames[this.anim][this.frame] as Texture;
   }
 
   private move(dtMs: number): void {
     const next = this.path[0];
     if (!next) return;
-    const [tx, ty] = this.center(next);
-    const dx = tx - this.x;
-    const dy = ty - this.y;
+    const dx = next.x - this.x;
+    const dy = next.y - this.y;
     const dist = Math.hypot(dx, dy);
-    const step = (SPEED_TILES_PER_SEC * this.tileSize * dtMs) / 1000;
-    if (Math.abs(dx) > Math.abs(dy)) this.facing = dx > 0 ? 'right' : 'left';
-    else if (dy !== 0) this.facing = dy > 0 ? 'down' : 'up';
+    const step = (SPEED_PX_PER_SEC * dtMs) / 1000;
     if (dist <= step) {
-      this.position.set(tx, ty);
-      this.tile = next;
+      this.position.set(next.x, next.y);
+      this.point = next;
       this.path = this.path.slice(1);
       if (this.path.length === 0) this.arrivedAt = this.t;
     } else {
       this.position.set(this.x + (dx / dist) * step, this.y + (dy / dist) * step);
     }
-  }
-
-  private drawStatic(): void {
-    this.shadow.clear().ellipse(0, 0, 9, 3).fill({ color: C.shadow, alpha: 0.25 });
-    this.body.clear().roundRect(-7, -20, 14, 13, 3).fill(this.shirt);
-    for (const arm of [this.armL, this.armR])
-      arm.clear().roundRect(-2, 0, 4, 10, 2).fill(this.shirt);
-    this.armL.position.set(-8, -19);
-    this.armR.position.set(8, -19);
-  }
-
-  private drawHead(): void {
-    const h = this.head.clear().circle(0, -26, 7).fill(this.skin);
-    if (this.facing === 'up') {
-      h.circle(0, -27, 7).fill(this.hair);
-      return;
-    }
-    h.roundRect(-7, -34, 14, 6, 3).fill(this.hair);
-    const eyeX = this.facing === 'left' ? -3 : this.facing === 'right' ? 3 : 0;
-    if (this.facing === 'down') {
-      h.rect(-3, -26, 2, 2).fill(0x222222).rect(2, -26, 2, 2).fill(0x222222);
-    } else {
-      h.rect(eyeX - 1, -26, 2, 2).fill(0x222222);
-    }
-  }
-
-  private animate(): void {
-    const pose: Pose = this.walking ? 'leave' : this.pose;
-    if (!this.walking)
-      this.facing = FACING_FOR_POSE[this.pose] ?? (this.pose === 'rest' ? 'down' : 'up');
-    const s = this.t / 1000;
-    const walkPhase = this.walking ? Math.sin(s * 14) : 0;
-    const sitting = !this.walking && (this.pose.startsWith('sit') || this.pose === 'error');
-    const restingOnSofa = !this.walking && this.pose === 'rest';
-
-    this.legs.clear();
-    if (sitting || restingOnSofa) {
-      this.legs.rect(-6, -8, 5, 4).fill(0x2f3542).rect(1, -8, 5, 4).fill(0x2f3542);
-    } else {
-      this.legs
-        .rect(-6, -8, 5, 8 + walkPhase * 2)
-        .fill(0x2f3542)
-        .rect(1, -8, 5, 8 - walkPhase * 2)
-        .fill(0x2f3542);
-    }
-
-    let bob = this.walking ? Math.abs(walkPhase) * 1.5 : 0;
-    let armL = 0;
-    let armR = 0;
-    this.prop.clear();
-    this.fx.clear();
-    switch (pose) {
-      case 'sit-type':
-      case 'terminal':
-        armL = Math.sin(s * 30) * 0.35 - 0.6;
-        armR = Math.sin(s * 30 + 2) * 0.35 + 0.6;
-        bob = Math.abs(Math.sin(s * 6)) * 0.6;
-        break;
-      case 'sit-think':
-        bob = Math.sin(s * 2) * 0.8;
-        this.fx
-          .circle(10 + Math.sin(s * 3) * 2, -40 - ((s * 8) % 6), 1.5)
-          .fill({ color: 0xffffff, alpha: 0.7 });
-        break;
-      case 'read':
-        armL = -0.9;
-        armR = 0.9;
-        this.prop
-          .rect(-6, -22, 12, 9)
-          .fill(0xffffff)
-          .rect(-4, -20, 8, 1)
-          .fill(0x999999)
-          .rect(-4, -17, 6, 1)
-          .fill(0x999999);
-        bob = Math.sin(s * 3) * 0.5;
-        break;
-      case 'plan':
-        armR = -2.4 + Math.sin(s * 8) * 0.4;
-        break;
-      case 'ask': {
-        armR = -2.8 + Math.sin(s * 5) * 0.15;
-        bob = Math.abs(Math.sin(s * 4)) * 1.5;
-        const scale = 1 + Math.sin(s * 6) * 0.06;
-        this.bubble.scale.set(scale);
-        break;
-      }
-      case 'coffee':
-        armR = -1.2;
-        this.prop.rect(7, -20, 5, 6).fill(0xffffff).rect(8, -19, 3, 2).fill(0x6f4e37);
-        this.fx
-          .circle(9 + Math.sin(s * 4), -24 - ((s * 10) % 8), 1.2)
-          .fill({ color: 0xffffff, alpha: 0.6 });
-        break;
-      case 'rest':
-        this.fx.position.set(0, 0);
-        [0, 1, 2].forEach((i) => {
-          const p = (s * 0.6 + i / 3) % 1;
-          this.fx.rect(8 + p * 6, -30 - p * 14, 4 - i, 1).fill({ color: 0xffffff, alpha: 1 - p });
-        });
-        break;
-      case 'error':
-        armR = -2.6 + Math.sin(s * 12) * 0.3;
-        [0, 1, 2, 3].forEach((i) => {
-          const p = (s * 0.8 + i / 4) % 1;
-          this.fx
-            .circle(-4 + i * 3 + Math.sin(s * 3 + i) * 2, -34 - p * 16, 2 + p * 3)
-            .fill({ color: C.smoke, alpha: 0.6 * (1 - p) });
-        });
-        break;
-      case 'browse':
-      case 'sit-idle':
-      case 'leave':
-        break;
-    }
-    if (pose !== 'ask') this.bubble.scale.set(1);
-    this.armL.rotation = armL;
-    this.armR.rotation = armR;
-    this.rig.y = -bob;
-    this.drawHead();
   }
 }
