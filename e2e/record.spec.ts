@@ -41,3 +41,16 @@ test('the record button follows replay mode', async ({ page }) => {
   await page.locator('#replay-toggle').click();
   await expect(page.locator('#record-toggle')).toHaveText('Record 10s');
 });
+
+test('the stats wall saves the day as an office report PNG', async ({ page }) => {
+  await ready(page);
+  await page.locator('#stats-toggle').click();
+  const save = page.locator('.stats-save');
+  await expect(save).toBeVisible();
+  const download = page.waitForEvent('download');
+  await save.click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^claude-room-report-\d{4}-\d{2}-\d{2}\.png$/);
+  const bytes = readFileSync(await file.path());
+  expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
+});

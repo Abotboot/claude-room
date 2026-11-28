@@ -143,3 +143,23 @@
   top: 0;
   transform: translateX(-50%);
 }
+
+.stats-save {
+  margin-top: 14px;
+  font-family: var(--pixel);
+  font-size: 14px;
+  padding: 6px 14px;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+}
+.stats-save:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.stats-save:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}

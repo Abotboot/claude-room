@@ -9,6 +9,9 @@ import {
 import { formatUsd, PRICE_NOTE } from '../../../src/shared/pricing';
 import { focusStep, monitorKey } from '../monitor/view';
 import { loadHistory } from '../replay/history';
+import { download } from './download';
+import { reportCard, reportFileName } from './report';
+import { reportImage } from './reportImage';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag);
@@ -147,13 +150,31 @@ export class StatsPanel {
     try {
       const events = await loadHistory(startOfDay(now), now);
       if (seq !== this.seq) return;
-      content.replaceChildren(...body(dayStats(events), this.costToday()));
+      const stats = dayStats(events);
+      const cost = this.costToday();
+      content.replaceChildren(...body(stats, cost), this.saveButton(stats, cost));
     } catch (err) {
       if (seq !== this.seq) return;
       content.replaceChildren(
         el('p', 'stats-note', (err as Error).message || 'Could not load stats'),
       );
     }
+  }
+
+  /** "Save as image": the day as a shareable office report card (PNG). */
+  private saveButton(stats: DayStats, cost: number | null): HTMLElement {
+    const b = el('button', 'stats-save', 'Save as image');
+    b.type = 'button';
+    b.title = 'Download today as an office report card (PNG)';
+    b.addEventListener('click', () => {
+      const day = new Date();
+      b.disabled = true;
+      reportImage(reportCard(stats, cost, day))
+        .then((blob) => download(blob, reportFileName(day)))
+        .catch(() => (b.title = 'Could not save the image'))
+        .finally(() => (b.disabled = false));
+    });
+    return b;
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {

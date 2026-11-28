@@ -1,4 +1,5 @@
 import { UPDATE_PRIORITY, type Application, type TickerCallback } from 'pixi.js';
+import { download } from './download';
 import { GIF_MAX_WIDTH, GifBuilder, gifFrameDue, gifSize } from './gif';
 import {
   nextFormat,
@@ -14,8 +15,6 @@ import {
 } from './record';
 
 const TICK_MS = 250;
-/** Object URLs are freed a little after the download starts. */
-const REVOKE_MS = 10_000;
 const FORMAT_KEY = 'claude-room.record-format';
 
 type Capturable = HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream };
@@ -30,18 +29,6 @@ function supportedMime(canvas: Capturable): string | null {
   if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function')
     return null;
   return pickMimeType((t) => MediaRecorder.isTypeSupported(t));
-}
-
-function download(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.rel = 'noopener';
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), REVOKE_MS);
 }
 
 function loadFormat(): RecordFormat {
