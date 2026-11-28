@@ -9,10 +9,7 @@ reads at the bookshelf, runs commands at the server rack and looks out of the wi
 searches the web. When it needs your permission it **walks to the BOSS desk (you) and waits in
 line**. Everything you see comes from real Claude Code hook events. Nothing is faked.
 
-<!-- Demo GIF placeholder: record ~10 s of the ?demo office (Record 10s button), convert to
-     docs/demo.gif (max 1280 px wide, under 5 MB) and put it here:
-<p align="center"><img src="docs/demo.gif" alt="Claude Room in action" width="800"></p>
--->
+<p align="center"><img src="docs/demo.gif" alt="Claude Room in action: pixel agents typing, reading and waiting at the boss desk" width="800"></p>
 
 <p align="center"><img src="docs/screenshots/office.png" alt="The office: three agents at work, one waiting at the boss desk, the boss queue in the sidebar" width="900"></p>
 

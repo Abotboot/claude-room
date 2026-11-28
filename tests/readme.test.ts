@@ -141,8 +141,11 @@ describe('README', () => {
     for (const m of VISIBLE.matchAll(/<img\b[^>]*>/g)) expect(m[0]).toMatch(/alt="[^"]+"/);
   });
 
-  it('keeps a placeholder for the demo GIF', () => {
-    expect(README).toMatch(/<!--(?:(?!-->)[\s\S])*demo GIF(?:(?!-->)[\s\S])*-->/i);
+  it('shows the demo GIF, kept small enough for GitHub to load quickly', () => {
+    expect(README).toContain('<img src="docs/demo.gif"');
+    const gif = join(ROOT, 'docs/demo.gif');
+    expect(existsSync(gif)).toBe(true);
+    expect(statSync(gif).size).toBeLessThan(5 * 1024 * 1024);
   });
 
   it('documents every CLI command and flag from the help text', () => {
