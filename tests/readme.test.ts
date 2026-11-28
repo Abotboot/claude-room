@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * it points to exists, every CLI flag is documented, and the sections people look for are there.
  */
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
+const README = readFileSync(join(ROOT, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
 /** README without HTML comments, so placeholders don't count as real links. */
 const VISIBLE = README.replace(/<!--[\s\S]*?-->/g, '');
 
