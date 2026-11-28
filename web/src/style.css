@@ -83,6 +83,15 @@ button {
   margin: 6px 0;
   font-size: 15px;
 }
+.empty .steps {
+  margin: 8px 0 10px;
+  padding-left: 22px;
+  text-align: left;
+  font-size: 15px;
+}
+.empty .steps li {
+  margin: 6px 0;
+}
 .empty .hint {
   font-size: 14px;
   color: #7a5a44;

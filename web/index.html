@@ -19,10 +19,13 @@
         <div id="canvas"></div>
         <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
         <div id="empty" class="empty" hidden>
-          <h2>The office is empty</h2>
-          <p>Start or use <b>Claude Code</b> in any project. Your agents will walk in here.</p>
+          <h2>Connect your first agent</h2>
+          <ol class="steps">
+            <li>Run <code>npx claude-room</code> once. It adds the hooks and opens this page.</li>
+            <li>Start or use <b>Claude Code</b> in any project. Your agents walk in here.</li>
+          </ol>
           <p class="hint">
-            Hooks not installed? Run <code>npx claude-room install</code><br />
+            Already set up? Run <code>npx claude-room doctor</code> to check.<br />
             Just looking? <a href="?demo">Open the demo</a>
           </p>
         </div>

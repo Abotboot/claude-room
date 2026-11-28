@@ -139,7 +139,7 @@ async function boot(): Promise<void> {
     sidebar.setSelected(id);
     showTasks();
   });
-  bindThemeButtons((theme) => office.setTheme(theme));
+  const setOfficeEmpty = bindThemeButtons((theme) => office.setTheme(theme));
   bindMetersToggle((on) => director.setEnergyVisible(on));
   const rooms = createRooms(director, sidebar, view.kiosk || view.overlay, (s) => {
     roomState = s;
@@ -161,6 +161,7 @@ async function boot(): Promise<void> {
     if (!s) return;
     const v = privacy ? privateState(s) : s;
     latest = v;
+    setOfficeEmpty(Object.keys(v.agents).length === 0);
     rooms.show(v);
   };
   const showLog = (entries: readonly LogEntry[]) => {
