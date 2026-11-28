@@ -35,8 +35,8 @@ export class TasksPanel {
     box.dataset.selected = String(selected);
     $('tasks-who').textContent = agent.name;
     $('tasks-hint').textContent = selected
-      ? 'Selected. Click it again to clear.'
-      : 'Latest list. Click a character to pick one.';
+      ? 'Selected. Choose it again to clear.'
+      : 'Latest list. Choose a character to see theirs.';
     $('tasks-empty').hidden = agent.todos.length > 0;
     const board = $('tasks-board');
     board.hidden = agent.todos.length === 0;

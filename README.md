@@ -300,6 +300,8 @@ settings or a running office.
 
 - Pixel-art office, characters, hats and courier: original artwork designed for Claude Room
   (`web/public/assets`).
+- Sounds and the lo-fi loop: synthesized in the browser with the Web Audio API
+  (`web/src/audio`). No recorded samples, so there is nothing third-party to credit.
 - Fonts: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) and
   [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License
   1.1. See `web/public/assets/fonts/LICENSE-fonts.txt`.
