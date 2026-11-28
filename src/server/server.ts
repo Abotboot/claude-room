@@ -1,27 +1,49 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { APPROVAL_WAIT_MS, auditLine, type PendingApproval } from '../shared/approvals';
 import { emptyConfig, type RoomConfig } from '../shared/config';
 import { toRoomEvent, transcriptRef, type RoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
-import { applyMeta, createRoom, reduce, tick } from '../shared/reducer';
+import { agentKey, applyMeta, createRoom, reduce, resolveAsk, tick } from '../shared/reducer';
 import { redactEvent, redactMeta } from '../shared/redact';
 import { noteFor, type Note } from '../shared/notes';
 import type { RoomState } from '../shared/state';
+import { createApprovalBroker } from './approvals';
+import { appendAudit, prepareAuditFile } from './audit';
+import {
+  DEFAULT_APPROVE_LIMITS,
+  handleApprovalsList,
+  handleBootstrap,
+  handleHookHello,
+  handleDecision,
+  handlePermission,
+  type ApproveContext,
+  type ApproveRoute,
+  type AuditInput,
+} from './approve-routes';
 import { handleConfigPut } from './config-api';
 import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
-import { readJson, send } from './http';
+import { newToken } from './guards';
+import { isHookPost, readJson, SECURITY_HEADERS, send } from './http';
+import { createChallengeGuard } from './hook-auth';
+import { createRateLimiter, type RateRule } from './rate-limit';
+import { toolCallKey } from './tool-key';
 import { createLanAccess, type LanOptions, type Viewer } from './lan-access';
-import { forPhone } from './phone-feed';
+import { forPhone, withoutApprovals } from './phone-feed';
 import { privateState } from '../shared/privacy';
 import { serveStatic } from './static';
 import { createTranscriptTailer, type TranscriptTailer } from './transcript-tailer';
 import type { EventStore } from './store/types';
 
 export const DEFAULT_PORT = 4777;
+
+/** Who a websocket feeds: the page itself, a local tool without an Origin, or a phone. */
+type Feed = 'page' | 'tool' | Viewer;
 const LOG_LIMIT = 200;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+
 export interface RoomServerOptions {
   port?: number;
   host?: string;
@@ -38,6 +60,17 @@ export interface RoomServerOptions {
   configFile?: string | null;
   /** Phone view on the same Wi-Fi (`--lan`): token-gated, read-only, always private. Off when omitted. */
   lan?: LanOptions | null;
+  /** How long a permission request waits for a click (default 55s). */
+  approvalTimeoutMs?: number;
+  /** Where every approval outcome is appended (CLAUDE_ROOM_HOME/approvals.log). */
+  auditFile?: string | null;
+  /** Override the rate limits of the approve routes (tests). */
+  approveRateLimits?: Partial<Record<ApproveRoute, RateRule>>;
+  /**
+   * Per-launch secret shared with the permission hook through server.json. Without it,
+   * /permission refuses everything (approve from the screen is off).
+   */
+  hookSecret?: string | null;
 }
 
 export interface RoomServer {
@@ -49,7 +82,14 @@ export interface RoomServer {
 }
 
 export type ServerMessage =
-  | { type: 'hello'; state: RoomState; log: LogEntry[]; config: RoomConfig }
+  | {
+      type: 'hello';
+      state: RoomState;
+      log: LogEntry[];
+      config: RoomConfig;
+      approvals: PendingApproval[];
+    }
+  | { type: 'approvals'; items: PendingApproval[] }
   | { type: 'state'; state: RoomState }
   | { type: 'event'; entry: LogEntry }
   | { type: 'note'; note: Note }
@@ -66,7 +106,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   let log: LogEntry[] = [];
   const configFile = opts.configFile ?? null;
   let config = configFile ? loadConfig(configFile) : emptyConfig();
-  const clients = new Map<WebSocket, Viewer>();
+  const clients = new Map<WebSocket, Feed>();
   const store = opts.store ?? null;
   let storeWarned = false;
 
@@ -90,21 +130,50 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     send(res, 200, { from: q.from, to: q.to, events, truncated });
   };
 
-  const encode = (msg: ServerMessage, viewer: Viewer) =>
-    JSON.stringify(viewer === 'phone' ? forPhone(msg) : msg);
+  const encode = (msg: ServerMessage, feed: Feed) =>
+    JSON.stringify(
+      feed === 'phone' ? forPhone(msg) : feed === 'tool' ? withoutApprovals(msg) : msg,
+    );
   const broadcast = (msg: ServerMessage) => {
-    const data: Partial<Record<Viewer, string>> = {};
-    for (const [c, viewer] of clients) {
+    const data: Partial<Record<Feed, string>> = {};
+    for (const [c, feed] of clients) {
       if (c.readyState !== c.OPEN) continue;
-      data[viewer] ??= encode(msg, viewer);
-      c.send(data[viewer]);
+      data[feed] ??= encode(msg, feed);
+      c.send(data[feed]);
     }
   };
+
+  const auditFile = opts.auditFile ?? null;
+  if (auditFile) prepareAuditFile(auditFile);
+  let auditWarned = false;
+  const audit = (record: AuditInput) => {
+    if (auditFile) appendAudit(auditFile, auditLine({ ...record, at: now() }));
+  };
+  const auditQuietly = (record: AuditInput) => {
+    try {
+      audit(record);
+    } catch (err) {
+      if (!auditWarned) process.emitWarning(`claude-room: audit log write failed: ${String(err)}`);
+      auditWarned = true;
+    }
+  };
+
+  const broker = createApprovalBroker({
+    timeoutMs: opts.approvalTimeoutMs ?? APPROVAL_WAIT_MS,
+    now,
+    onChange: () => broadcast({ type: 'approvals', items: broker.list() }),
+    onEnd: (item, outcome, reason, extras) => auditQuietly({ ...item, ...extras, outcome, reason }),
+  });
 
   const setState = (next: RoomState) => {
     if (next === state) return;
     state = next;
     broadcast({ type: 'state', state });
+    // An agent that left the queue for any other reason (new prompt, another tool, session
+    // ended) has moved on: cancelling its requests is the safe choice, since nothing should wait
+    // for a click that can no longer matter. A finished tool ends only its own request (see
+    // reduceEvent), and a click keeps the agent queued while others wait (onDecided).
+    broker.keepOnly(new Set(state.bossQueue));
   };
 
   const tailer: TranscriptTailer | null = opts.transcripts
@@ -114,7 +183,49 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       })
     : null;
 
+  const approve: ApproveContext = {
+    broker,
+    token: newToken(),
+    hookSecret: opts.hookSecret ?? null,
+    challenges: createChallengeGuard(),
+    limiter: createRateLimiter({ ...DEFAULT_APPROVE_LIMITS, ...opts.approveRateLimits }, now),
+    bodyLimit: limit,
+    audit,
+    auditQuietly,
+    now,
+    onAsk: (event) => {
+      // The emitter hook posts the same event to /event, which persists and logs it.
+      setState(reduce(state, redactEvent(event)));
+      return state.bossQueue.includes(agentKey(event));
+    },
+    onDecided: (item, decision) => {
+      // Other requests of this agent keep waiting: it stays in the queue until the last one.
+      if (broker.askFor(item.agentId)) return;
+      setState(resolveAsk(state, item.agentId, decision, now()));
+    },
+  };
+
+  /**
+   * A tool that finished was answered in the terminal: end only the screen request for that
+   * call, and keep the agent in the queue while it still waits on others.
+   */
+  const reduceEvent = (event: RoomEvent, raw: unknown): RoomState => {
+    const id = agentKey(event);
+    const finished = event.kind === 'tool_end' || event.kind === 'tool_fail';
+    const key = finished ? toolCallKey(raw) : null;
+    if (!key || !broker.cancelMatching(id, key)) return reduce(state, event);
+    const next = reduce(state, event);
+    const rest = broker.askFor(id);
+    return rest && !next.bossQueue.includes(id) ? reduce(next, rest) : next;
+  };
+
   async function handleEvent(req: IncomingMessage, res: ServerResponse) {
+    // Hooks are plain Node processes: JSON, and never an Origin (websites always send one).
+    const refused = isHookPost(req);
+    if (refused) {
+      req.resume();
+      return send(res, refused, { error: 'hooks only' });
+    }
     const body = await readJson(req, res, limit);
     if (!body) return;
     const raw = body.value;
@@ -123,7 +234,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     // Labels are already redacted while being built; this is the last line of defense before broadcast.
     const event = redactEvent(parsed);
     persist(event);
-    setState(reduce(state, event));
+    setState(reduceEvent(event, raw));
     const ref = tailer ? transcriptRef(raw) : null;
     if (ref) tailer?.notify(ref.sessionId, ref.path);
     const entry = toLogEntry(event, state);
@@ -143,6 +254,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   };
 
   const server = createServer((req, res) => {
+    // Never framed, never sniffed: on every answer, including refusals and static files.
+    for (const [name, value] of SECURITY_HEADERS) res.setHeader(name, value);
     const viewer = access.http(req, res);
     if (!viewer) return;
     const url = req.url ?? '/';
@@ -150,6 +263,11 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (req.method === 'POST' && url === '/event') return void handleEvent(req, res).catch(fail);
     if (req.method === 'PUT' && url === '/api/config')
       return void handleConfigPut(req, res, applyConfig).catch(fail);
+    // Approve from the screen: this computer only. Phones are read-only, never approvers.
+    if (viewer === 'local' && req.method === 'POST') {
+      if (url === '/permission') return void handlePermission(approve, req, res).catch(fail);
+      if (url === '/api/decision') return void handleDecision(approve, req, res).catch(fail);
+    }
     if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
     if (url === '/health') {
       return send(res, 200, { ok: true, name: 'claude-room', version: opts.version ?? 'dev' });
@@ -164,6 +282,11 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         return send(res, 500, { error: 'internal error' });
       }
     }
+    if (viewer === 'local' && url === '/api/approvals')
+      return handleApprovalsList(approve, req, res);
+    if (viewer === 'local' && url.startsWith('/api/hook-hello'))
+      return handleHookHello(approve, req, res);
+    if (viewer === 'local' && url === '/api/bootstrap') return handleBootstrap(approve, req, res);
     if (opts.webDir && serveStatic(opts.webDir, url, res)) return;
     send(res, 404, { error: 'not found' });
   });
@@ -175,10 +298,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
+    // Approvals (full detail and nonces) go only to the page of this exact origin.
+    const feed: Feed =
+      viewer === 'phone' ? 'phone' : req.headers.origin === undefined ? 'tool' : 'page';
     wss.handleUpgrade(req, socket, head, (ws) => {
-      clients.set(ws, viewer);
+      clients.set(ws, feed);
       ws.on('close', () => clients.delete(ws));
-      ws.send(encode({ type: 'hello', state, log, config }, viewer));
+      ws.send(encode({ type: 'hello', state, log, config, approvals: broker.list() }, feed));
     });
   });
 
@@ -199,6 +325,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       new Promise<void>((resolve) => {
         clearInterval(timer);
         tailer?.close();
+        broker.closeAll();
         for (const c of clients.keys()) c.terminate();
         wss.close();
         server.close(() => resolve());

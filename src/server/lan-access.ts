@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isLocalHost, isLocalOrigin, send } from './http';
+import { isLocalHost, isSameOriginOrNone, send } from './http';
 import {
   createLanGate,
   isLoopbackAddress,
@@ -53,7 +53,7 @@ export function createLanAccess(opts: LanOptions | null): LanAccess {
         send(res, 403, { error: 'forbidden host' });
         return null;
       },
-      upgrade: (req) => (isLocalHost(req) && isLocalOrigin(req) ? 'local' : null),
+      upgrade: (req) => (isLocalHost(req) && isSameOriginOrNone(req) ? 'local' : null),
     };
   }
   const gate = createLanGate({ token: opts.token, now: opts.now });
@@ -98,7 +98,7 @@ export function createLanAccess(opts: LanOptions | null): LanAccess {
       return 'phone';
     },
     upgrade(req) {
-      if (!isPhone(req)) return isLocalHost(req) && isLocalOrigin(req) ? 'local' : null;
+      if (!isPhone(req)) return isLocalHost(req) && isSameOriginOrNone(req) ? 'local' : null;
       return signedIn(req) && sameOrigin(req.headers.origin, req.headers.host) ? 'phone' : null;
     },
   };

@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -6,13 +6,27 @@ import { startServer, DEFAULT_PORT } from '../server/server';
 import { newAccessToken } from '../server/lan-gate';
 import { openEventStore } from '../server/store/open';
 import type { EventStore } from '../server/store/types';
+import { newServerSecret } from '../server/hook-auth';
+import { approvalWaitMs } from './approval-wait';
+import { publishServerInfo, removeServerInfo } from './server-info';
 import { lanBanner, listenHost, phoneUrl, pickLanAddress } from './lan';
-import { addHooks, buildCommand, hasHooks, HOOK_EVENTS, removeHooks } from './hooks-config';
+import {
+  addApproveHook,
+  addHooks,
+  buildCommand,
+  hasApproveHook,
+  hasHooks,
+  HOOK_EVENTS,
+  removeApproveHook,
+  removeHooks,
+} from './hooks-config';
 import { pluginEnabled } from './plugin';
 import {
+  auditLogPath,
   configPath,
   emitterPath,
   globalSettingsPath,
+  permissionHookPath,
   projectSettingsPath,
   projectsDir,
   roomDir,
@@ -27,21 +41,28 @@ export interface Flags {
   port: number;
   /** Phone view on the same Wi-Fi. Off unless --lan is given. */
   lan: boolean;
+  /** --approve-from-screen turns it on, --no-approve-from-screen off; null leaves it alone. */
+  approve: boolean | null;
 }
 
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 const settingsPath = (f: Flags) => (f.project ? projectSettingsPath() : globalSettingsPath());
 const ownCommand = () => buildCommand(emitterPath());
+const ownApproveCommand = () => buildCommand(permissionHookPath());
 
-/** Copy the bundled emitter to a stable place so hooks survive npx cache cleanups. */
-export function ensureEmitter(): string {
-  // dist/cli.js → dist/emit.mjs when published; src/cli → dist/emit.mjs when running from source.
-  const src = [here('./emit.mjs'), here('../../dist/emit.mjs')].find((p) => existsSync(p));
-  if (!src) throw new Error('Bundled hook emitter is missing. Run "pnpm build".');
+/** Copy a bundled hook script to a stable place so hooks survive npx cache cleanups. */
+function ensureScript(name: string, dest: string): string {
+  // dist/cli.js → dist/<name> when published; src/cli → dist/<name> when running from source.
+  const src = [here(`./${name}`), here(`../../dist/${name}`)].find((p) => existsSync(p));
+  if (!src) throw new Error(`Bundled hook script ${name} is missing. Run "pnpm build".`);
   mkdirSync(roomDir(), { recursive: true });
-  copyFileSync(src, emitterPath());
-  return emitterPath();
+  copyFileSync(src, dest);
+  return dest;
 }
+
+export const ensureEmitter = (): string => ensureScript('emit.mjs', emitterPath());
+export const ensurePermissionHook = (): string =>
+  ensureScript('permission.mjs', permissionHookPath());
 
 export async function install(f: Flags): Promise<boolean> {
   const file = settingsPath(f);
@@ -67,16 +88,97 @@ export async function install(f: Flags): Promise<boolean> {
   return true;
 }
 
+/** Opt-in: let Allow / Deny clicks in the room answer Claude's permission prompts. */
+export async function setApproveFromScreen(f: Flags, on: boolean): Promise<boolean> {
+  const file = settingsPath(f);
+  const { settings } = readSettings(file);
+  if (!on) {
+    const { settings: next, removed } = removeApproveHook(settings, ownApproveCommand());
+    if (removed === 0) {
+      console.log(green('✓ Approve from the screen is already off.'));
+      return true;
+    }
+    const backup = writeSettingsWithBackup(file, next);
+    console.log(
+      green('✓ Approve from the screen is off.') + (backup ? dim(` Backup: ${backup}`) : ''),
+    );
+    removeApproveScriptIfUnused();
+    return true;
+  }
+  const command = buildCommand(ensurePermissionHook());
+  const { settings: next, added, differs } = addApproveHook(settings, command);
+  if (differs) return replaceChangedApproveHook(f, file, settings, command);
+  if (!added && hasApproveHook(settings, command)) {
+    console.log(green('✓ Approve from the screen is already on in ') + file);
+    if (next !== settings) writeSettingsWithBackup(file, next);
+    return true;
+  }
+  console.log(`\n${bold('Approve from the screen')} adds Allow / Deny buttons to the boss desk.`);
+  console.log(dim(`  hook:    PermissionRequest → ${command}`));
+  console.log(
+    dim('  It waits up to 55s for your click, then Claude asks in the terminal as usual.'),
+  );
+  console.log(dim('  Only this machine can answer, with a secret made fresh at every start.'));
+  console.log(dim(`  Every click is logged to ${auditLogPath()}\n`));
+  if (!(await confirm('Turn on approve from the screen?', f.yes))) {
+    console.log(orange('Skipped. Approve from the screen stays off.'));
+    return false;
+  }
+  const backup = writeSettingsWithBackup(file, next);
+  console.log(
+    green('✓ Approve from the screen is on.') + (backup ? dim(` Backup: ${backup}`) : ''),
+  );
+  console.log(dim('  Turn it off with: npx claude-room install --no-approve-from-screen'));
+  return true;
+}
+
+/** Our approve entry was changed by hand: say so, and only replace it with consent. */
+async function replaceChangedApproveHook(
+  f: Flags,
+  file: string,
+  settings: unknown,
+  command: string,
+): Promise<boolean> {
+  console.log(
+    orange(`The approve-from-screen hook in ${file} was changed by hand`) +
+      dim(' (matcher, timeout or extra hooks).'),
+  );
+  console.log(dim(`  Claude Room would reset it to: PermissionRequest → ${command}`));
+  if (!(await confirm('Replace your changed entry?', f.yes))) {
+    console.log(orange('Left as it is.'));
+    return false;
+  }
+  const { settings: next } = addApproveHook(settings, command, { replace: true });
+  const backup = writeSettingsWithBackup(file, next);
+  console.log(
+    green('✓ Approve from the screen is on.') + (backup ? dim(` Backup: ${backup}`) : ''),
+  );
+  return true;
+}
+
+/** Deletes permission.mjs once neither the global nor the project settings use it. */
+function removeApproveScriptIfUnused(): void {
+  const stillUsed = [globalSettingsPath(), projectSettingsPath()].some((p) => {
+    try {
+      return hasApproveHook(readSettings(p).settings, ownApproveCommand());
+    } catch {
+      return true;
+    }
+  });
+  if (!stillUsed) rmSync(permissionHookPath(), { force: true });
+}
+
 export async function uninstall(f: Flags): Promise<void> {
   const file = settingsPath(f);
   const { exists, settings } = readSettings(file);
-  const { settings: next, removed } = removeHooks(settings, ownCommand());
+  const { settings: next, removed } = removeHooks(settings, ownCommand(), ownApproveCommand());
   if (!exists || removed === 0) {
     console.log(`No Claude Room hooks found in ${file}`);
     return;
   }
   const backup = writeSettingsWithBackup(file, next);
-  console.log(green(`✓ Removed ${removed} Claude Room hook entries.`) + dim(` Backup: ${backup}`));
+  removeApproveScriptIfUnused();
+  console.log(green(`✓ Removed ${removed} Claude Room hooks.`) + dim(` Backup: ${backup}`));
   console.log(dim(`  You can also delete ${roomDir()} if you like.`));
 }
 
@@ -125,6 +227,8 @@ export async function start(f: Flags, version: string): Promise<void> {
   if (f.lan && (await health(f.port))) return alreadyRunning(f, url);
   const store = openStoreSafely();
   const token = f.lan ? newAccessToken() : null;
+  // Shared with the permission hook through server.json, written once we really listen.
+  const hookSecret = newServerSecret();
   try {
     const server = await startServer({
       host: listenHost(f.lan),
@@ -135,7 +239,11 @@ export async function start(f: Flags, version: string): Promise<void> {
       transcripts: { root: projectsDir() },
       store,
       configFile: configPath(),
+      auditFile: auditLogPath(),
+      approvalTimeoutMs: approvalWaitMs(process.env.CLAUDE_ROOM_APPROVAL_WAIT_MS),
+      hookSecret,
     });
+    publishHookSecret(server.port, hookSecret);
     console.log(`\n  ${bold('Claude Room')} is open at ${green(url)}`);
     console.log(
       dim('  Start or keep using Claude Code; your agents will walk in. Ctrl+C to stop.\n'),
@@ -144,6 +252,7 @@ export async function start(f: Flags, version: string): Promise<void> {
     if (f.open) openBrowser(url);
     const stop = () =>
       void server.close().then(() => {
+        removeServerInfo(hookSecret);
         store?.close();
         process.exit(0);
       });
@@ -160,6 +269,15 @@ export async function start(f: Flags, version: string): Promise<void> {
       );
     }
     throw err;
+  }
+}
+
+/** Without server.json the hook only falls back to the terminal; the office still runs. */
+function publishHookSecret(port: number, secret: string): void {
+  try {
+    publishServerInfo(port, secret);
+  } catch (err) {
+    console.log(dim(`  Approve from the screen is off: ${(err as Error).message}`));
   }
 }
 
@@ -208,6 +326,13 @@ export async function doctor(f: Flags): Promise<void> {
   );
   if (globalOk && pluginOk)
     ok(false, 'Hooks installed twice (settings and plugin)', 'Run: npx claude-room uninstall');
+  const approveOn =
+    hasApproveHook(readSettings(globalSettingsPath()).settings, ownApproveCommand()) ||
+    hasApproveHook(readSettings(projectSettingsPath()).settings, ownApproveCommand());
+  console.log(
+    `${dim('·')} Approve from the screen: ${approveOn ? orange('on') : 'off'}` +
+      (approveOn ? dim(` (audit log: ${auditLogPath()})`) : ''),
+  );
   ok(await health(f.port), `Server reachable on port ${f.port}`, 'Run: npx claude-room');
   console.log(dim(`\nEvents watched: ${HOOK_EVENTS.join(', ')}`));
 }

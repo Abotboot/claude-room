@@ -1,10 +1,12 @@
 import { Application, Container } from 'pixi.js';
 import { SoundBoard } from './audio/SoundBoard';
+import type { PendingApproval } from '../../src/shared/approvals';
 import type { RoomConfig } from '../../src/shared/config';
 import type { LogEntry } from '../../src/shared/log';
 import { privateLog, privateState } from '../../src/shared/privacy';
 import type { RoomState } from '../../src/shared/state';
 import { MonitorModal } from './monitor/MonitorModal';
+import { createApprover } from './net/approver';
 import { putConfig } from './net/config';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
@@ -117,7 +119,31 @@ async function boot(): Promise<void> {
   world.addChildAt(director.fx.layer, world.getChildIndex(bubbles));
   bindFxToggle((on) => director.fx.setEnabled(on));
   office.setBackdrop(!view.overlay);
-  const sidebar = new Sidebar(select);
+  // Phones are read-only: they never get an approver (the server refuses them anyway).
+  const approver = phone.phone ? null : createApprover((url, init) => fetch(url, init));
+  const sidebar = new Sidebar(select, (target, decision) =>
+    approver ? approver.decide(target, decision) : Promise.resolve('error'),
+  );
+  let approvals: readonly PendingApproval[] = [];
+  let cardApproval: string | null = null;
+  // Set once privacy and replay exist below; until then nothing is hidden.
+  let approvalsHidden = () => false;
+  // The bubble never allows: Review brings the boss to the full request on the card.
+  const onBubble = (id: string, choice: 'review' | 'deny') =>
+    choice === 'review' ? sidebar.review() : void sidebar.decide('deny', id);
+  /**
+   * Allow / Deny only on the live office with full detail: never on a phone, in privacy mode
+   * (the detail is hidden) or during replay (the scene is not the present).
+   */
+  const refreshApprovals = () => {
+    const visible = approver && !approvalsHidden() ? approvals : [];
+    sidebar.setApprovals(visible);
+    director.setApprovals(visible, cardApproval, onBubble);
+  };
+  sidebar.onCardChange((id) => {
+    cardApproval = id;
+    director.setApprovals(approver && !approvalsHidden() ? approvals : [], cardApproval, onBubble);
+  });
   const notifier = new WaitNotifier();
   const compact = new CompactWindow(
     document.getElementById('compact-toggle') as HTMLButtonElement,
@@ -190,19 +216,23 @@ async function boot(): Promise<void> {
     monitor.refresh();
     showState(shownState);
     sidebar.setLog(viewLog(shownLog));
+    refreshApprovals();
   }, phone.forcePrivacy);
   const replay = new ReplayMode({
     showState: (s, at) => {
       sidebar.setNow(() => at);
       showState(s);
+      refreshApprovals();
     },
     showLog,
     restoreLive: () => {
       sidebar.setNow(Date.now);
       showLog(liveLog);
       showState(liveState);
+      refreshApprovals();
     },
   });
+  approvalsHidden = () => privacy || replay.active;
   const recorder = new CanvasRecorder(
     app,
     document.getElementById('record-toggle') as HTMLButtonElement,
@@ -244,6 +274,10 @@ async function boot(): Promise<void> {
     onNote: (note) => director.sendNote(note),
     onConfig: applyConfig,
     onStatus: (s) => sidebar.setStatus(s),
+    onApprovals: (items) => {
+      approvals = items;
+      refreshApprovals();
+    },
   };
 
   if (params.has('test')) {

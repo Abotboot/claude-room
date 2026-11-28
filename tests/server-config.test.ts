@@ -117,7 +117,9 @@ describe('config API', () => {
     expect((await http(port, 'GET', '/api/config', undefined, { host: 'evil.com' })).status).toBe(
       403,
     );
-    expect((await put(port, GOOD, { origin: `http://localhost:${port}` })).status).toBe(200);
+    // Another page on this computer (another port) is another site.
+    expect((await put(port, GOOD, { origin: `http://localhost:${port + 1}` })).status).toBe(403);
+    expect((await put(port, GOOD, { origin: `http://127.0.0.1:${port}` })).status).toBe(200);
   });
 
   it('rejects other methods on the config path', async () => {

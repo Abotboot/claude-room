@@ -5,11 +5,19 @@ import { defineConfig } from '@playwright/test';
 
 const PORT = 4799;
 // Isolated homes: the e2e server must never read or touch the real ~/.claude settings.
-const home = mkdtempSync(join(tmpdir(), 'claude-room-e2e-'));
+// Workers inherit it, so specs can read the server's files (the approvals audit log).
+process.env.CLAUDE_ROOM_E2E_HOME ??= mkdtempSync(join(tmpdir(), 'claude-room-e2e-'));
+const home = process.env.CLAUDE_ROOM_E2E_HOME;
 
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
+  // All specs share one server and its boss queue. The office specs run side by side as
+  // before; approve from the screen runs after them, so no other agent is in the queue then.
+  projects: [
+    { name: 'office', testIgnore: /approve\.spec\.ts/ },
+    { name: 'approve', testMatch: /approve\.spec\.ts/, dependencies: ['office'] },
+  ],
   use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 1440, height: 810 } },
   webServer: {
     command: `node dist/cli.js start --no-open --port ${PORT}`,
@@ -19,6 +27,8 @@ export default defineConfig({
       CLAUDE_ROOM_HOME: join(home, '.claude-room'),
       CLAUDE_CONFIG_DIR: join(home, '.claude'),
       CLAUDE_ROOM_PORT: String(PORT),
+      // Screen approvals give up after 4s here, so the terminal fallback is quick to test.
+      CLAUDE_ROOM_APPROVAL_WAIT_MS: '4000',
     },
   },
 });

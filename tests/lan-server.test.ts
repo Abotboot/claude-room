@@ -5,11 +5,19 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { SESSION_COOKIE } from '../src/server/lan-gate';
+import {
+  bodyDigest,
+  CHALLENGE_HEADER,
+  hookProof,
+  newChallenge,
+  PROOF_HEADER,
+} from '../src/server/hook-auth';
 import { startServer, type RoomServer } from '../src/server/server';
 import { PRIVATE_QUESTION } from '../src/shared/privacy';
 import { hooks } from './fixtures/hooks';
 
 const TOKEN = 'phone-token-0123456789';
+const SECRET = 'd'.repeat(64);
 const PHONE_HOST = '192.168.1.50';
 
 let server: RoomServer | null = null;
@@ -53,8 +61,17 @@ const http = (
     req.end();
   });
 
-const local = (method: string, path: string, body?: string) =>
-  http(method, path, { host: `127.0.0.1:${server?.port ?? 0}` }, body);
+const local = (method: string, path: string, body?: string, extra: Record<string, string> = {}) =>
+  http(
+    method,
+    path,
+    {
+      host: `127.0.0.1:${server?.port ?? 0}`,
+      ...(body ? { 'content-type': 'application/json' } : {}),
+      ...extra,
+    },
+    body,
+  );
 
 const webDir = () => {
   const d = mkdtempSync(join(tmpdir(), 'claude-room-web-'));
@@ -150,6 +167,22 @@ describe('server with --lan: auth gate for phones', () => {
       403,
     );
     expect((await http('POST', '/api/approve', json, '{}')).status).toBe(403);
+    // Approve from the screen: phones can never fetch the secret, ask or answer.
+    const same = { cookie, 'sec-fetch-site': 'same-origin' };
+    expect((await http('GET', '/api/bootstrap', same)).status).toBe(403);
+    expect((await http('GET', '/api/approvals', { cookie })).status).toBe(403);
+    expect((await http('GET', `/api/hook-hello?c=${'a'.repeat(64)}`, { cookie })).status).toBe(403);
+    const ask = JSON.stringify(hooks.permission);
+    expect((await http('POST', '/permission', json, ask)).status).toBe(403);
+    const origin = `http://${PHONE_HOST}:${server.port}`;
+    const decision = JSON.stringify({
+      id: 'a'.repeat(32),
+      nonce: 'b'.repeat(32),
+      decision: 'allow',
+    });
+    expect(
+      (await http('POST', '/api/decision', { ...json, ...same, origin }, decision)).status,
+    ).toBe(403);
     expect((await http('GET', '/api/events', { cookie })).status).toBe(403);
   });
 
@@ -197,5 +230,33 @@ describe('privacy is forced for phones', () => {
     const helloState = (hello.first as { state: typeof state }).state;
     expect(helloState.agents['sess-1'].question).toBe(PRIVATE_QUESTION);
     expect(helloState.agents['sess-1'].detail).toBeNull();
+  });
+
+  it('never shows pending approvals to a phone, while the computer sees them', async () => {
+    let phone = false;
+    server = await startServer({
+      port: 0,
+      lan: { token: TOKEN, isLoopback: () => !phone },
+      approvalTimeoutMs: 2_000,
+      hookSecret: SECRET,
+    });
+    const port = server.port;
+    const challenge = newChallenge();
+    const body = JSON.stringify(hooks.permission);
+    const waiting = local('POST', '/permission', body, {
+      [CHALLENGE_HEADER]: challenge,
+      [PROOF_HEADER]: hookProof(SECRET, challenge, bodyDigest(body)),
+    });
+    for (let i = 0; i < 50 && server.getState().bossQueue.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(server.getState().bossQueue).toEqual(['sess-1']);
+    phone = true;
+    const cookie = await login();
+    const hello = await openWs({ cookie, origin: `http://${PHONE_HOST}:${port}` });
+    expect((hello.first as { approvals: unknown[] }).approvals).toEqual([]);
+    await server.close();
+    server = null;
+    expect((await waiting).status).toBe(204);
   });
 });

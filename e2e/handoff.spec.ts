@@ -6,6 +6,7 @@ interface CharView {
   y: number;
   walking: boolean;
   pose: string;
+  seated: boolean;
 }
 const chars = (page: Page): Promise<CharView[]> =>
   page.evaluate(() =>
@@ -33,7 +34,8 @@ test('a junior fetches its brief from the senior and brings the report back', as
   await expect(page.locator('#status')).toHaveText('live');
   await post({ hook_event_name: 'SessionStart' });
   await post({ hook_event_name: 'UserPromptSubmit', prompt: 'go' });
-  const seated = await waitFor(page, (c) => c.some((x) => x.id === 'h1' && !x.walking));
+  // Seated at its desk, not just standing at the door where it appears.
+  const seated = await waitFor(page, (c) => c.some((x) => x.id === 'h1' && x.seated && !x.walking));
   const senior = seated.find((x) => x.id === 'h1') as CharView;
 
   await post({ hook_event_name: 'SubagentStart', agent_id: 'jr1', agent_type: 'explorer' });

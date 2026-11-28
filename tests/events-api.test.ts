@@ -47,14 +47,15 @@ afterEach(async () => {
 
 const http = (port: number, method: string, path: string, body?: string) =>
   new Promise<{ status: number; body: string }>((resolve, reject) => {
-    const req = request(
-      { host: '127.0.0.1', port, method, path, headers: { host: `127.0.0.1:${port}` } },
-      (res) => {
-        let data = '';
-        res.on('data', (c) => (data += c));
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, body: data }));
-      },
-    );
+    const headers = {
+      host: `127.0.0.1:${port}`,
+      ...(body ? { 'content-type': 'application/json' } : {}),
+    };
+    const req = request({ host: '127.0.0.1', port, method, path, headers }, (res) => {
+      let data = '';
+      res.on('data', (c) => (data += c));
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, body: data }));
+    });
     req.on('error', reject);
     if (body) req.write(body);
     req.end();

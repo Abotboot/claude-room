@@ -39,8 +39,37 @@ describe('phone feed', () => {
 
   it('redacts the hello snapshot', () => {
     const { state, entry } = roomWithQuestion();
-    const out = forPhone({ type: 'hello', state, log: [entry], config: emptyConfig() });
+    const out = forPhone({
+      type: 'hello',
+      state,
+      log: [entry],
+      config: emptyConfig(),
+      approvals: [],
+    });
     expect(out.type === 'hello' && out.log[0]?.text).not.toContain('left-pad');
+  });
+
+  it('never sends pending approvals to a phone', () => {
+    const { state } = roomWithQuestion();
+    const item = {
+      id: 'a'.repeat(32),
+      nonce: 'b'.repeat(32),
+      agentId: 'sess-1',
+      tool: 'Bash',
+      detail: 'rm -rf build',
+      truncated: false,
+      createdAt: 1,
+    };
+    const hello = forPhone({
+      type: 'hello',
+      state,
+      log: [],
+      config: emptyConfig(),
+      approvals: [item],
+    });
+    expect(hello.type === 'hello' && hello.approvals).toEqual([]);
+    const update = forPhone({ type: 'approvals', items: [item] });
+    expect(update.type === 'approvals' && update.items).toEqual([]);
   });
 
   it('passes notes and config through', () => {

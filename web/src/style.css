@@ -518,6 +518,82 @@ h1 {
   margin-top: 6px;
   overflow-wrap: anywhere;
 }
+.queue-detail {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  /* No height cap: everything the boss approves is on screen, nothing hides below a fold. */
+  overflow-x: auto;
+  background: var(--ink);
+  color: var(--cream);
+  border: 2px solid var(--ink);
+  font: 12px/1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.queue-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.btn {
+  font-family: var(--pixel);
+  font-size: 14px;
+  padding: 4px 16px;
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--ink);
+  cursor: pointer;
+}
+.btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+.btn-allow {
+  background: var(--ok);
+}
+.btn-deny {
+  background: var(--cream);
+}
+.queue-note {
+  margin-top: 6px;
+  color: var(--warn);
+  font-size: 12px;
+}
+.queue-lines {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.queue-lines:empty {
+  display: none;
+}
+.queue-card.flash {
+  animation: queue-flash 0.6s steps(3) 2;
+}
+@keyframes queue-flash {
+  50% {
+    outline: 3px solid var(--warn);
+  }
+}
+.queue-count {
+  margin-top: 8px;
+  color: var(--warn);
+  font-size: 12px;
+}
+.queue-count:empty {
+  display: none;
+}
+.queue-note:empty {
+  display: none;
+}
 .queue-tip {
   margin-top: 10px;
   color: var(--muted);
