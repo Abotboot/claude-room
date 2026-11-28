@@ -1,4 +1,5 @@
 import { Application, Container } from 'pixi.js';
+import { SoundBoard } from './audio/SoundBoard';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
@@ -7,6 +8,7 @@ import { Office } from './scene/Office';
 import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
 import { Sidebar } from './ui/sidebar';
+import { bindSoundControls } from './ui/soundControls';
 import { bindThemeButtons } from './ui/theme';
 
 async function boot(): Promise<void> {
@@ -50,10 +52,14 @@ async function boot(): Promise<void> {
   const director = new Director(actors, bubbles, office, sprites);
   const sidebar = new Sidebar();
   bindThemeButtons((theme) => office.setTheme(theme));
+  let sound: SoundBoard | null = null;
+  const prefs = bindSoundControls((p) => sound?.setPrefs(p));
+  sound = new SoundBoard(prefs);
   const handlers: FeedHandlers = {
     onState: (s) => {
       director.sync(s);
       sidebar.setState(s);
+      sound?.onState(s);
     },
     onLog: (entries) => sidebar.addLog(entries),
     onStatus: (s) => sidebar.setStatus(s),
@@ -74,6 +80,7 @@ async function boot(): Promise<void> {
   app.ticker.add((t) => {
     office.update(t.deltaMS);
     director.update(t.deltaMS);
+    sound?.tick(() => director.snapshot());
   });
 }
 
