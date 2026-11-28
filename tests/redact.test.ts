@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toRoomEvent, type RoomEvent } from '../src/shared/events';
-import { MASK, redactEvent, redactSecrets } from '../src/shared/redact';
+import { MASK, redactEvent, redactMeta, redactSecrets } from '../src/shared/redact';
 import { hooks } from './fixtures/hooks';
 
 // Fake secrets are assembled at runtime so secret scanners don't flag this file.
@@ -136,5 +136,23 @@ describe('redactEvent', () => {
     });
     expect(e.message).toContain(MASK);
     expect(e.message).not.toMatch(/Ab3dEf/);
+  });
+});
+
+describe('redactMeta', () => {
+  it('masks secrets in transcript todo text without mutating the input', () => {
+    const meta = {
+      model: 'claude-opus',
+      usage: null,
+      todos: [
+        { content: `rotate ${GITHUB}`, status: 'pending' as const },
+        { content: 'write tests', status: 'completed' as const },
+      ],
+    };
+    const out = redactMeta(meta);
+    expect(out.todos[0]?.content).toBe(`rotate ${MASK}`);
+    expect(out.todos[1]?.content).toBe('write tests');
+    expect(out.model).toBe('claude-opus');
+    expect(meta.todos[0]?.content).toContain(GITHUB);
   });
 });

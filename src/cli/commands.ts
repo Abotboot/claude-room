@@ -3,7 +3,13 @@ import { request } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { startServer, DEFAULT_PORT } from '../server/server';
 import { addHooks, buildCommand, hasHooks, HOOK_EVENTS, removeHooks } from './hooks-config';
-import { emitterPath, globalSettingsPath, projectSettingsPath, roomDir } from './paths';
+import {
+  emitterPath,
+  globalSettingsPath,
+  projectSettingsPath,
+  projectsDir,
+  roomDir,
+} from './paths';
 import { readSettings, writeSettingsWithBackup } from './settings-file';
 import { bold, confirm, dim, green, openBrowser, orange, red } from './ui';
 
@@ -94,7 +100,12 @@ export async function start(f: Flags, version: string): Promise<void> {
 
   const url = `http://localhost:${f.port}`;
   try {
-    const server = await startServer({ port: f.port, webDir: here('./web'), version });
+    const server = await startServer({
+      port: f.port,
+      webDir: here('./web'),
+      version,
+      transcripts: { root: projectsDir() },
+    });
     console.log(`\n  ${bold('Claude Room')} is open at ${green(url)}`);
     console.log(
       dim('  Start or keep using Claude Code; your agents will walk in. Ctrl+C to stop.\n'),

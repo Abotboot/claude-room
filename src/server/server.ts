@@ -1,12 +1,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { toRoomEvent } from '../shared/events';
+import { toRoomEvent, transcriptRef } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
-import { createRoom, reduce, tick } from '../shared/reducer';
-import { redactEvent } from '../shared/redact';
+import { applyMeta, createRoom, reduce, tick } from '../shared/reducer';
+import { redactEvent, redactMeta } from '../shared/redact';
 import type { RoomState } from '../shared/state';
 import { serveStatic } from './static';
+import { createTranscriptTailer, type TranscriptTailer } from './transcript-tailer';
 
 export const DEFAULT_PORT = 4777;
 const LOG_LIMIT = 200;
@@ -21,6 +22,8 @@ export interface RoomServerOptions {
   tickMs?: number;
   now?: () => number;
   version?: string;
+  /** Read model/usage/todos from transcripts under this root (e.g. ~/.claude/projects). Off when omitted. */
+  transcripts?: { root: string; debounceMs?: number } | null;
 }
 
 export interface RoomServer {
@@ -80,6 +83,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     broadcast({ type: 'state', state });
   };
 
+  const tailer: TranscriptTailer | null = opts.transcripts
+    ? createTranscriptTailer({
+        ...opts.transcripts,
+        onMeta: (sessionId, meta) => setState(applyMeta(state, sessionId, redactMeta(meta))),
+      })
+    : null;
+
   async function handleEvent(req: IncomingMessage, res: ServerResponse) {
     let raw: unknown;
     try {
@@ -92,6 +102,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     // Labels are already redacted while being built; this is the last line of defense before broadcast.
     const event = redactEvent(parsed);
     setState(reduce(state, event));
+    const ref = tailer ? transcriptRef(raw) : null;
+    if (ref) tailer?.notify(ref.sessionId, ref.path);
     const entry = toLogEntry(event, state);
     if (entry) {
       log = [...log.slice(-(LOG_LIMIT - 1)), entry];
@@ -147,6 +159,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(timer);
+        tailer?.close();
         for (const c of clients) c.terminate();
         wss.close();
         server.close(() => resolve());
