@@ -33,6 +33,9 @@ npx claude-room uninstall   # remove only Claude Room's hooks
 - Runs only on your machine and listens on `127.0.0.1`.
 - No telemetry, no accounts, no network calls besides your own browser to localhost.
 - The hook never prints anything and always exits 0, so it can't change what Claude does.
+- Room events (not your prompts or file contents) are kept for 30 days in
+  `~/.claude-room/events.db` (or `events.jsonl` on Node without `node:sqlite`) so you can
+  replay the day. Delete the file any time.
 - Secret-looking values (API keys like `sk-…`, `ghp_…`, `xox…-`, `AKIA…`, Bearer tokens,
   passwords in URLs, `API_KEY=…` style values, long hex/base64 strings) are always masked as
   `***` before anything reaches the browser.
@@ -46,6 +49,12 @@ npx claude-room uninstall   # remove only Claude Room's hooks
   hides after 3 seconds. Good for a spare screen or TV.
 - `http://localhost:4777/?overlay=1`: transparent background with only the characters and
   their bubbles, for an OBS browser source.
+
+## Replay
+
+Press **Replay** under the office (or open `http://localhost:4777/?replay`) to scrub
+through the last 24 hours at 1x, 10x or 60x. Marks on the timeline show boss visits,
+errors and commits.
 
 ## Develop
 

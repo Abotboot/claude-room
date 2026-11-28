@@ -13,6 +13,8 @@ export default defineConfig({
         'web/src/audio/lofi.ts',
         'web/src/audio/prefs.ts',
         'web/src/ui/viewMode.ts',
+        'web/src/replay/clock.ts',
+        'web/src/replay/history.ts',
       ],
       exclude: ['src/cli/index.ts', 'src/cli/ui.ts'],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },

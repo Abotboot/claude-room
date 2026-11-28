@@ -10,6 +10,7 @@ import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
 import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
+import { ReplayMode } from './replay/ReplayMode';
 import { applyViewMode } from './ui/kiosk';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Sidebar } from './ui/sidebar';
@@ -67,34 +68,56 @@ async function boot(): Promise<void> {
   bindThemeButtons((theme) => office.setTheme(theme));
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
+  // Replay owns the scene while active; the live feed is remembered and restored on exit.
   let privacy = false;
-  let lastState: RoomState | null = null;
-  let log: LogEntry[] = [];
-  const showState = () => {
-    if (!lastState) return;
-    const s = privacy ? privateState(lastState) : lastState;
-    director.sync(s);
-    sidebar.setState(s);
+  let liveState: RoomState | null = null;
+  let liveLog: readonly LogEntry[] = [];
+  let shownState: RoomState | null = null;
+  let shownLog: readonly LogEntry[] = [];
+  const viewLog = (entries: readonly LogEntry[]) => (privacy ? privateLog(entries) : entries);
+  const showState = (s: RoomState | null) => {
+    shownState = s;
+    if (!s) return;
+    const v = privacy ? privateState(s) : s;
+    director.sync(v);
+    sidebar.setState(v);
   };
-  const shownLog = (entries: readonly LogEntry[]) => (privacy ? privateLog(entries) : entries);
+  const showLog = (entries: readonly LogEntry[]) => {
+    shownLog = entries;
+    sidebar.setLog(viewLog(entries));
+  };
   let sound: SoundBoard | null = null;
   const prefs = bindSoundControls((p) => sound?.setPrefs(p));
   sound = new SoundBoard(prefs);
   bindPrivacyToggle((on) => {
     privacy = on;
-    showState();
-    sidebar.setLog(shownLog(log));
+    showState(shownState);
+    sidebar.setLog(viewLog(shownLog));
+  });
+  const replay = new ReplayMode({
+    showState: (s, at) => {
+      sidebar.setNow(() => at);
+      showState(s);
+    },
+    showLog,
+    restoreLive: () => {
+      sidebar.setNow(Date.now);
+      showLog(liveLog);
+      showState(liveState);
+    },
   });
 
   const handlers: FeedHandlers = {
     onState: (s) => {
-      lastState = s;
-      showState();
+      liveState = s;
       sound?.onState(s);
+      if (!replay.active) showState(s);
     },
     onLog: (entries) => {
-      log = [...log, ...entries].slice(-LOG_KEEP);
-      sidebar.addLog(shownLog(entries));
+      liveLog = [...liveLog, ...entries].slice(-LOG_KEEP);
+      if (replay.active) return;
+      shownLog = liveLog;
+      sidebar.addLog(viewLog(entries));
     },
     onStatus: (s) => sidebar.setStatus(s),
   };
@@ -109,11 +132,13 @@ async function boot(): Promise<void> {
   }
   if (params.has('demo')) startDemo(handlers);
   else connectLive(handlers);
+  if (params.has('replay')) void replay.enter();
 
   app.ticker.add((t) => {
     office.update(t.deltaMS);
     director.update(t.deltaMS);
     sound?.tick(() => director.snapshot());
+    replay.frame(t.deltaMS);
   });
 }
 

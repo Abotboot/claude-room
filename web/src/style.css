@@ -154,6 +154,109 @@ button {
   outline-offset: 2px;
 }
 
+/* Replay mode: bottom timeline scrubber. */
+.stage.replaying .controls {
+  bottom: 74px;
+}
+.replay {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--cream);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--pixel);
+}
+.replay[hidden] {
+  display: none;
+}
+.replay-play {
+  font-family: var(--pixel);
+  font-size: 13px;
+  min-width: 64px;
+  padding: 4px 10px;
+  background: var(--accent);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  cursor: pointer;
+}
+.replay-play:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.replay-play:focus-visible,
+.replay input:focus-visible {
+  outline: 2px solid var(--accent-dark);
+  outline-offset: 2px;
+}
+.replay-track {
+  position: relative;
+  flex: 1;
+  min-width: 80px;
+  height: 28px;
+}
+.replay-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.replay-markers {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 8px;
+  pointer-events: none;
+}
+.replay-markers i {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 8px;
+  margin-left: -1px;
+  background: var(--accent);
+}
+.replay-markers i.error {
+  background: var(--bad);
+}
+.replay-markers i.commit {
+  background: var(--ok);
+}
+.replay-time {
+  font-size: 14px;
+  min-width: 64px;
+  text-align: right;
+}
+.replay-note {
+  font-size: 12px;
+  color: var(--accent-dark);
+}
+.replay-note:empty {
+  display: none;
+}
+@media (max-width: 720px) {
+  .replay {
+    flex-wrap: wrap;
+  }
+  .replay-track {
+    flex-basis: 100%;
+    order: 5;
+  }
+  .stage.replaying .controls {
+    bottom: 110px;
+  }
+}
+
 .sidebar {
   background: var(--bg);
   border-left: 4px solid var(--ink);
@@ -375,6 +478,8 @@ body.kiosk .sidebar,
 body.overlay .sidebar,
 body.kiosk .controls,
 body.overlay .controls,
+body.kiosk .replay,
+body.overlay .replay,
 body.kiosk .empty,
 body.overlay .empty {
   display: none;

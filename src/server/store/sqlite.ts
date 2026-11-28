@@ -1,0 +1,67 @@
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
+import type * as Sqlite from 'node:sqlite';
+import { parseStoredEvent } from '../../shared/stored-event';
+import { DEFAULT_RANGE_LIMIT, type EventRange, type EventStore } from './types';
+
+export type SqliteModule = typeof Sqlite;
+
+/**
+ * Loads node:sqlite when this Node has it (22.5+; unflagged from 22.13/23.4).
+ * Returns null otherwise so callers can fall back to the JSONL store.
+ */
+export function loadSqlite(): SqliteModule | null {
+  try {
+    const mod = createRequire(import.meta.url)('node:sqlite') as SqliteModule;
+    return typeof mod.DatabaseSync === 'function' ? mod : null;
+  } catch {
+    return null;
+  }
+}
+
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    data TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS events_at ON events (at, id);
+`;
+
+export function openSqliteStore(sqlite: SqliteModule, file: string): EventStore {
+  mkdirSync(dirname(file), { recursive: true });
+  const db = new sqlite.DatabaseSync(file);
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec(SCHEMA);
+  const insert = db.prepare('INSERT INTO events (at, data) VALUES (?, ?)');
+  const select = db.prepare(
+    'SELECT data FROM events WHERE at >= ? AND at <= ? ORDER BY at, id LIMIT ?',
+  );
+  const remove = db.prepare('DELETE FROM events WHERE at < ?');
+
+  return {
+    kind: 'sqlite',
+    append(event) {
+      insert.run(event.at, JSON.stringify(event));
+    },
+    range(from, to, limit = DEFAULT_RANGE_LIMIT): EventRange {
+      const rows = select.all(from, to, limit + 1) as Array<{ data: string }>;
+      const events = rows.slice(0, limit).flatMap((r) => {
+        try {
+          const e = parseStoredEvent(JSON.parse(r.data));
+          return e ? [e] : [];
+        } catch {
+          return [];
+        }
+      });
+      return { events, truncated: rows.length > limit };
+    },
+    prune(olderThan) {
+      return Number(remove.run(olderThan).changes);
+    },
+    close() {
+      if (db.isOpen) db.close();
+    },
+  };
+}

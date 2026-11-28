@@ -56,6 +56,8 @@ const DOT: Record<Agent['status'], string> = {
 
 export class Sidebar {
   private state: RoomState | null = null;
+  /** Time used for the boss-queue wait clock (replay shows its own time). */
+  private now: () => number = Date.now;
 
   constructor() {
     const tick = () => {
@@ -101,6 +103,11 @@ export class Sidebar {
     this.renderQueue();
   }
 
+  setNow(now: () => number): void {
+    this.now = now;
+    this.renderQueue();
+  }
+
   /** Replace the whole log, e.g. when privacy mode changes how entries read. */
   setLog(entries: readonly LogEntry[]): void {
     $('log').replaceChildren();
@@ -131,7 +138,8 @@ export class Sidebar {
     box.hidden = !first;
     if (!first) return;
     $('queue-pos').textContent = `1 of ${s.bossQueue.length}`;
-    $('queue-wait').textContent = clock(Date.now() - (first.waitingSince ?? Date.now()));
+    const now = this.now();
+    $('queue-wait').textContent = clock(now - (first.waitingSince ?? now));
     $('queue-who').textContent = `${first.name} · ${first.project}`;
     $('queue-question').textContent = first.question ?? '';
     $('queue-rest').replaceChildren(
