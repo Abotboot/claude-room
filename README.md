@@ -165,6 +165,9 @@ The same panel has sound and privacy switches and an optional **daily cost limit
 today's estimated cost passes it, the cost chip turns red and you get one note that day. The
 limit is remembered in this browser.
 
+Some hours it rains on the office window (add `?rain` to the address to see it now). With
+reduced motion turned on in your system settings, it never rains.
+
 **Mini** (Chrome and Edge) opens a small always-on-top window with only the boss queue and the
 counters, for when the office tab is hidden behind other windows.
 

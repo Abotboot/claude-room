@@ -34,6 +34,7 @@ import { phoneView } from './ui/phone';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Toasts } from './ui/Toasts';
 import { RoomDecor } from './scene/RoomDecor';
+import { Rain } from './scene/Rain';
 import { CompactWindow } from './ui/CompactWindow';
 import { GeneralSettings } from './ui/GeneralSettings';
 import { loadRoom, saveRoom } from './ui/room-choice';
@@ -79,7 +80,8 @@ async function boot(): Promise<void> {
   const bubbles = new Container();
   // The stream overlay shows only characters and bubbles, so the whiteboard stays out of it.
   const decor = new RoomDecor();
-  world.addChild(office, ...(view.overlay ? [] : [decor, whiteboard]), actors, bubbles);
+  const rain = new Rain(params.has('rain'));
+  world.addChild(office, ...(view.overlay ? [] : [rain, decor, whiteboard]), actors, bubbles);
   app.stage.addChild(world);
 
   const fit = () => {
@@ -261,6 +263,7 @@ async function boot(): Promise<void> {
 
   app.ticker.add((t) => {
     office.update(t.deltaMS);
+    rain.update(t.deltaMS);
     whiteboard.update(t.deltaMS);
     director.update(t.deltaMS);
     sound?.tick(() => director.snapshot());
