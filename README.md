@@ -47,6 +47,11 @@ npx claude-room uninstall   # remove only Claude Room's hooks
   200k tokens is assumed unless the model id ends in `[1m]`. Turn bars off with **Meters**.
   Costs per agent and the "$X.XX today" chip are estimates at public list prices
   (`src/shared/pricing.ts`), not a bill. Opus wears a crown, Sonnet a cap, Haiku a headband.
+- Click a character to zoom into its monitor and see the code it last edited, wrote or ran.
+  The monitor keeps showing that last edit or command (labelled "last edit", "last command")
+  until the agent edits or runs something new. Only a short, capped snippet is kept in memory,
+  secret-looking values are masked, it is never written to the event store, and privacy mode
+  hides it completely.
 
 ## Kiosk and stream overlay
 

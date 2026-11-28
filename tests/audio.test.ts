@@ -29,6 +29,7 @@ const agent = (id: string, status: AgentStatus): Agent => ({
   activity: null,
   question: null,
   deskIndex: 0,
+  detail: null,
   createdAt: 0,
   updatedAt: 0,
   waitingSince: null,

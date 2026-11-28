@@ -23,12 +23,14 @@ const KIND_LABEL: Record<ActivityKind, string> = {
 export const privateActivityLabel = (kind: ActivityKind): string => KIND_LABEL[kind];
 
 function privateAgent(a: Agent): Agent {
-  if (!a.activity && a.question === null && a.todos.length === 0) return a;
+  if (!a.activity && a.question === null && a.todos.length === 0 && a.detail === null) return a;
   return {
     ...a,
     activity: a.activity ? { ...a.activity, label: privateActivityLabel(a.activity.kind) } : null,
     question: a.question === null ? null : PRIVATE_QUESTION,
     todos: a.todos.map((t, i) => ({ ...t, text: `Task ${i + 1}` })),
+    // The monitor zoom's code and commands never reach a privacy view.
+    detail: null,
   };
 }
 

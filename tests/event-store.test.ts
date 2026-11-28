@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { toRoomEvent, type RoomEvent } from '../src/shared/events';
+import { parseStoredEvent, withoutDetail } from '../src/shared/stored-event';
 import { openJsonlStore } from '../src/server/store/jsonl';
 import { eventStorePath, openEventStore, RETENTION_MS } from '../src/server/store/open';
 import { loadSqlite, openSqliteStore } from '../src/server/store/sqlite';
@@ -36,9 +37,28 @@ describe.each(impls)('%s event store', (_name, make) => {
     const b = ev(hooks.prompt, 2_000);
     const c = ev(hooks.editStart, 3_000);
     [a, b, c].forEach((e) => store.append(e));
-    expect(store.range(0, 10_000).events).toEqual([a, b, c]);
+    expect(store.range(0, 10_000).events).toEqual([a, b, withoutDetail(c)]);
     expect(store.range(2_000, 2_999).events).toEqual([b]);
     expect(store.range(3_001, 4_000).events).toEqual([]);
+  });
+
+  it('never keeps code or command detail on disk', () => {
+    const dir = tmp();
+    const store = track(make(dir));
+    const secretCode = 'const launchCodes = 424242;';
+    const edit = ev(
+      { ...hooks.editStart, tool_input: { ...hooks.editStart.tool_input, new_string: secretCode } },
+      1_000,
+    );
+    expect(edit.detail).not.toBeNull();
+    store.append(edit);
+    const [back] = store.range(0, 2_000).events;
+    expect(back?.detail).toBeNull();
+    expect(back?.activity).toEqual(edit.activity);
+    store.close();
+    open = open.filter((s) => s !== store);
+    const files = ['events.jsonl', 'events.db'].map((f) => join(dir, f)).filter(existsSync);
+    files.forEach((f) => expect(readFileSync(f).toString('latin1')).not.toContain('launchCodes'));
   });
 
   it('keeps insertion order for equal timestamps', () => {
@@ -75,6 +95,21 @@ describe.each(impls)('%s event store', (_name, make) => {
     first.close();
     const second = track(make(dir));
     expect(second.range(0, 10).events).toHaveLength(1);
+  });
+});
+
+describe('stored events', () => {
+  it('read back with no detail even if one was written by an older build', () => {
+    const e = ev(hooks.editStart, 1_000);
+    expect(parseStoredEvent(JSON.parse(JSON.stringify(e)))).toEqual(withoutDetail(e));
+  });
+
+  it('withoutDetail returns a copy and leaves the original alone', () => {
+    const e = ev(hooks.bashStart, 1_000);
+    const stripped = withoutDetail(e);
+    expect(stripped.detail).toBeNull();
+    expect(e.detail).not.toBeNull();
+    expect(withoutDetail(stripped)).toBe(stripped);
   });
 });
 

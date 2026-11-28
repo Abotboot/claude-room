@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toRoomEvent, type RoomEvent } from '../src/shared/events';
 import { createRoom, reduce, tick, LEAVE_MS } from '../src/shared/reducer';
 import { advanceReplay, logUntil, markersOf, replayState, startReplay } from '../src/shared/replay';
-import { parseStoredEvent } from '../src/shared/stored-event';
+import { parseStoredEvent, withoutDetail } from '../src/shared/stored-event';
 import { hooks, withSession } from './fixtures/hooks';
 
 const ev = (payload: unknown, at: number): RoomEvent => {
@@ -117,7 +117,7 @@ describe('logUntil', () => {
 
 describe('parseStoredEvent', () => {
   it('accepts a real room event', () => {
-    expect(parseStoredEvent(story[2])).toEqual(story[2]);
+    expect(parseStoredEvent(story[2])).toEqual(withoutDetail(story[2]!));
   });
 
   it('rejects malformed or oversized data', () => {
@@ -152,7 +152,7 @@ describe('parseStoredEvent', () => {
 
   it('reads older stored events without todos as no todo change', () => {
     const { todos: _drop, ...old } = story[2]!;
-    expect(parseStoredEvent(old)).toEqual({ ...story[2], todos: null });
+    expect(parseStoredEvent(old)).toEqual({ ...withoutDetail(story[2]!), todos: null });
   });
 
   it('rejects oversized todo lists', () => {

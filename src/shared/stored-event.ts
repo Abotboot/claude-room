@@ -77,11 +77,18 @@ export const StoredEventSchema = z.object({
   at: z.number().int().nonnegative(),
 });
 
+/**
+ * The monitor's code/command detail lives in memory only: it is never written to disk
+ * or served from /api/events, so replay shows no code. Returns a copy (or `e` if bare).
+ */
+export const withoutDetail = (e: RoomEvent): RoomEvent =>
+  e.detail === null ? e : { ...e, detail: null };
+
 export function parseStoredEvent(raw: unknown): RoomEvent | null {
   const r = StoredEventSchema.safeParse(raw);
   if (!r.success) return null;
   const { activity, todos, ...fields } = r.data;
-  const rest = { ...fields, todos: (todos ?? null) as TodoChange | null };
+  const rest = { ...fields, todos: (todos ?? null) as TodoChange | null, detail: null };
   if (!activity) return { ...rest, activity: null };
   const { tool, ...act } = activity;
   return { ...rest, activity: tool === undefined ? act : { ...act, tool } };

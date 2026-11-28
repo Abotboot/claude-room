@@ -3,6 +3,7 @@ import { SoundBoard } from './audio/SoundBoard';
 import type { LogEntry } from '../../src/shared/log';
 import { privateLog, privateState } from '../../src/shared/privacy';
 import type { RoomState } from '../../src/shared/state';
+import { MonitorModal } from './monitor/MonitorModal';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
@@ -69,14 +70,24 @@ async function boot(): Promise<void> {
   app.renderer.on('resize', fit);
   fit();
 
+  // Clicking a character selects it (tasks panel, whiteboard) and opens the monitor zoom
+  // with its real code. The monitor reads the state on screen (privacy-filtered, or the
+  // replayed moment), and checks privacy again as a second guard.
+  let privacy = false;
+  let latest: RoomState | null = null;
+  const monitor = new MonitorModal(() => privacy);
   const selection = new Selection();
-  const pick = (id: string) => selection.toggle(id);
+  const select = (id: string) => selection.toggle(id);
+  const pick = (id: string) => {
+    selection.set(id);
+    const agent = latest?.agents[id];
+    if (agent) monitor.open(agent);
+  };
   const director = new Director(actors, bubbles, office, sprites, pick);
   office.setBackdrop(!view.overlay);
-  const sidebar = new Sidebar(pick);
+  const sidebar = new Sidebar(select);
   const notifier = new WaitNotifier();
   const tasks = new TasksPanel();
-  let latest: RoomState | null = null;
   const showTasks = () => {
     if (!latest) return;
     if (selection.id && !(selection.id in latest.agents)) selection.set(null);
@@ -96,7 +107,6 @@ async function boot(): Promise<void> {
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
   // Replay owns the scene while active; the live feed is remembered and restored on exit.
-  let privacy = false;
   let liveState: RoomState | null = null;
   let liveLog: readonly LogEntry[] = [];
   let shownState: RoomState | null = null;
@@ -120,6 +130,7 @@ async function boot(): Promise<void> {
   sound = new SoundBoard(prefs);
   bindPrivacyToggle((on) => {
     privacy = on;
+    monitor.refresh();
     showState(shownState);
     sidebar.setLog(viewLog(shownLog));
   });

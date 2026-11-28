@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import type * as Sqlite from 'node:sqlite';
-import { parseStoredEvent } from '../../shared/stored-event';
+import { parseStoredEvent, withoutDetail } from '../../shared/stored-event';
 import { DEFAULT_RANGE_LIMIT, type EventRange, type EventStore } from './types';
 
 export type SqliteModule = typeof Sqlite;
@@ -43,7 +43,7 @@ export function openSqliteStore(sqlite: SqliteModule, file: string): EventStore 
   return {
     kind: 'sqlite',
     append(event) {
-      insert.run(event.at, JSON.stringify(event));
+      insert.run(event.at, JSON.stringify(withoutDetail(event)));
     },
     range(from, to, limit = DEFAULT_RANGE_LIMIT): EventRange {
       const rows = select.all(from, to, limit + 1) as Array<{ data: string }>;

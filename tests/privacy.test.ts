@@ -77,6 +77,15 @@ describe('privateState', () => {
     expect(withTodos.agents['sess-1']!.todos[0]?.text).toBe('Rotate prod secret');
   });
 
+  it('drops the monitor code detail so nothing private reaches the screen', () => {
+    const s = play(hooks.sessionStart, hooks.editStart);
+    expect(s.agents['sess-1']!.detail).not.toBeNull();
+    expect(privateState(s).agents['sess-1']!.detail).toBeNull();
+    expect(
+      privateState(play(hooks.sessionStart, hooks.permission)).agents['sess-1']!.detail,
+    ).toBeNull();
+  });
+
   it('leaves agents without activity or question alone', () => {
     const s = play(hooks.sessionStart);
     expect(privateState(s).agents['sess-1']).toEqual(s.agents['sess-1']);

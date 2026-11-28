@@ -76,7 +76,7 @@ describe('GET /api/events', () => {
     expect(res.status).toBe(400);
   });
 
-  it('stores every accepted event and replays to the same state as live', async () => {
+  it('stores every accepted event and replays to the live state, minus code detail', async () => {
     let clock = 5_000;
     store = openJsonlStore(join(mkdtempSync(join(tmpdir(), 'cr-api-')), 'e.jsonl'));
     server = await startServer({ port: 0, store, now: () => clock, tickMs: 60_000 });
@@ -105,7 +105,13 @@ describe('GET /api/events', () => {
     const body = JSON.parse(res.body) as { events: unknown[]; truncated: boolean };
     expect(body.events).toHaveLength(payloads.length);
     expect(body.truncated).toBe(false);
-    expect(replayState(body.events as never, clock)).toEqual(server.getState());
+    // Code/command detail stays in memory only, so replay matches live with every detail cleared.
+    expect(body.events.every((e) => (e as { detail: unknown }).detail === null)).toBe(true);
+    const live = server.getState();
+    const bare = Object.fromEntries(
+      Object.entries(live.agents).map(([id, a]) => [id, { ...a, detail: null }]),
+    );
+    expect(replayState(body.events as never, clock)).toEqual({ ...live, agents: bare });
   });
 
   it('keeps accepting events when the store fails', async () => {

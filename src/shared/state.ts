@@ -1,3 +1,4 @@
+import type { ToolDetail } from './detail';
 import type { Activity } from './labels';
 import type { AgentUsage } from './transcript-meta';
 import type { Todo } from './todos';
@@ -19,6 +20,8 @@ export interface Agent {
   readonly updatedAt: number;
   readonly waitingSince: number | null;
   readonly toolCount: number;
+  /** Last code or command this agent touched, for the monitor zoom. */
+  readonly detail: ToolDetail | null;
   /** From the session transcript (main agents only); null until known. */
   readonly model: string | null;
   readonly usage: AgentUsage | null;

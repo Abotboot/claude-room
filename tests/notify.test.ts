@@ -25,6 +25,7 @@ const agent = (id: string, over: Partial<Agent> = {}): Agent => ({
   activity: null,
   question: 'Can I run the migration?',
   deskIndex: 0,
+  detail: null,
   createdAt: T0,
   updatedAt: T0,
   waitingSince: T0,

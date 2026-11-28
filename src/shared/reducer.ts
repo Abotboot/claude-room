@@ -53,6 +53,7 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     updatedAt: e.at,
     waitingSince: null,
     toolCount: 0,
+    detail: null,
     model: null,
     usage: null,
     todos: [],
@@ -91,6 +92,7 @@ function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
         activity: e.activity,
         toolCount: a.toolCount + 1,
         todos: e.todos ? applyTodoChange(a.todos, e.todos) : a.todos,
+        detail: e.detail ?? a.detail,
       });
     case 'tool_end':
       return back({ status: 'working' });
@@ -99,7 +101,12 @@ function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
     case 'needs_boss':
       return a.status === 'asking'
         ? {}
-        : { status: 'asking', question: e.message, waitingSince: e.at };
+        : {
+            status: 'asking',
+            question: e.message,
+            waitingSince: e.at,
+            detail: e.detail ?? a.detail,
+          };
     case 'idle_prompt':
       return a.status === 'asking' ? {} : { activity: READY };
     case 'subagent_start':

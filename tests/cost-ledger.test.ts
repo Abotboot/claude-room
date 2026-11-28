@@ -93,6 +93,7 @@ const agent = (id: string, model: string | null, output: number | null): Agent =
   updatedAt: 0,
   waitingSince: null,
   toolCount: 0,
+  detail: null,
   model,
   usage:
     output === null ? null : { input: 0, output, cacheRead: 0, cacheWrite: 0, contextTokens: 0 },

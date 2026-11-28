@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 import type { RoomEvent } from '../../shared/events';
-import { parseStoredEvent } from '../../shared/stored-event';
+import { parseStoredEvent, withoutDetail } from '../../shared/stored-event';
 import { DEFAULT_RANGE_LIMIT, type EventRange, type EventStore } from './types';
 
 /**
@@ -36,7 +36,7 @@ export function openJsonlStore(file: string): EventStore {
   return {
     kind: 'jsonl',
     append(event) {
-      appendFileSync(file, `${JSON.stringify(event)}\n`, { mode: 0o600 });
+      appendFileSync(file, `${JSON.stringify(withoutDetail(event))}\n`, { mode: 0o600 });
     },
     range(from, to, limit = DEFAULT_RANGE_LIMIT): EventRange {
       // Stable sort keeps insertion order for equal timestamps.
