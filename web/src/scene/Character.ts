@@ -1,4 +1,4 @@
-import { Container, Sprite, Text, type Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import type { Agent } from '../../../src/shared/state';
 import { Bubble, type BubbleStyle } from './Bubble';
 import { LAYOUT, type Point } from './layout';
@@ -46,6 +46,13 @@ export class Character extends Container {
   private readonly body = new Sprite();
   private readonly shirt = new Sprite();
   private readonly nameTag: Text;
+  /** Pixel ring at the feet of the selected character. */
+  private readonly ring = new Graphics()
+    .rect(-14, -3, 28, 2)
+    .rect(-14, 3, 28, 2)
+    .rect(-18, -1, 4, 4)
+    .rect(14, -1, 4, 4)
+    .fill(C.ask);
   private readonly frames: Frames;
   private readonly maskFrames: Frames | null;
   private fading = false;
@@ -79,7 +86,10 @@ export class Character extends Container {
     });
     this.nameTag.anchor.set(0.5, 0);
     this.nameTag.position.set(0, 2);
-    this.addChild(this.body, this.shirt, this.nameTag);
+    this.ring.visible = false;
+    this.addChild(this.ring, this.body, this.shirt, this.nameTag);
+    this.eventMode = 'static';
+    this.cursor = 'pointer';
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
     this.setAnim('idle');
@@ -124,6 +134,10 @@ export class Character extends Container {
     this.nameTag.visible = false;
   }
 
+  setSelected(selected: boolean): void {
+    this.ring.visible = selected;
+  }
+
   fadeOut(): void {
     this.fading = true;
   }
@@ -145,6 +159,7 @@ export class Character extends Container {
       Math.sign(targetDrop - this.drop) * Math.min(Math.abs(targetDrop - this.drop), dtMs / 4);
     this.body.y = this.drop;
     this.shirt.y = this.drop;
+    this.ring.y = this.drop;
     this.nameTag.y = this.drop + 2;
     this.zIndex = this.y + this.drop;
     this.setAnim(this.chooseAnim());

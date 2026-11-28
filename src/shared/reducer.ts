@@ -1,6 +1,7 @@
 import type { RoomEvent } from './events';
 import type { Activity } from './labels';
 import type { Agent, RoomState } from './state';
+import { applyTodoChange } from './todos';
 
 export const DEFAULT_DESKS = 6;
 /** How long a leaving agent stays so the client can animate the exit. */
@@ -51,6 +52,7 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     updatedAt: e.at,
     waitingSince: null,
     toolCount: 0,
+    todos: [],
   };
 }
 
@@ -79,9 +81,14 @@ function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
     case 'session_start':
       return back({ status: 'idle', activity: null });
     case 'prompt':
-      return back({ status: 'working', activity: THINKING });
+      return back({ status: 'working', activity: e.activity ?? THINKING });
     case 'tool_start':
-      return back({ status: 'working', activity: e.activity, toolCount: a.toolCount + 1 });
+      return back({
+        status: 'working',
+        activity: e.activity,
+        toolCount: a.toolCount + 1,
+        todos: e.todos ? applyTodoChange(a.todos, e.todos) : a.todos,
+      });
     case 'tool_end':
       return back({ status: 'working' });
     case 'tool_fail':

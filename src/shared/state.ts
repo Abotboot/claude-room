@@ -1,4 +1,5 @@
 import type { Activity } from './labels';
+import type { Todo } from './todos';
 
 export type AgentStatus = 'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving';
 
@@ -17,6 +18,8 @@ export interface Agent {
   readonly updatedAt: number;
   readonly waitingSince: number | null;
   readonly toolCount: number;
+  /** The agent's own task list (TodoWrite / Task tools), newest version. */
+  readonly todos: readonly Todo[];
 }
 
 export interface RoomState {

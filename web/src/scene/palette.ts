@@ -14,6 +14,10 @@ export const C = {
   code: [0xe07a5f, 0x9ad1b5, 0xe8c37a, 0x7fa6d6, 0xd6a3e0] as const,
   led: 0x9be37f,
   steam: 0xfbf3e2,
+  /** Whiteboard surface and its sticky notes (To do / Doing / Done). */
+  board: 0xe9e1cc,
+  boardLine: 0xc9bca2,
+  notes: { todo: 0xd9a441, doing: 0xd97757, done: 0x7fcb64 },
 } as const;
 
 /** Shirt colors per project (tinted through the shirt mask). */

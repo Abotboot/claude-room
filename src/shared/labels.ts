@@ -86,6 +86,10 @@ const DESCRIBERS: Record<string, Describer> = {
     return { kind: 'delegating', label: d ? `Delegating: ${d}` : 'Delegating work' };
   },
   TodoWrite: () => ({ kind: 'planning', label: 'Updating todo list' }),
+  TaskCreate: () => ({ kind: 'planning', label: 'Adding a task' }),
+  TaskUpdate: () => ({ kind: 'planning', label: 'Updating a task' }),
+  EnterPlanMode: () => ({ kind: 'planning', label: 'Drawing up a plan' }),
+  ExitPlanMode: () => ({ kind: 'planning', label: 'Presenting the plan' }),
 };
 DESCRIBERS.Agent = DESCRIBERS.Task as Describer;
 

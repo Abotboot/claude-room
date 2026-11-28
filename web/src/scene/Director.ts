@@ -20,14 +20,22 @@ export class Director {
   private state: RoomState | null = null;
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
+  private selected: string | null = null;
 
   constructor(
     private readonly actors: Container,
     private readonly bubbles: Container,
     private readonly office: Office,
     private readonly sprites: SpriteSet,
+    private readonly onPick: (agentId: string) => void = () => undefined,
   ) {
     for (const front of office.deskFronts) actors.addChild(front);
+  }
+
+  /** Mark the selected character (null clears the mark). */
+  select(agentId: string | null): void {
+    this.selected = agentId;
+    for (const [id, char] of this.chars) char.setSelected(id === agentId);
   }
 
   sync(state: RoomState): void {
@@ -43,6 +51,9 @@ export class Director {
           char.pose = target.pose;
           char.seated = target.seated;
         }
+        const id = agent.id;
+        char.on('pointertap', () => this.onPick(id));
+        char.setSelected(id === this.selected);
         this.chars.set(agent.id, char);
         this.actors.addChild(char);
         this.bubbles.addChild(char.bubble);

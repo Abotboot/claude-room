@@ -1,12 +1,16 @@
 import { Application, Container } from 'pixi.js';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
+import type { RoomState } from '../../src/shared/state';
 import { Director } from './scene/Director';
 import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
+import { Whiteboard } from './scene/Whiteboard';
 import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
+import { Selection, taskAgent, wallAgent } from './ui/selection';
 import { Sidebar } from './ui/sidebar';
+import { TasksPanel } from './ui/tasks';
 import { bindThemeButtons } from './ui/theme';
 
 async function boot(): Promise<void> {
@@ -28,10 +32,11 @@ async function boot(): Promise<void> {
 
   const world = new Container();
   const office = new Office(sprites);
+  const whiteboard = new Whiteboard();
   const actors = new Container();
   actors.sortableChildren = true;
   const bubbles = new Container();
-  world.addChild(office, actors, bubbles);
+  world.addChild(office, whiteboard, actors, bubbles);
   app.stage.addChild(world);
 
   const fit = () => {
@@ -47,13 +52,32 @@ async function boot(): Promise<void> {
   app.renderer.on('resize', fit);
   fit();
 
-  const director = new Director(actors, bubbles, office, sprites);
-  const sidebar = new Sidebar();
+  const selection = new Selection();
+  const pick = (id: string) => selection.toggle(id);
+  const director = new Director(actors, bubbles, office, sprites, pick);
+  const sidebar = new Sidebar(pick);
+  const tasks = new TasksPanel();
+  let latest: RoomState | null = null;
+  const showTasks = () => {
+    if (!latest) return;
+    if (selection.id && !(selection.id in latest.agents)) selection.set(null);
+    const owner = taskAgent(latest, selection.id);
+    const wall = wallAgent(latest, selection.id);
+    whiteboard.show(wall?.id ?? null, wall?.todos ?? []);
+    tasks.render(owner, owner !== null && owner.id === selection.id);
+  };
+  selection.subscribe((id) => {
+    director.select(id);
+    sidebar.setSelected(id);
+    showTasks();
+  });
   bindThemeButtons((theme) => office.setTheme(theme));
   const handlers: FeedHandlers = {
     onState: (s) => {
+      latest = s;
       director.sync(s);
       sidebar.setState(s);
+      showTasks();
     },
     onLog: (entries) => sidebar.addLog(entries),
     onStatus: (s) => sidebar.setStatus(s),
@@ -73,6 +97,7 @@ async function boot(): Promise<void> {
 
   app.ticker.add((t) => {
     office.update(t.deltaMS);
+    whiteboard.update(t.deltaMS);
     director.update(t.deltaMS);
   });
 }

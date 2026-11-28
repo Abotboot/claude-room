@@ -56,8 +56,9 @@ const DOT: Record<Agent['status'], string> = {
 
 export class Sidebar {
   private state: RoomState | null = null;
+  private selected: string | null = null;
 
-  constructor() {
+  constructor(private readonly onPick: (agentId: string) => void = () => undefined) {
     const tick = () => {
       $('clock').textContent = new Date().toLocaleString([], {
         weekday: 'short',
@@ -95,10 +96,25 @@ export class Sidebar {
         const text = el('div', '');
         text.append(el('span', 'name', a.name), el('span', 'where', whereText(a, state.bossQueue)));
         li.append(dot, text);
+        li.tabIndex = 0;
+        li.setAttribute('role', 'button');
+        li.setAttribute('aria-pressed', String(a.id === this.selected));
+        li.title = "Show this agent's tasks";
+        li.addEventListener('click', () => this.onPick(a.id));
+        li.addEventListener('keydown', (ev) => {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return;
+          ev.preventDefault();
+          this.onPick(a.id);
+        });
         return li;
       }),
     );
     this.renderQueue();
+  }
+
+  setSelected(agentId: string | null): void {
+    this.selected = agentId;
+    if (this.state) this.setState(this.state);
   }
 
   addLog(entries: LogEntry[]): void {
