@@ -28,11 +28,32 @@ npx claude-room doctor      # check the setup
 npx claude-room uninstall   # remove only Claude Room's hooks
 ```
 
+## Approve from the screen (opt-in)
+
+Off by default. Turn it on to get **Allow / Deny** buttons on the boss queue card and in the
+agent's speech bubble, showing the full command or file:
+
+```bash
+npx claude-room install --approve-from-screen      # turn on (asks first, backup made)
+npx claude-room install --no-approve-from-screen   # turn off
+```
+
+- It adds one extra `PermissionRequest` hook (`~/.claude-room/permission.mjs`). It waits up to
+  55 seconds for your click. With no click, the server down, or any error it prints nothing,
+  and Claude asks in the terminal as usual. Nothing is ever approved automatically.
+- Only the open Claude Room page on this machine can answer: a fresh random secret every time
+  the server starts, handed to the page only on a same-origin request, plus Host and Origin
+  checks. Each answer works once and only for a request that is still waiting.
+- Every click is logged as one JSON line in `~/.claude-room/approvals.log`.
+- While the hook waits, the terminal prompt may appear only after it gives up, so answer on
+  the screen or turn the feature off if you prefer the terminal.
+
 ## Privacy
 
 - Runs only on your machine and listens on `127.0.0.1`.
 - No telemetry, no accounts, no network calls besides your own browser to localhost.
-- The hook never prints anything and always exits 0, so it can't change what Claude does.
+- The hook never prints anything and always exits 0, so it can't change what Claude does
+  (the opt-in approve hook above only answers with your explicit click).
 
 ## Develop
 

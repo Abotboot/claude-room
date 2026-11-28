@@ -4,8 +4,17 @@ import { mkdtempSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { doctor, ensureEmitter, install, start, uninstall, type Flags } from '../src/cli/commands';
-import { HOOK_EVENTS } from '../src/cli/hooks-config';
+import {
+  doctor,
+  ensureEmitter,
+  ensurePermissionHook,
+  install,
+  setApproveFromScreen,
+  start,
+  uninstall,
+  type Flags,
+} from '../src/cli/commands';
+import { hasApproveHook, HOOK_EVENTS } from '../src/cli/hooks-config';
 import { startServer, type RoomServer } from '../src/server/server';
 
 const flags = (patch: Partial<Flags> = {}): Flags => ({
@@ -13,6 +22,7 @@ const flags = (patch: Partial<Flags> = {}): Flags => ({
   project: false,
   open: false,
   port: 1,
+  approve: null,
   ...patch,
 });
 let home = '';
@@ -110,5 +120,34 @@ describe('cli commands', () => {
     const port = (other.address() as AddressInfo).port;
     await expect(start(flags({ port }), 'test')).rejects.toThrow(/busy/);
     other.close();
+  });
+
+  it('approve from the screen is off by default and opt-in only', async () => {
+    await install(flags());
+    expect(hasApproveHook(read())).toBe(false);
+    expect(ensurePermissionHook()).toBe(join(home, '.claude-room', 'permission.mjs'));
+  });
+
+  it('turns approve from the screen on after consent, and off again', async () => {
+    await install(flags());
+    expect(await setApproveFromScreen(flags({ yes: false }), true)).toBe(false);
+    expect(hasApproveHook(read())).toBe(false);
+    expect(await setApproveFromScreen(flags(), true)).toBe(true);
+    expect(hasApproveHook(read())).toBe(true);
+    expect(existsSync(join(home, '.claude-room', 'permission.mjs'))).toBe(true);
+    expect(logs.join('\n')).toMatch(/Allow \/ Deny/);
+    expect(await setApproveFromScreen(flags(), true)).toBe(true);
+    expect(logs.join('\n')).toMatch(/already on/);
+    expect(await setApproveFromScreen(flags(), false)).toBe(true);
+    expect(hasApproveHook(read())).toBe(false);
+    expect(await setApproveFromScreen(flags(), false)).toBe(true);
+    expect(logs.join('\n')).toMatch(/already off/);
+  });
+
+  it('uninstall also removes the approve hook', async () => {
+    await install(flags());
+    await setApproveFromScreen(flags(), true);
+    await uninstall(flags());
+    expect(read()).toEqual({});
   });
 });

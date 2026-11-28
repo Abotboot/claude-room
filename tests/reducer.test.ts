@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { toRoomEvent, type RoomEvent } from '../src/shared/events';
-import { createRoom, reduce, tick, LEAVE_MS, STALE_MS, GONE_MS } from '../src/shared/reducer';
+import {
+  agentKey,
+  createRoom,
+  reduce,
+  resolveAsk,
+  tick,
+  LEAVE_MS,
+  STALE_MS,
+  GONE_MS,
+} from '../src/shared/reducer';
 import type { RoomState } from '../src/shared/state';
 import { hooks, withSession } from './fixtures/hooks';
 
@@ -186,5 +195,39 @@ describe('tick', () => {
   it('returns the same object when nothing changes', () => {
     const s = run([hooks.sessionStart]);
     expect(tick(s, 1_001)).toBe(s);
+  });
+});
+
+describe('resolveAsk (answered from the screen)', () => {
+  it('sends an allowed agent back to work on the tool it asked for', () => {
+    const before = deepFreeze(run([hooks.sessionStart, hooks.bashStart, hooks.permission]));
+    const s = resolveAsk(before, 'sess-1', 'allow', 5_000);
+    expect(s.bossQueue).toEqual([]);
+    expect(s.agents['sess-1']).toMatchObject({
+      status: 'working',
+      question: null,
+      waitingSince: null,
+      updatedAt: 5_000,
+    });
+    expect(s.agents['sess-1']?.activity?.label).toBe(before.agents['sess-1']?.activity?.label);
+  });
+
+  it('sends a denied agent back to thinking', () => {
+    const s = resolveAsk(run([hooks.sessionStart, hooks.permission]), 'sess-1', 'deny', 5_000);
+    expect(s.bossQueue).toEqual([]);
+    expect(s.agents['sess-1']?.activity?.kind).toBe('thinking');
+  });
+
+  it('ignores agents that are not asking', () => {
+    const before = run([hooks.sessionStart]);
+    expect(resolveAsk(before, 'sess-1', 'allow', 5_000)).toBe(before);
+    expect(resolveAsk(before, 'nobody', 'allow', 5_000)).toBe(before);
+  });
+});
+
+describe('agentKey', () => {
+  it('keys subagents by session and agent id', () => {
+    expect(agentKey(ev(hooks.permission))).toBe('sess-1');
+    expect(agentKey({ ...ev(hooks.permission), agentId: 'x' })).toBe('sess-1:x');
   });
 });

@@ -1,3 +1,4 @@
+import type { Decision } from './approvals';
 import type { RoomEvent } from './events';
 import type { Activity } from './labels';
 import type { Agent, RoomState } from './state';
@@ -20,7 +21,7 @@ export function createRoom(deskCount = DEFAULT_DESKS): RoomState {
   return { agents: {}, bossQueue: [], deskCount };
 }
 
-const agentKey = (e: RoomEvent): string =>
+export const agentKey = (e: RoomEvent): string =>
   e.agentId ? `${e.sessionId}:${e.agentId}` : e.sessionId;
 
 function freeDesk(state: RoomState): number {
@@ -134,6 +135,20 @@ export function reduce(state: RoomState, e: RoomEvent): RoomState {
   const next: Agent = { ...agent, ...patch, updatedAt: e.at };
   const placed = withAgent(state, next);
   return next.status === 'asking' ? joinQueue(placed, id) : leaveQueue(placed, id);
+}
+
+/** The boss answered from the screen: the agent leaves the queue and gets back to work. */
+export function resolveAsk(
+  state: RoomState,
+  id: string,
+  decision: Decision,
+  at: number,
+): RoomState {
+  const agent = state.agents[id];
+  if (!agent || agent.status !== 'asking') return state;
+  const activity = decision === 'allow' ? agent.activity : THINKING;
+  const next: Agent = { ...agent, ...back({ status: 'working', activity }), updatedAt: at };
+  return leaveQueue(withAgent(state, next), id);
 }
 
 /** Time-based cleanup: finish exits, idle quiet agents, drop dead sessions. */

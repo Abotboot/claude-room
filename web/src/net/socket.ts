@@ -1,3 +1,4 @@
+import type { PendingApproval } from '../../../src/shared/approvals';
 import type { LogEntry } from '../../../src/shared/log';
 import type { RoomState } from '../../../src/shared/state';
 
@@ -5,10 +6,13 @@ export interface FeedHandlers {
   onState(state: RoomState): void;
   onLog(entries: LogEntry[]): void;
   onStatus(status: 'live' | 'connecting' | 'offline'): void;
+  /** Pending screen approvals (only when the opt-in permission hook is installed). */
+  onApprovals(items: PendingApproval[]): void;
 }
 
 type Message =
-  | { type: 'hello'; state: RoomState; log: LogEntry[] }
+  | { type: 'hello'; state: RoomState; log: LogEntry[]; approvals?: PendingApproval[] }
+  | { type: 'approvals'; items: PendingApproval[] }
   | { type: 'state'; state: RoomState }
   | { type: 'event'; entry: LogEntry };
 
@@ -37,11 +41,14 @@ export function connectLive(handlers: FeedHandlers): () => void {
       if (msg.type === 'hello') {
         handlers.onState(msg.state);
         handlers.onLog(msg.log);
-      } else if (msg.type === 'state') handlers.onState(msg.state);
+        handlers.onApprovals(msg.approvals ?? []);
+      } else if (msg.type === 'approvals') handlers.onApprovals(msg.items);
+      else if (msg.type === 'state') handlers.onState(msg.state);
       else if (msg.type === 'event') handlers.onLog([msg.entry]);
     };
     ws.onclose = () => {
       handlers.onStatus('offline');
+      handlers.onApprovals([]);
       if (stopped) return;
       timer = setTimeout(open, retry);
       retry = Math.min(retry * 2, 5_000);

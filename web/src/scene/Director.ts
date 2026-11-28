@@ -1,4 +1,5 @@
 import { Container } from 'pixi.js';
+import type { Decision, PendingApproval } from '../../../src/shared/approvals';
 import type { RoomState } from '../../../src/shared/state';
 import { Character } from './Character';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
@@ -18,6 +19,9 @@ export class Director {
   private desired = new Map<string, Target>();
   private readonly grid = walkableGrid(LAYOUT);
   private state: RoomState | null = null;
+  private approvals: readonly PendingApproval[] = [];
+  private onDecide: ((id: string, decision: Decision) => void) | null = null;
+  private readonly actions = new Map<string, (d: Decision) => void>();
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
 
@@ -49,8 +53,40 @@ export class Director {
       }
       char.setInfo(agent);
     }
+    this.applyApprovals();
     for (const [id, char] of this.chars) if (!(id in state.agents)) char.fadeOut();
     this.firstSync = false;
+  }
+
+  /** Allow / Deny buttons in the ask bubbles of agents with a pending screen approval. */
+  setApprovals(
+    approvals: readonly PendingApproval[],
+    onDecide: (id: string, decision: Decision) => void,
+  ): void {
+    this.approvals = approvals;
+    this.onDecide = onDecide;
+    for (const key of this.actions.keys()) {
+      if (!approvals.some((a) => a.id === key)) this.actions.delete(key);
+    }
+    this.applyApprovals();
+  }
+
+  private applyApprovals(): void {
+    for (const [id, char] of this.chars) {
+      const pending = this.approvals.find((a) => a.agentId === id);
+      const decide = this.onDecide;
+      char.bubble.setAction(pending && decide ? this.actionFor(pending.id, decide) : null);
+    }
+  }
+
+  /** Stable per approval id, so the bubble only redraws when the approval changes. */
+  private actionFor(id: string, decide: (id: string, d: Decision) => void) {
+    let action = this.actions.get(id);
+    if (!action) {
+      action = (d: Decision) => decide(id, d);
+      this.actions.set(id, action);
+    }
+    return action;
   }
 
   update(dtMs: number): void {

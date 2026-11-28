@@ -2,9 +2,14 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { C } from './palette';
 
 export type BubbleStyle = 'normal' | 'ask' | 'error' | 'done';
+/** Called when the boss clicks Allow or Deny in an ask bubble. */
+export type BubbleAction = (decision: 'allow' | 'deny') => void;
 
 const FONT = "'Pixelify Sans', 'JetBrains Mono', monospace";
 const EDGE = 6;
+const BUTTON_W = 52;
+const BUTTONS_W = BUTTON_W * 2 + 8;
+const BUTTON_ROW = 26;
 const ACCENT: Record<BubbleStyle, number> = {
   normal: C.ink,
   ask: C.ask,
@@ -31,6 +36,9 @@ export class Bubble extends Container {
     style: { fontFamily: FONT, fontSize: 14, fill: C.ink },
   });
   private readonly badge = new Container();
+  private readonly buttons = new Container();
+  private action: BubbleAction | null = null;
+  private last: [string, string | null, BubbleStyle] = ['', null, 'normal'];
   private key = '';
   private cardW = 0;
   private t = 0;
@@ -52,12 +60,21 @@ export class Bubble extends Container {
       .rect(-14, -14, 26, 26)
       .fill(C.ask);
     this.badge.addChild(box, mark);
-    this.card.addChild(this.bg, this.nameText, this.bodyText);
+    this.card.addChild(this.bg, this.nameText, this.bodyText, this.buttons);
     this.addChild(this.card, this.tail, this.badge);
   }
 
+  /** Show Allow / Deny buttons (approve from the screen) or hide them with null. */
+  setAction(action: BubbleAction | null): void {
+    if (action === this.action) return;
+    this.action = action;
+    this.show(...this.last);
+  }
+
   show(name: string, text: string | null, style: BubbleStyle): void {
-    const key = `${name}|${text ?? ''}|${style}`;
+    this.last = [name, text, style];
+    const withButtons = style === 'ask' && this.action !== null;
+    const key = `${name}|${text ?? ''}|${style}|${withButtons}`;
     if (key === this.key) return;
     this.key = key;
     this.badge.visible = style === 'ask';
@@ -65,8 +82,9 @@ export class Bubble extends Container {
     this.bodyText.text = text ?? '';
     this.bodyText.visible = !!text;
     const padX = 8;
-    const w = Math.ceil(Math.max(this.nameText.width, text ? this.bodyText.width : 0)) + padX * 2;
-    const h = text ? 38 : 22;
+    const textW = Math.max(this.nameText.width, text ? this.bodyText.width : 0);
+    const w = Math.ceil(Math.max(textW, withButtons ? BUTTONS_W : 0)) + padX * 2;
+    const h = (text ? 38 : 22) + (withButtons ? BUTTON_ROW : 0);
     const top = -h - 12;
     this.cardW = w;
     this.nameText.position.set(padX, top + 4);
@@ -88,8 +106,49 @@ export class Bubble extends Container {
       .fill(C.cream)
       .rect(-2, top + h + 4, 4, 4)
       .fill(border);
+    this.drawButtons(withButtons, padX, top + h - BUTTON_ROW + 2);
     this.card.x = -Math.round(w / 2);
     if (style === 'ask') this.badge.position.set(0, top - 26);
+  }
+
+  private drawButtons(visible: boolean, x: number, y: number): void {
+    this.buttons.removeChildren().forEach((c) => c.destroy({ children: true }));
+    this.buttons.visible = visible;
+    if (!visible) return;
+    const make = (label: string, fill: number, decision: 'allow' | 'deny', bx: number) => {
+      const btn = new Container();
+      const t = new Text({
+        text: label,
+        resolution: 3,
+        style: { fontFamily: FONT, fontSize: 12, fill: C.ink },
+      });
+      t.position.set(6, 2);
+      const bw = BUTTON_W;
+      btn.addChild(
+        new Graphics()
+          .rect(2, 2, bw, 18)
+          .fill({ color: C.ink, alpha: 0.35 })
+          .rect(-1, -1, bw + 2, 20)
+          .fill(C.ink)
+          .rect(0, 0, bw, 18)
+          .fill(fill),
+        t,
+      );
+      t.x = Math.round((bw - t.width) / 2);
+      btn.position.set(bx, y);
+      btn.eventMode = 'static';
+      btn.cursor = 'pointer';
+      // An explicit click is the only way a decision is ever made.
+      btn.on('pointertap', (e) => {
+        e.stopPropagation();
+        this.action?.(decision);
+      });
+      return btn;
+    };
+    this.buttons.addChild(
+      make('Allow', C.ok, 'allow', x),
+      make('Deny', C.cream, 'deny', x + BUTTON_W + 8),
+    );
   }
 
   /** Place the bubble over a head at worldX, keeping the card inside [0, roomWidth]. */

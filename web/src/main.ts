@@ -1,4 +1,5 @@
 import { Application, Container } from 'pixi.js';
+import { createApprover } from './net/approver';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
@@ -48,7 +49,8 @@ async function boot(): Promise<void> {
   fit();
 
   const director = new Director(actors, bubbles, office, sprites);
-  const sidebar = new Sidebar();
+  const approver = createApprover((url, init) => fetch(url, init));
+  const sidebar = new Sidebar((id, decision) => approver.decide(id, decision));
   bindThemeButtons((theme) => office.setTheme(theme));
   const handlers: FeedHandlers = {
     onState: (s) => {
@@ -57,6 +59,10 @@ async function boot(): Promise<void> {
     },
     onLog: (entries) => sidebar.addLog(entries),
     onStatus: (s) => sidebar.setStatus(s),
+    onApprovals: (items) => {
+      sidebar.setApprovals(items);
+      director.setApprovals(items, (id, decision) => void sidebar.decide(decision, id));
+    },
   };
 
   const params = new URLSearchParams(location.search);

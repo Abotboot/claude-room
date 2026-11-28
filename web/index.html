@@ -56,7 +56,17 @@
           </div>
           <div id="queue-who" class="queue-who"></div>
           <div id="queue-question" class="queue-q"></div>
-          <div class="queue-tip">Answer it in that agent's Claude Code terminal.</div>
+          <div id="queue-approve" class="queue-approve" hidden>
+            <pre id="queue-detail" class="queue-detail"></pre>
+            <div class="queue-actions">
+              <button type="button" id="queue-allow" class="btn btn-allow">Allow</button>
+              <button type="button" id="queue-deny" class="btn btn-deny">Deny</button>
+            </div>
+            <div id="queue-note" class="queue-note" role="status" aria-live="polite"></div>
+          </div>
+          <div id="queue-tip" class="queue-tip">
+            Answer it in that agent's Claude Code terminal.
+          </div>
           <ul id="queue-rest" class="queue-rest"></ul>
         </section>
         <section class="room">

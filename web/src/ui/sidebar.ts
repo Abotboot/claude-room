@@ -1,4 +1,6 @@
+import type { Decision, PendingApproval } from '../../../src/shared/approvals';
 import type { LogEntry } from '../../../src/shared/log';
+import type { DecideResult } from '../net/approver';
 import type { Agent, RoomState } from '../../../src/shared/state';
 import { SHIRTS, pickBy } from '../scene/palette';
 import { wantFor } from '../scene/targets';
@@ -54,10 +56,23 @@ const DOT: Record<Agent['status'], string> = {
   leaving: '',
 };
 
+export type DecideFn = (id: string, decision: Decision) => Promise<DecideResult>;
+
+const NOTE: Record<DecideResult, string> = {
+  ok: '',
+  gone: 'Already answered or timed out.',
+  error: 'Could not send. Answer in the terminal.',
+};
+
 export class Sidebar {
   private state: RoomState | null = null;
+  private approvals: readonly PendingApproval[] = [];
+  /** The approval the Allow / Deny buttons currently act on. */
+  private shownApproval: string | null = null;
 
-  constructor() {
+  constructor(private readonly decideFn: DecideFn) {
+    $('queue-allow').addEventListener('click', () => void this.decide('allow'));
+    $('queue-deny').addEventListener('click', () => void this.decide('deny'));
     const tick = () => {
       $('clock').textContent = new Date().toLocaleString([], {
         weekday: 'short',
@@ -101,6 +116,24 @@ export class Sidebar {
     this.renderQueue();
   }
 
+  setApprovals(items: readonly PendingApproval[]): void {
+    this.approvals = items;
+    this.renderQueue();
+  }
+
+  /** Same entry point for the queue card buttons and the ask bubble buttons. */
+  async decide(decision: Decision, id = this.shownApproval): Promise<void> {
+    if (!id) return;
+    const buttons = [$('queue-allow'), $('queue-deny')] as HTMLButtonElement[];
+    const mine = id === this.shownApproval;
+    if (mine) buttons.forEach((b) => (b.disabled = true));
+    const result = await this.decideFn(id, decision);
+    if (id === this.shownApproval) {
+      $('queue-note').textContent = NOTE[result];
+      buttons.forEach((b) => (b.disabled = result === 'ok'));
+    }
+  }
+
   addLog(entries: LogEntry[]): void {
     const log = $('log');
     for (const e of entries) {
@@ -123,16 +156,31 @@ export class Sidebar {
     const firstId = s.bossQueue[0];
     const first = firstId ? s.agents[firstId] : undefined;
     box.hidden = !first;
-    if (!first) return;
+    if (!first) return void this.renderApproval(null);
     $('queue-pos').textContent = `1 of ${s.bossQueue.length}`;
     $('queue-wait').textContent = clock(Date.now() - (first.waitingSince ?? Date.now()));
     $('queue-who').textContent = `${first.name} · ${first.project}`;
     $('queue-question').textContent = first.question ?? '';
+    this.renderApproval(first.id);
     $('queue-rest').replaceChildren(
       ...s.bossQueue.slice(1).flatMap((id) => {
         const a = s.agents[id];
         return a ? [el('li', '', `${a.name}: ${a.question ?? ''}`)] : [];
       }),
     );
+  }
+
+  private renderApproval(agentId: string | null): void {
+    const pending = agentId ? this.approvals.find((a) => a.agentId === agentId) : undefined;
+    const id = pending?.id ?? null;
+    $('queue-approve').hidden = !pending;
+    $('queue-tip').textContent = pending
+      ? 'Answer here or in the terminal. No click: the terminal asks as usual.'
+      : "Answer it in that agent's Claude Code terminal.";
+    if (id === this.shownApproval) return;
+    this.shownApproval = id;
+    $('queue-detail').textContent = pending ? `${pending.tool}: ${pending.detail}` : '';
+    $('queue-note').textContent = '';
+    for (const b of [$('queue-allow'), $('queue-deny')] as HTMLButtonElement[]) b.disabled = false;
   }
 }
