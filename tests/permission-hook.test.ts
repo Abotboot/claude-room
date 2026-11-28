@@ -1,5 +1,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { request } from 'node:http';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { startServer, type RoomServer, type RoomServerOptions } from '../src/server/server';
@@ -47,15 +49,15 @@ const get = (port: number, path: string, headers: Record<string, string> = {}) =
   });
 
 const click = async (port: number, decision: 'allow' | 'deny') => {
-  let ids: Array<{ id: string }> = [];
+  let ids: Array<{ id: string; nonce: string }> = [];
   for (let i = 0; i < 200 && ids.length === 0; i++) {
-    ids = JSON.parse(await get(port, '/api/approvals')) as Array<{ id: string }>;
+    ids = JSON.parse(await get(port, '/api/approvals')) as Array<{ id: string; nonce: string }>;
     if (!ids.length) await new Promise((r) => setTimeout(r, 20));
   }
   const { token } = JSON.parse(
     await get(port, '/api/bootstrap', { 'sec-fetch-site': 'same-origin' }),
   ) as { token: string };
-  const body = JSON.stringify({ id: ids[0]?.id, decision });
+  const body = JSON.stringify({ id: ids[0]?.id, nonce: ids[0]?.nonce, decision });
   await new Promise<void>((resolve, reject) => {
     const req = request(
       {
@@ -124,6 +126,43 @@ describe('permission.mjs (the opt-in PermissionRequest hook)', () => {
     expect(res.status).toBe(0);
     expect(res.stdout).toBe('');
     expect(Date.now() - start).toBeLessThan(2_500);
+  });
+
+  it('logs a server-down fallback in CLAUDE_ROOM_HOME, with secrets masked', () => {
+    const home = mkdtempSync(join(tmpdir(), 'claude-room-hook-'));
+    const secret = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
+    const command = `git push https://x:${secret}@github.com/a/b`;
+    const res = spawnSync('node', [HOOK], {
+      input: JSON.stringify({ ...hooks.permission, tool_input: { command } }),
+      env: { ...process.env, CLAUDE_ROOM_PORT: '1', CLAUDE_ROOM_HOME: home },
+      encoding: 'utf8',
+      timeout: 5_000,
+    });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe('');
+    const raw = readFileSync(join(home, 'approvals.log'), 'utf8');
+    expect(raw).not.toContain(secret);
+    expect(JSON.parse(raw.trim())).toMatchObject({
+      outcome: 'fallback',
+      reason: 'server-down',
+      tool: 'Bash',
+      agent: 'sess-1',
+    });
+  });
+
+  it('still exits 0 with nothing printed when the audit log cannot be written', () => {
+    const home = mkdtempSync(join(tmpdir(), 'claude-room-hook-'));
+    // A file where the room dir should be: the log cannot be created under it.
+    const blocked = join(home, 'blocked');
+    writeFileSync(blocked, '');
+    const res = spawnSync('node', [HOOK], {
+      input: JSON.stringify(hooks.permission),
+      env: { ...process.env, CLAUDE_ROOM_PORT: '1', CLAUDE_ROOM_HOME: join(blocked, 'room') },
+      encoding: 'utf8',
+      timeout: 5_000,
+    });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe('');
   });
 
   it('prints nothing and exits 0 on garbage, empty input, or a non-permission event', async () => {

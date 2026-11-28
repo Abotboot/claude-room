@@ -2,8 +2,14 @@ import type { Decision } from '../../../src/shared/hook-output';
 
 export type DecideResult = 'ok' | 'gone' | 'error';
 
+/** The exact pending request a click answers: its id and its one-time nonce. */
+export interface ApprovalTarget {
+  readonly id: string;
+  readonly nonce: string;
+}
+
 export interface Approver {
-  decide(id: string, decision: Decision): Promise<DecideResult>;
+  decide(target: ApprovalTarget, decision: Decision): Promise<DecideResult>;
 }
 
 type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
@@ -25,7 +31,7 @@ export function createApprover(fetchFn: FetchFn): Approver {
   };
 
   return {
-    async decide(id, decision) {
+    async decide({ id, nonce }, decision) {
       try {
         const t = await loadToken();
         if (!t) return 'error';
@@ -33,7 +39,7 @@ export function createApprover(fetchFn: FetchFn): Approver {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json', 'x-claude-room-token': t },
-          body: JSON.stringify({ id, decision }),
+          body: JSON.stringify({ id, nonce, decision }),
         });
         if (res.status === 204) return 'ok';
         if (res.status === 404) return 'gone';

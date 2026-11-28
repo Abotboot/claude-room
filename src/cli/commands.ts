@@ -6,6 +6,7 @@ import { startServer, DEFAULT_PORT } from '../server/server';
 import { newAccessToken } from '../server/lan-gate';
 import { openEventStore } from '../server/store/open';
 import type { EventStore } from '../server/store/types';
+import { approvalWaitMs } from './approval-wait';
 import { lanBanner, listenHost, phoneUrl, pickLanAddress } from './lan';
 import {
   addApproveHook,
@@ -196,6 +197,7 @@ export async function start(f: Flags, version: string): Promise<void> {
       store,
       configFile: configPath(),
       auditFile: auditLogPath(),
+      approvalTimeoutMs: approvalWaitMs(process.env.CLAUDE_ROOM_APPROVAL_WAIT_MS),
     });
     console.log(`\n  ${bold('Claude Room')} is open at ${green(url)}`);
     console.log(

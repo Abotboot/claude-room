@@ -4,7 +4,6 @@
  */
 import { z } from 'zod';
 import { previewOf } from './approval-detail';
-import type { Decision } from './hook-output';
 
 export {
   approvalDetail,
@@ -13,11 +12,23 @@ export {
   sanitizeDetail,
   type ApprovalDetail,
 } from './approval-detail';
+export {
+  AUDIT_SUMMARY_MAX,
+  auditLine,
+  auditSummary,
+  type AuditOutcome,
+  type AuditRecord,
+} from './audit-line';
 export { APPROVAL_WAIT_MS, hookDecisionOutput } from './hook-output';
 export type { Decision, HookDecisionOutput } from './hook-output';
 
 export interface PendingApproval {
   readonly id: string;
+  /**
+   * Random per request, sent back with the decision: an answer only applies to the exact
+   * request it names, and only once.
+   */
+  readonly nonce: string;
   readonly agentId: string;
   readonly tool: string;
   /** The full command, or every field of the tool input, with hidden characters made visible. */
@@ -31,33 +42,10 @@ export interface PendingApproval {
 export const DecisionSchema = z
   .object({
     id: z.string().regex(/^[a-f0-9]{32}$/),
+    nonce: z.string().regex(/^[a-f0-9]{32}$/),
     decision: z.enum(['allow', 'deny']),
   })
   .strict();
-
-export interface AuditRecord {
-  readonly at: number;
-  readonly id: string;
-  readonly decision: Decision;
-  readonly agentId: string;
-  readonly tool: string;
-  readonly detail: string;
-  readonly truncated: boolean;
-}
-
-/** One JSON line per decision for the audit log in CLAUDE_ROOM_HOME. */
-export function auditLine(r: AuditRecord): string {
-  return `${JSON.stringify({
-    time: new Date(r.at).toISOString(),
-    id: r.id,
-    decision: r.decision,
-    agent: r.agentId,
-    tool: r.tool,
-    detail: r.detail,
-    truncated: r.truncated,
-    via: 'screen',
-  })}\n`;
-}
 
 export function approvalFor(
   list: readonly PendingApproval[],

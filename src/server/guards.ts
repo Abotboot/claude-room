@@ -3,13 +3,9 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
-const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
 /** Host header check against DNS rebinding. */
 export const isLocalHost = (host: string | undefined): boolean => LOCAL_HOST.test(host ?? '');
-
-export const isLocalOrigin = (origin: string | undefined): boolean =>
-  LOCAL_ORIGIN.test(origin ?? '');
 
 /** The Origin must be exactly this server as the browser addressed it. */
 export const isSameOrigin = (origin: string | undefined, host: string | undefined): boolean =>

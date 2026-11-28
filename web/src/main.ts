@@ -113,8 +113,8 @@ async function boot(): Promise<void> {
   office.setBackdrop(!view.overlay);
   // Phones are read-only: they never get an approver (the server refuses them anyway).
   const approver = phone.phone ? null : createApprover((url, init) => fetch(url, init));
-  const sidebar = new Sidebar(select, (id, decision) =>
-    approver ? approver.decide(id, decision) : Promise.resolve('error'),
+  const sidebar = new Sidebar(select, (target, decision) =>
+    approver ? approver.decide(target, decision) : Promise.resolve('error'),
   );
   let approvals: readonly PendingApproval[] = [];
   let cardApproval: string | null = null;

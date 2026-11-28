@@ -6,6 +6,7 @@ import {
   bubbleApproval,
   PREVIEW_MAX,
   sanitizeDetail,
+  AUDIT_SUMMARY_MAX,
   auditLine,
   DecisionSchema,
   hookDecisionOutput,
@@ -83,6 +84,7 @@ describe('sanitizeDetail', () => {
 describe('bubbleApproval', () => {
   const item = (over: Partial<PendingApproval> = {}): PendingApproval => ({
     id: 'i1',
+    nonce: 'n1',
     agentId: 'a',
     tool: 'Bash',
     detail: 'npm test',
@@ -115,16 +117,19 @@ describe('bubbleApproval', () => {
 
 describe('DecisionSchema', () => {
   const id = 'a'.repeat(32);
-  it('accepts allow and deny for a well-formed id', () => {
-    expect(DecisionSchema.safeParse({ id, decision: 'allow' }).success).toBe(true);
-    expect(DecisionSchema.safeParse({ id, decision: 'deny' }).success).toBe(true);
+  const nonce = 'b'.repeat(32);
+  it('accepts allow and deny for a well-formed id and nonce', () => {
+    expect(DecisionSchema.safeParse({ id, nonce, decision: 'allow' }).success).toBe(true);
+    expect(DecisionSchema.safeParse({ id, nonce, decision: 'deny' }).success).toBe(true);
   });
   it('rejects anything else', () => {
     for (const bad of [
-      { id, decision: 'yes' },
-      { id: 'short', decision: 'allow' },
-      { id: 'Z'.repeat(32), decision: 'allow' },
-      { id, decision: 'allow', extra: 1 },
+      { id, nonce, decision: 'yes' },
+      { id: 'short', nonce, decision: 'allow' },
+      { id: 'Z'.repeat(32), nonce, decision: 'allow' },
+      { id, nonce, decision: 'allow', extra: 1 },
+      { id, decision: 'allow' },
+      { id, nonce: 'short', decision: 'allow' },
       null,
       'allow',
     ]) {
@@ -147,36 +152,85 @@ describe('hookDecisionOutput', () => {
 });
 
 describe('auditLine', () => {
-  it('is one JSON line with the decision and what was approved', () => {
-    const line = auditLine({
-      at: Date.UTC(2026, 0, 2, 3, 4, 5),
-      id: 'a'.repeat(32),
-      decision: 'deny',
-      agentId: 'sess-1',
-      tool: 'Bash',
-      detail: 'rm -rf /\nwhoami',
-      truncated: false,
-    });
+  const base = {
+    at: Date.UTC(2026, 0, 2, 3, 4, 5),
+    id: 'a'.repeat(32),
+    agentId: 'sess-1',
+    tool: 'Bash',
+    detail: 'rm -rf /\nwhoami',
+    truncated: false,
+  };
+
+  it('is one JSON line with the outcome and a short summary of what was asked', () => {
+    const line = auditLine({ ...base, outcome: 'deny' });
     expect(line.endsWith('\n')).toBe(true);
     expect(line.trim().split('\n')).toHaveLength(1);
     expect(JSON.parse(line)).toEqual({
       time: '2026-01-02T03:04:05.000Z',
       id: 'a'.repeat(32),
-      decision: 'deny',
+      outcome: 'deny',
       agent: 'sess-1',
       tool: 'Bash',
-      detail: 'rm -rf /\nwhoami',
+      summary: 'rm -rf /\nwhoami',
       truncated: false,
       via: 'screen',
     });
+  });
+
+  it('records why a request ended without a click', () => {
+    const line = JSON.parse(auditLine({ ...base, outcome: 'cancel', reason: 'hook-gone' }));
+    expect(line).toMatchObject({ outcome: 'cancel', reason: 'hook-gone' });
+  });
+
+  it('masks secrets and caps the summary', () => {
+    const detail = `curl -H "Authorization: Bearer abc123def456ghi" https://x ${'y'.repeat(500)}`;
+    const { summary } = JSON.parse(auditLine({ ...base, detail, outcome: 'allow' })) as {
+      summary: string;
+    };
+    expect(summary).not.toContain('abc123def456ghi');
+    expect(summary).toContain('***');
+    expect(summary.length).toBeLessThanOrEqual(AUDIT_SUMMARY_MAX + 1);
+    expect(summary.endsWith('…')).toBe(true);
+  });
+
+  it('works without a request id (a fallback before any request was opened)', () => {
+    const { id, ...noId } = base;
+    expect(id).toBeDefined();
+    const line = JSON.parse(auditLine({ ...noId, outcome: 'fallback', reason: 'server-down' }));
+    expect(line).not.toHaveProperty('id');
+    expect(line).toMatchObject({ outcome: 'fallback', reason: 'server-down' });
   });
 });
 
 describe('approvalFor', () => {
   const list: PendingApproval[] = [
-    { id: '1', agentId: 'a', tool: 'Bash', detail: 'ls', truncated: false, createdAt: 1 },
-    { id: '2', agentId: 'b', tool: 'Bash', detail: 'pwd', truncated: false, createdAt: 2 },
-    { id: '3', agentId: 'a', tool: 'Bash', detail: 'id', truncated: false, createdAt: 3 },
+    {
+      id: '1',
+      nonce: 'n1',
+      agentId: 'a',
+      tool: 'Bash',
+      detail: 'ls',
+      truncated: false,
+      createdAt: 1,
+    },
+    {
+      id: '2',
+      nonce: 'n2',
+      agentId: 'b',
+      tool: 'Bash',
+      detail: 'pwd',
+      truncated: false,
+      createdAt: 2,
+    },
+    {
+      id: '3',
+      nonce: 'n3',
+      agentId: 'a',
+      tool: 'Bash',
+      detail: 'id',
+      truncated: false,
+      createdAt: 3,
+    },
   ];
   it('finds the pending approval for an agent', () => {
     expect(approvalFor(list, 'b')?.id).toBe('2');

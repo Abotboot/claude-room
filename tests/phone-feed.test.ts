@@ -53,6 +53,7 @@ describe('phone feed', () => {
     const { state } = roomWithQuestion();
     const item = {
       id: 'a'.repeat(32),
+      nonce: 'b'.repeat(32),
       agentId: 'sess-1',
       tool: 'Bash',
       detail: 'rm -rf build',

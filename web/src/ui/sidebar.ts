@@ -12,7 +12,7 @@ import {
 } from '../../../src/shared/config';
 import type { LogEntry } from '../../../src/shared/log';
 import { PRICE_NOTE, formatUsd } from '../../../src/shared/pricing';
-import type { DecideResult } from '../net/approver';
+import type { ApprovalTarget, DecideResult } from '../net/approver';
 import type { Agent, RoomState } from '../../../src/shared/state';
 import { SHIRTS, pickBy } from '../scene/palette';
 import { ALL_ROOMS, type RoomView } from '../scene/rooms';
@@ -70,7 +70,7 @@ const DOT: Record<Agent['status'], string> = {
   lounging: '',
 };
 
-export type DecideFn = (id: string, decision: Decision) => Promise<DecideResult>;
+export type DecideFn = (target: ApprovalTarget, decision: Decision) => Promise<DecideResult>;
 
 const NOTE: Record<DecideResult, string> = {
   ok: '',
@@ -214,13 +214,15 @@ export class Sidebar {
 
   /** Same entry point for the queue card buttons and the ask bubble buttons. */
   async decide(decision: Decision, id = this.shownApproval): Promise<void> {
-    if (!id) return;
+    // The nonce of this exact request goes along, so the answer can only apply to it.
+    const target = id ? this.approvals.find((a) => a.id === id) : undefined;
+    if (!target) return;
     // Allow only for what the card shows in full; the server refuses it too.
     if (decision === 'allow' && (id !== this.shownApproval || this.shownTruncated)) return;
     const buttons = [$('queue-allow'), $('queue-deny')] as HTMLButtonElement[];
     const mine = id === this.shownApproval;
     if (mine) buttons.forEach((b) => (b.disabled = true));
-    const result = await this.decideFn(id, decision);
+    const result = await this.decideFn(target, decision);
     if (id === this.shownApproval) {
       $('queue-note').textContent = NOTE[result];
       buttons.forEach((b) => (b.disabled = result === 'ok'));

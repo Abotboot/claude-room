@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { APPROVAL_WAIT_MS, type PendingApproval } from '../shared/approvals';
+import { APPROVAL_WAIT_MS, auditLine, type PendingApproval } from '../shared/approvals';
 import { emptyConfig, type RoomConfig } from '../shared/config';
 import { toRoomEvent, transcriptRef, type RoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
@@ -10,18 +10,23 @@ import { redactEvent, redactMeta } from '../shared/redact';
 import { noteFor, type Note } from '../shared/notes';
 import type { RoomState } from '../shared/state';
 import { createApprovalBroker } from './approvals';
-import { prepareAuditFile } from './audit';
+import { appendAudit, prepareAuditFile } from './audit';
 import {
+  DEFAULT_APPROVE_LIMITS,
   handleBootstrap,
   handleDecision,
   handlePermission,
   type ApproveContext,
+  type ApproveRoute,
+  type AuditInput,
 } from './approve-routes';
 import { handleConfigPut } from './config-api';
 import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
 import { newToken } from './guards';
 import { readJson, send } from './http';
+import { createRateLimiter, type RateRule } from './rate-limit';
+import { toolCallKey } from './tool-key';
 import { createLanAccess, type LanOptions, type Viewer } from './lan-access';
 import { forPhone } from './phone-feed';
 import { privateState } from '../shared/privacy';
@@ -51,8 +56,10 @@ export interface RoomServerOptions {
   lan?: LanOptions | null;
   /** How long a permission request waits for a click (default 55s). */
   approvalTimeoutMs?: number;
-  /** Where each screen decision is appended (CLAUDE_ROOM_HOME/approvals.log). */
+  /** Where every approval outcome is appended (CLAUDE_ROOM_HOME/approvals.log). */
   auditFile?: string | null;
+  /** Override the rate limits of the approve routes (tests). */
+  approveRateLimits?: Partial<Record<ApproveRoute, RateRule>>;
 }
 
 export interface RoomServer {
@@ -123,17 +130,36 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     }
   };
 
+  const auditFile = opts.auditFile ?? null;
+  if (auditFile) prepareAuditFile(auditFile);
+  let auditWarned = false;
+  const audit = (record: AuditInput) => {
+    if (auditFile) appendAudit(auditFile, auditLine({ ...record, at: now() }));
+  };
+  const auditQuietly = (record: AuditInput) => {
+    try {
+      audit(record);
+    } catch (err) {
+      if (!auditWarned) process.emitWarning(`claude-room: audit log write failed: ${String(err)}`);
+      auditWarned = true;
+    }
+  };
+
   const broker = createApprovalBroker({
     timeoutMs: opts.approvalTimeoutMs ?? APPROVAL_WAIT_MS,
     now,
     onChange: () => broadcast({ type: 'approvals', items: broker.list() }),
+    onEnd: (item, outcome, reason) => auditQuietly({ ...item, outcome, reason }),
   });
 
   const setState = (next: RoomState) => {
     if (next === state) return;
     state = next;
     broadcast({ type: 'state', state });
-    // Decisions only for agents still waiting: answering in the terminal ends the request.
+    // An agent that left the queue for any other reason (new prompt, another tool, session
+    // ended) has moved on: cancelling its requests is the safe choice, since nothing should wait
+    // for a click that can no longer matter. A finished tool ends only its own request (see
+    // reduceEvent), and a click keeps the agent queued while others wait (onDecided).
     broker.keepOnly(new Set(state.bossQueue));
   };
 
@@ -144,19 +170,38 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       })
     : null;
 
-  if (opts.auditFile) prepareAuditFile(opts.auditFile);
   const approve: ApproveContext = {
     broker,
     token: newToken(),
-    auditFile: opts.auditFile ?? null,
+    limiter: createRateLimiter({ ...DEFAULT_APPROVE_LIMITS, ...opts.approveRateLimits }, now),
     bodyLimit: limit,
+    audit,
+    auditQuietly,
     now,
     onAsk: (event) => {
       // The emitter hook posts the same event to /event, which persists and logs it.
       setState(reduce(state, redactEvent(event)));
       return state.bossQueue.includes(agentKey(event));
     },
-    onDecided: (item, decision) => setState(resolveAsk(state, item.agentId, decision, now())),
+    onDecided: (item, decision) => {
+      // Other requests of this agent keep waiting: it stays in the queue until the last one.
+      if (broker.askFor(item.agentId)) return;
+      setState(resolveAsk(state, item.agentId, decision, now()));
+    },
+  };
+
+  /**
+   * A tool that finished was answered in the terminal: end only the screen request for that
+   * call, and keep the agent in the queue while it still waits on others.
+   */
+  const reduceEvent = (event: RoomEvent, raw: unknown): RoomState => {
+    const id = agentKey(event);
+    const finished = event.kind === 'tool_end' || event.kind === 'tool_fail';
+    const key = finished ? toolCallKey(raw) : null;
+    if (!key || !broker.cancelMatching(id, key)) return reduce(state, event);
+    const next = reduce(state, event);
+    const rest = broker.askFor(id);
+    return rest && !next.bossQueue.includes(id) ? reduce(next, rest) : next;
   };
 
   async function handleEvent(req: IncomingMessage, res: ServerResponse) {
@@ -168,7 +213,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     // Labels are already redacted while being built; this is the last line of defense before broadcast.
     const event = redactEvent(parsed);
     persist(event);
-    setState(reduce(state, event));
+    setState(reduceEvent(event, raw));
     const ref = tailer ? transcriptRef(raw) : null;
     if (ref) tailer?.notify(ref.sessionId, ref.path);
     const entry = toLogEntry(event, state);

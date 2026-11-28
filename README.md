@@ -251,25 +251,41 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
 
 ### Approve from the screen security
 
-- What you see is what you approve: the full Bash command, or every field of other tools
+- **Off by default, never automatic.** Only an explicit click answers. A timeout (55 s), the
+  server being down, too many waiting requests, a rate limit or any error means the hook prints
+  nothing and Claude asks in the terminal as usual.
+- **What you see is what you approve.** The full Bash command, or every field of other tools
   (for example the path and the new text of an Edit). Hidden characters (controls, bidi
   overrides, zero-width) are shown as `[U+XXXX]`. Anything too long to show in full can only
   be denied on the screen; allow it in the terminal. The bubble buttons act only on the
   request the queue card shows in full.
-- Web pages and other sites cannot answer: a fresh random secret every time the server starts,
-  handed only to a same-origin browser request (`Sec-Fetch-Site: same-origin`), plus Host and
-  Origin checks against DNS rebinding. Each answer works once and only for a request that is
-  still waiting.
-- Phones (`--lan`) never see pending approvals and can never answer them. Privacy mode and
-  replay hide the buttons too.
-- Threat model: other programs running as **your user** on this machine are trusted, just
+- **Only this page can answer.** A fresh random secret every time the server starts, handed
+  only to a same-origin browser request (`Sec-Fetch-Site: same-origin`, no CORS headers) and
+  sent back on every decision, compared in constant time. Decisions also need the exact Origin
+  of this server, a local `Host` (DNS rebinding guard) and a JSON body.
+- **One answer, one request.** Every waiting request has its own random nonce. A decision must
+  name the request and its nonce, so it applies to that exact request only, and only once.
+- **One request per agent at a time.** Answering one request leaves the agent's other waiting
+  requests open (parallel tool calls). If you answer in the terminal instead, the finished tool
+  ends only its own screen request. When the agent clearly moved on (a new prompt, a different
+  tool, the session ended), its remaining requests are cancelled: nothing then waits for a click
+  that can no longer matter, and Claude falls back to the terminal.
+- **Rate limited.** The permission, bootstrap and decision routes answer `429` to floods (60
+  requests a minute, 30 page loads a minute, 30 clicks per 10 s), and at most 32 requests wait
+  at once.
+- **Phones are read-only.** With `--lan`, phones never see pending requests and can never fetch
+  the secret or answer. Privacy mode and replay hide the buttons too.
+- **Audit log.** Every outcome (allow, deny, timeout, cancel, and fallbacks such as `busy` or
+  `server-down`, which the hook logs itself) is one JSON line in `~/.claude-room/approvals.log`
+  (or `$CLAUDE_ROOM_HOME`): time, agent, tool, a short summary with secrets masked, never the
+  full input. The file is mode 0600 in a 0700 folder and rotates to `approvals.log.1` at 5 MB. A
+  click that cannot be logged is refused (fail closed). Rate-limited requests are not logged, so
+  a flood cannot fill the disk.
+- **Threat model.** Other programs running as **your user** on this machine are trusted, just
   like they are for your `~/.claude` settings. Such a program could forge those headers, read
-  the secret and answer, or fill the 32 waiting slots (new requests then fall back to the
-  terminal). If that is not acceptable for you, leave this feature off.
-- Every click is logged as one JSON line in `~/.claude-room/approvals.log` (mode 0600, the
-  folder 0700, rotated to `approvals.log.1` at 5 MB).
-- While the hook waits, the terminal prompt may appear only after it gives up, so answer on
-  the screen or turn the feature off if you prefer the terminal.
+  the secret and answer. If that is not acceptable for you, leave this feature off.
+- While the hook waits, the terminal prompt may appear only after it gives up, so answer on the
+  screen or turn the feature off if you prefer the terminal.
 
 ## Uninstall
 

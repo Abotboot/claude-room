@@ -27,9 +27,12 @@ describe('approval broker', () => {
     const b = make(onChange);
     const req = b.open(item());
     expect(req?.id).toMatch(/^[a-f0-9]{32}$/);
+    expect(req?.nonce).toMatch(/^[a-f0-9]{32}$/);
+    expect(req?.nonce).not.toBe(req?.id);
     expect(b.list()).toEqual([
       {
         id: req?.id,
+        nonce: req?.nonce,
         agentId: 'sess-1',
         tool: 'Bash',
         detail: 'npm test',
@@ -80,6 +83,67 @@ describe('approval broker', () => {
     b.keepOnly(new Set(['c']));
     await expect(a?.wait).resolves.toBeNull();
     expect(b.list().map((x) => x.id)).toEqual([c?.id]);
+  });
+
+  it('finds a pending request only with its own nonce', () => {
+    const b = make();
+    const a = b.open(item());
+    const c = b.open(item());
+    if (!a || !c) throw new Error('no request');
+    expect(b.find(a.id, a.nonce)).toEqual({
+      ok: true,
+      item: expect.objectContaining({ id: a.id }),
+    });
+    expect(b.find(a.id, c.nonce)).toEqual({ ok: false, why: 'bad-nonce' });
+    expect(b.find(a.id, 'short')).toEqual({ ok: false, why: 'bad-nonce' });
+    expect(b.find('f'.repeat(32), a.nonce)).toEqual({ ok: false, why: 'not-pending' });
+  });
+
+  it('reports every end without a click, with the reason', async () => {
+    const onEnd = vi.fn();
+    const b = createApprovalBroker({ timeoutMs: 1_000, now: () => 42, onChange: vi.fn(), onEnd });
+    const timedOut = b.open(item('t'));
+    const gone = b.open(item('g'));
+    b.open(item('m'));
+    const decided = b.open(item('d'));
+    const shut = b.open(item('s'));
+    gone?.cancel();
+    b.keepOnly(new Set(['t', 'd', 's']));
+    b.decide(decided?.id ?? '', 'allow');
+    vi.advanceTimersByTime(1_001);
+    const late = b.open(item('late'));
+    b.closeAll();
+    await Promise.all([timedOut?.wait, shut?.wait, late?.wait]);
+    const calls = onEnd.mock.calls.map(([it, outcome, reason]) => [it.agentId, outcome, reason]);
+    expect(calls).toEqual([
+      ['g', 'cancel', 'hook-gone'],
+      ['m', 'cancel', 'agent-moved-on'],
+      ['t', 'timeout', undefined],
+      ['s', 'timeout', undefined],
+      ['late', 'cancel', 'shutdown'],
+    ]);
+  });
+
+  it('ends only the request that matches a finished tool, oldest first', async () => {
+    const b = make();
+    const a = b.open(item(), { matchKey: 'k1' });
+    const c = b.open(item(), { matchKey: 'k2' });
+    const d = b.open(item(), { matchKey: 'k1' });
+    expect(b.cancelMatching('sess-1', 'k1')?.id).toBe(a?.id);
+    await expect(a?.wait).resolves.toBeNull();
+    expect(b.list().map((x) => x.id)).toEqual([c?.id, d?.id]);
+    expect(b.cancelMatching('other', 'k2')).toBeNull();
+    expect(b.cancelMatching('sess-1', 'nope')).toBeNull();
+  });
+
+  it('keeps the ask event of a waiting request so the agent can stay in the queue', () => {
+    const b = make();
+    expect(b.askFor('sess-1')).toBeNull();
+    const ask = { kind: 'needs_boss' } as never;
+    b.open(item(), { ask });
+    b.open(item('other'));
+    expect(b.askFor('sess-1')).toBe(ask);
+    expect(b.askFor('other')).toBeNull();
   });
 
   it('caps the number of pending requests', () => {

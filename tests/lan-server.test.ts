@@ -150,6 +150,21 @@ describe('server with --lan: auth gate for phones', () => {
       403,
     );
     expect((await http('POST', '/api/approve', json, '{}')).status).toBe(403);
+    // Approve from the screen: phones can never fetch the secret, ask or answer.
+    const same = { cookie, 'sec-fetch-site': 'same-origin' };
+    expect((await http('GET', '/api/bootstrap', same)).status).toBe(403);
+    expect((await http('GET', '/api/approvals', { cookie })).status).toBe(403);
+    const ask = JSON.stringify(hooks.permission);
+    expect((await http('POST', '/permission', json, ask)).status).toBe(403);
+    const origin = `http://${PHONE_HOST}:${server.port}`;
+    const decision = JSON.stringify({
+      id: 'a'.repeat(32),
+      nonce: 'b'.repeat(32),
+      decision: 'allow',
+    });
+    expect(
+      (await http('POST', '/api/decision', { ...json, ...same, origin }, decision)).status,
+    ).toBe(403);
     expect((await http('GET', '/api/events', { cookie })).status).toBe(403);
   });
 
@@ -197,5 +212,29 @@ describe('privacy is forced for phones', () => {
     const helloState = (hello.first as { state: typeof state }).state;
     expect(helloState.agents['sess-1'].question).toBe(PRIVATE_QUESTION);
     expect(helloState.agents['sess-1'].detail).toBeNull();
+  });
+
+  it('never shows pending approvals to a phone, while the computer sees them', async () => {
+    let phone = false;
+    server = await startServer({
+      port: 0,
+      lan: { token: TOKEN, isLoopback: () => !phone },
+      approvalTimeoutMs: 2_000,
+    });
+    const port = server.port;
+    const waiting = local('POST', '/permission', JSON.stringify(hooks.permission));
+    let pending: unknown[] = [];
+    for (let i = 0; i < 50 && pending.length === 0; i++) {
+      pending = JSON.parse((await local('GET', '/api/approvals')).body) as unknown[];
+      if (!pending.length) await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(pending).toHaveLength(1);
+    phone = true;
+    const cookie = await login();
+    const hello = await openWs({ cookie, origin: `http://${PHONE_HOST}:${port}` });
+    expect((hello.first as { approvals: unknown[] }).approvals).toEqual([]);
+    await server.close();
+    server = null;
+    expect((await waiting).status).toBe(204);
   });
 });
