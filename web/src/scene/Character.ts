@@ -8,6 +8,7 @@ import { LAYOUT, type Point } from './layout';
 import { C } from './palette';
 import { ANIMS, type AnimName, type Frames, type SpriteSet } from './sprites';
 import type { Pose } from './targets';
+import { pixelText } from './glyphs';
 
 const SCALE = 2;
 const SPEED_PX_PER_SEC = 150;
@@ -105,7 +106,7 @@ export class Character extends Container {
     }
     this.shirt.visible = !junior;
     this.nameTag = new Text({
-      text: this.shownName,
+      text: pixelText(this.shownName),
       resolution: 3,
       style: {
         fontFamily: "'Pixelify Sans', monospace",
@@ -215,7 +216,7 @@ export class Character extends Container {
   private refreshText(): void {
     const agent = this.agent;
     const name = this.shownName;
-    if (this.nameTag.text !== name) this.nameTag.text = name;
+    if (this.nameTag.text !== pixelText(name)) this.nameTag.text = pixelText(name);
     const style: BubbleStyle =
       agent.status === 'asking'
         ? 'ask'
@@ -355,7 +356,8 @@ export class Character extends Container {
 
   private drawEnergy(): void {
     const left = this.energyLeft;
-    const tip = contextLabel(left);
+    const label = contextLabel(left);
+    const tip = label === null ? null : pixelText(label);
     if (tip && this.energyTip.text !== tip) this.energyTip.text = tip;
     this.energyTip.visible = this.hovering && this.showEnergy && tip !== null;
     const g = this.energy.clear();

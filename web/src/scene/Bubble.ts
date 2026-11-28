@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { BubbleBox } from './bubbleLayout';
 import { C } from './palette';
+import { pixelText } from './glyphs';
 
 export type BubbleStyle = 'normal' | 'ask' | 'error' | 'done';
 
@@ -65,8 +66,8 @@ export class Bubble extends Container {
     if (key === this.key) return;
     this.key = key;
     this.badge.visible = style === 'ask';
-    this.nameText.text = style === 'ask' ? `${name} asks` : name;
-    this.bodyText.text = text ?? '';
+    this.nameText.text = pixelText(style === 'ask' ? `${name} asks` : name);
+    this.bodyText.text = pixelText(text ?? '');
     this.bodyText.visible = !!text;
     const padX = 8;
     const w = Math.ceil(Math.max(this.nameText.width, text ? this.bodyText.width : 0)) + padX * 2;

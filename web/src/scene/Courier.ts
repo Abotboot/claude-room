@@ -3,6 +3,7 @@ import { nextCourierPhase, type CourierPhase } from './fx';
 import type { Point } from './layout';
 import { C } from './palette';
 import { COURIER_ANIMS, type CourierAnim, type CourierFrames } from './sprites';
+import { pixelText } from './glyphs';
 
 const SCALE = 2;
 const SPEED_PX_PER_SEC = 170;
@@ -80,7 +81,7 @@ export class Courier extends Container {
 
   private buildTag(label: string): void {
     const text = new Text({
-      text: label,
+      text: pixelText(label),
       resolution: 3,
       style: { fontFamily: "'Pixelify Sans', monospace", fontSize: 10, fill: C.ink },
     });

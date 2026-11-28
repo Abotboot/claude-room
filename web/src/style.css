@@ -37,6 +37,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 13px/1.45 var(--mono);
+  /* Pixelify Sans has a broken "fi" ligature ("first" shows as "Arst"). */
+  font-variant-ligatures: none;
 }
 button {
   font: inherit;
