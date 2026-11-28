@@ -6,6 +6,9 @@ import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
 import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
+import { ReplayMode } from './replay/ReplayMode';
+import type { LogEntry } from '../../src/shared/log';
+import type { RoomState } from '../../src/shared/state';
 import { Sidebar } from './ui/sidebar';
 import { bindThemeButtons } from './ui/theme';
 
@@ -50,12 +53,36 @@ async function boot(): Promise<void> {
   const director = new Director(actors, bubbles, office, sprites);
   const sidebar = new Sidebar();
   bindThemeButtons((theme) => office.setTheme(theme));
-  const handlers: FeedHandlers = {
-    onState: (s) => {
+  // Live feed is remembered while replay owns the scene, then restored on exit.
+  let liveState: RoomState | null = null;
+  let liveLog: readonly LogEntry[] = [];
+  const replay = new ReplayMode({
+    showState: (s, at) => {
+      sidebar.setNow(() => at);
       director.sync(s);
       sidebar.setState(s);
     },
-    onLog: (entries) => sidebar.addLog(entries),
+    showLog: (entries) => sidebar.setLog(entries),
+    restoreLive: () => {
+      sidebar.setNow(Date.now);
+      sidebar.setLog(liveLog);
+      if (liveState) {
+        director.sync(liveState);
+        sidebar.setState(liveState);
+      }
+    },
+  });
+  const handlers: FeedHandlers = {
+    onState: (s) => {
+      liveState = s;
+      if (replay.active) return;
+      director.sync(s);
+      sidebar.setState(s);
+    },
+    onLog: (entries) => {
+      liveLog = [...liveLog, ...entries].slice(-200);
+      if (!replay.active) sidebar.addLog(entries);
+    },
     onStatus: (s) => sidebar.setStatus(s),
   };
 
@@ -70,10 +97,12 @@ async function boot(): Promise<void> {
   }
   if (params.has('demo')) startDemo(handlers);
   else connectLive(handlers);
+  if (params.has('replay')) void replay.enter();
 
   app.ticker.add((t) => {
     office.update(t.deltaMS);
     director.update(t.deltaMS);
+    replay.frame(t.deltaMS);
   });
 }
 
