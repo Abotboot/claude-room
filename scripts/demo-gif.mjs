@@ -62,7 +62,7 @@ async function record(browser, dir) {
   // Daylight and the visitors show the office at its liveliest, whatever the time of day.
   await context.addInitScript(() => {
     try {
-      localStorage.setItem('claude-room.theme', 'day');
+      globalThis.localStorage.setItem('claude-room.theme', 'day');
     } catch {
       // no storage: Auto lighting is fine too
     }
