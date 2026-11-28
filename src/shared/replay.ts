@@ -84,3 +84,19 @@ export function logUntil(events: readonly RoomEvent[], t: number, limit: number)
   }
   return out.slice(-limit);
 }
+
+const someoneIn = (s: RoomState): boolean =>
+  Object.values(s.agents).some((a) => a.status !== 'leaving');
+
+/**
+ * Where replay opens: the first event after which someone is in the office, so it never
+ * opens on an empty room. Falls back to the first event, or `from` when nothing was stored.
+ */
+export function replayStartAt(events: readonly RoomEvent[], from: number): number {
+  let cursor = startReplay();
+  for (const e of events) {
+    cursor = advanceReplay(cursor, events, e.at);
+    if (someoneIn(cursor.state)) return e.at;
+  }
+  return events[0]?.at ?? from;
+}

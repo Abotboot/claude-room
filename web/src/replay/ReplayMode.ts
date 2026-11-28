@@ -4,6 +4,7 @@ import {
   advanceReplay,
   logUntil,
   markersOf,
+  replayStartAt,
   startReplay,
   type ReplayCursor,
 } from '../../../src/shared/replay';
@@ -78,7 +79,7 @@ export class ReplayMode {
       problem = (err as Error).message;
     }
     if (!this.active) return;
-    const first = this.events[0]?.at ?? from;
+    const first = replayStartAt(this.events, from);
     this.cursor = startReplay();
     this.lastLogIndex = -1;
     this.shownAt = Number.NaN;
