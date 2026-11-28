@@ -1,16 +1,26 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { APPROVAL_WAIT_MS, type PendingApproval } from '../shared/approvals';
 import { emptyConfig, type RoomConfig } from '../shared/config';
 import { toRoomEvent, transcriptRef, type RoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
-import { applyMeta, createRoom, reduce, tick } from '../shared/reducer';
+import { agentKey, applyMeta, createRoom, reduce, resolveAsk, tick } from '../shared/reducer';
 import { redactEvent, redactMeta } from '../shared/redact';
 import { noteFor, type Note } from '../shared/notes';
 import type { RoomState } from '../shared/state';
+import { createApprovalBroker } from './approvals';
+import { prepareAuditFile } from './audit';
+import {
+  handleBootstrap,
+  handleDecision,
+  handlePermission,
+  type ApproveContext,
+} from './approve-routes';
 import { handleConfigPut } from './config-api';
 import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
+import { newToken } from './guards';
 import { readJson, send } from './http';
 import { createLanAccess, type LanOptions, type Viewer } from './lan-access';
 import { forPhone } from './phone-feed';
@@ -22,6 +32,7 @@ import type { EventStore } from './store/types';
 export const DEFAULT_PORT = 4777;
 const LOG_LIMIT = 200;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+
 export interface RoomServerOptions {
   port?: number;
   host?: string;
@@ -38,6 +49,10 @@ export interface RoomServerOptions {
   configFile?: string | null;
   /** Phone view on the same Wi-Fi (`--lan`): token-gated, read-only, always private. Off when omitted. */
   lan?: LanOptions | null;
+  /** How long a permission request waits for a click (default 55s). */
+  approvalTimeoutMs?: number;
+  /** Where each screen decision is appended (CLAUDE_ROOM_HOME/approvals.log). */
+  auditFile?: string | null;
 }
 
 export interface RoomServer {
@@ -49,7 +64,14 @@ export interface RoomServer {
 }
 
 export type ServerMessage =
-  | { type: 'hello'; state: RoomState; log: LogEntry[]; config: RoomConfig }
+  | {
+      type: 'hello';
+      state: RoomState;
+      log: LogEntry[];
+      config: RoomConfig;
+      approvals: PendingApproval[];
+    }
+  | { type: 'approvals'; items: PendingApproval[] }
   | { type: 'state'; state: RoomState }
   | { type: 'event'; entry: LogEntry }
   | { type: 'note'; note: Note }
@@ -101,10 +123,18 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     }
   };
 
+  const broker = createApprovalBroker({
+    timeoutMs: opts.approvalTimeoutMs ?? APPROVAL_WAIT_MS,
+    now,
+    onChange: () => broadcast({ type: 'approvals', items: broker.list() }),
+  });
+
   const setState = (next: RoomState) => {
     if (next === state) return;
     state = next;
     broadcast({ type: 'state', state });
+    // Decisions only for agents still waiting: answering in the terminal ends the request.
+    broker.keepOnly(new Set(state.bossQueue));
   };
 
   const tailer: TranscriptTailer | null = opts.transcripts
@@ -113,6 +143,21 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         onMeta: (sessionId, meta) => setState(applyMeta(state, sessionId, redactMeta(meta))),
       })
     : null;
+
+  if (opts.auditFile) prepareAuditFile(opts.auditFile);
+  const approve: ApproveContext = {
+    broker,
+    token: newToken(),
+    auditFile: opts.auditFile ?? null,
+    bodyLimit: limit,
+    now,
+    onAsk: (event) => {
+      // The emitter hook posts the same event to /event, which persists and logs it.
+      setState(reduce(state, redactEvent(event)));
+      return state.bossQueue.includes(agentKey(event));
+    },
+    onDecided: (item, decision) => setState(resolveAsk(state, item.agentId, decision, now())),
+  };
 
   async function handleEvent(req: IncomingMessage, res: ServerResponse) {
     const body = await readJson(req, res, limit);
@@ -150,6 +195,11 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (req.method === 'POST' && url === '/event') return void handleEvent(req, res).catch(fail);
     if (req.method === 'PUT' && url === '/api/config')
       return void handleConfigPut(req, res, applyConfig).catch(fail);
+    // Approve from the screen: this computer only. Phones are read-only, never approvers.
+    if (viewer === 'local' && req.method === 'POST') {
+      if (url === '/permission') return void handlePermission(approve, req, res).catch(fail);
+      if (url === '/api/decision') return void handleDecision(approve, req, res).catch(fail);
+    }
     if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
     if (url === '/health') {
       return send(res, 200, { ok: true, name: 'claude-room', version: opts.version ?? 'dev' });
@@ -164,6 +214,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         return send(res, 500, { error: 'internal error' });
       }
     }
+    if (viewer === 'local' && url === '/api/approvals') return send(res, 200, broker.list());
+    if (viewer === 'local' && url === '/api/bootstrap') return handleBootstrap(approve, req, res);
     if (opts.webDir && serveStatic(opts.webDir, url, res)) return;
     send(res, 404, { error: 'not found' });
   });
@@ -178,7 +230,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     wss.handleUpgrade(req, socket, head, (ws) => {
       clients.set(ws, viewer);
       ws.on('close', () => clients.delete(ws));
-      ws.send(encode({ type: 'hello', state, log, config }, viewer));
+      ws.send(encode({ type: 'hello', state, log, config, approvals: broker.list() }, viewer));
     });
   });
 
@@ -199,6 +251,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       new Promise<void>((resolve) => {
         clearInterval(timer);
         tailer?.close();
+        broker.closeAll();
         for (const c of clients.keys()) c.terminate();
         wss.close();
         server.close(() => resolve());

@@ -1,4 +1,5 @@
 import { Container } from 'pixi.js';
+import { bubbleApproval, type Decision, type PendingApproval } from '../../../src/shared/approvals';
 import { emptyConfig, resolveLook, type Look, type RoomConfig } from '../../../src/shared/config';
 import { hatFor } from '../../../src/shared/models';
 import type { Note } from '../../../src/shared/notes';
@@ -27,6 +28,11 @@ export class Director {
   private readonly grid = walkableGrid(LAYOUT);
   private state: RoomState | null = null;
   private config: RoomConfig = emptyConfig();
+  private approvals: readonly PendingApproval[] = [];
+  /** Only the approval the queue card shows in full gets bubble buttons. */
+  private cardApproval: string | null = null;
+  private onDecide: ((id: string, decision: Decision) => void) | null = null;
+  private readonly actions = new Map<string, (d: Decision) => void>();
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
   private energyVisible = true;
@@ -92,6 +98,7 @@ export class Director {
       char.setLook(this.lookFor(agent));
       char.setGhost(guests.has(agent.id));
     }
+    this.applyApprovals();
     for (const [id, char] of this.chars) if (!(id in state.agents)) char.fadeOut();
     this.fx.sync(
       Object.values(state.agents),
@@ -138,6 +145,42 @@ export class Director {
       shirt: pickBy(SHIRTS, agent.project),
       hat: agent.parentId === null ? hatFor(agent.model) : null,
     });
+  }
+
+  /** Allow / Deny in the ask bubble of the agent whose approval the queue card shows. */
+  setApprovals(
+    approvals: readonly PendingApproval[],
+    cardApproval: string | null,
+    onDecide: (id: string, decision: Decision) => void,
+  ): void {
+    this.approvals = approvals;
+    this.cardApproval = cardApproval;
+    this.onDecide = onDecide;
+    for (const key of this.actions.keys()) {
+      if (!approvals.some((a) => a.id === key)) this.actions.delete(key);
+    }
+    this.applyApprovals();
+  }
+
+  private applyApprovals(): void {
+    const decide = this.onDecide;
+    for (const [id, char] of this.chars) {
+      const shown = decide ? bubbleApproval(this.approvals, id, this.cardApproval) : null;
+      char.bubble.setAction(
+        shown && decide ? this.actionFor(shown.id, decide) : null,
+        shown?.preview,
+      );
+    }
+  }
+
+  /** Stable per approval id, so the bubble only redraws when the approval changes. */
+  private actionFor(id: string, decide: (id: string, d: Decision) => void) {
+    let action = this.actions.get(id);
+    if (!action) {
+      action = (d: Decision) => decide(id, d);
+      this.actions.set(id, action);
+    }
+    return action;
   }
 
   update(dtMs: number): void {

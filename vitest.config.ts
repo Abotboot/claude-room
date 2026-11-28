@@ -35,6 +35,7 @@ export default defineConfig({
         'web/src/stats/gif.ts',
         'web/src/ui/phone.ts',
         'tools/**/*.ts',
+        'web/src/net/approver.ts',
       ],
       exclude: ['src/cli/index.ts', 'src/cli/ui.ts'],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },

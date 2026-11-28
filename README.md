@@ -190,6 +190,21 @@ npx claude-room --lan
 It prints a one-time link and a QR code. Phones get a read-only mobile layout with privacy mode
 always on. To preview that layout on your computer, open `http://localhost:4777/?phone=1`.
 
+### Approve from the screen (opt-in)
+
+Off by default. Turn it on to get **Allow / Deny** buttons on the boss queue card and in the
+agent's speech bubble, showing the full command or file:
+
+```bash
+npx claude-room install --approve-from-screen      # turn on (asks first, backup made)
+npx claude-room install --no-approve-from-screen   # turn off
+```
+
+It adds one extra `PermissionRequest` hook (`~/.claude-room/permission.mjs`) that waits up to
+55 seconds for your click. With no click, the server down, or any error it prints nothing and
+Claude asks in the terminal as usual. Nothing is ever approved automatically. See
+[Approve from the screen security](#approve-from-the-screen-security) for how it is protected.
+
 ## Screenshots
 
 |                                                                                                  |                                                                                                                          |
@@ -233,6 +248,28 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
   read the replay history, and the server redacts their feed too.
 - Anyone who scans the QR code first gets in, so only show it to your own phone, and use it on
   networks you trust.
+
+### Approve from the screen security
+
+- What you see is what you approve: the full Bash command, or every field of other tools
+  (for example the path and the new text of an Edit). Hidden characters (controls, bidi
+  overrides, zero-width) are shown as `[U+XXXX]`. Anything too long to show in full can only
+  be denied on the screen; allow it in the terminal. The bubble buttons act only on the
+  request the queue card shows in full.
+- Web pages and other sites cannot answer: a fresh random secret every time the server starts,
+  handed only to a same-origin browser request (`Sec-Fetch-Site: same-origin`), plus Host and
+  Origin checks against DNS rebinding. Each answer works once and only for a request that is
+  still waiting.
+- Phones (`--lan`) never see pending approvals and can never answer them. Privacy mode and
+  replay hide the buttons too.
+- Threat model: other programs running as **your user** on this machine are trusted, just
+  like they are for your `~/.claude` settings. Such a program could forge those headers, read
+  the secret and answer, or fill the 32 waiting slots (new requests then fall back to the
+  terminal). If that is not acceptable for you, leave this feature off.
+- Every click is logged as one JSON line in `~/.claude-room/approvals.log` (mode 0600, the
+  folder 0700, rotated to `approvals.log.1` at 5 MB).
+- While the hook waits, the terminal prompt may appear only after it gives up, so answer on
+  the screen or turn the feature off if you prefer the terminal.
 
 ## Uninstall
 

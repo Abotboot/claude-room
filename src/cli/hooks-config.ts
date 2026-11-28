@@ -48,6 +48,20 @@ const isOurs =
         (/\.claude-room\/emit\.mjs/.test(h.command) || h.command === command),
     );
 
+/**
+ * The opt-in approve-from-screen hook (PermissionRequest only): the default
+ * ~/.claude-room/permission.mjs, or exactly `command` (custom CLAUDE_ROOM_HOME).
+ */
+const isApprove =
+  (command?: string) =>
+  (entry: HookEntry): boolean =>
+    Array.isArray(entry.hooks) &&
+    entry.hooks.some(
+      (h) =>
+        typeof h.command === 'string' &&
+        (/\.claude-room\/permission\.mjs/.test(h.command) || h.command === command),
+    );
+
 const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
 
 function hooksOf(settings: unknown): Record<string, HookEntry[]> {
@@ -81,9 +95,11 @@ export function addHooks(settings: unknown, command: string): { settings: Json; 
   return { settings: { ...(settings as Json), hooks: next }, added };
 }
 
+/** Removes our event hooks and the approve hook (uninstall takes everything of ours). */
 export function removeHooks(
   settings: unknown,
   command?: string,
+  approveCommand?: string,
 ): { settings: Json; removed: number } {
   const current = hooksOf(settings);
   let removed = 0;
@@ -93,12 +109,59 @@ export function removeHooks(
       next[event] = entries;
       continue;
     }
-    const kept = entries.filter((e) => !isOurs(command)(e));
+    const kept = entries.filter((e) => !isOurs(command)(e) && !isApprove(approveCommand)(e));
     removed += entries.length - kept.length;
     if (kept.length > 0) next[event] = kept;
   }
   const { hooks: _drop, ...rest } = settings as Json;
   return { settings: Object.keys(next).length ? { ...rest, hooks: next } : rest, removed };
+}
+
+/** Seconds Claude Code lets the approve hook run: a bit more than its 55s wait. */
+export const APPROVE_TIMEOUT_S = 60;
+const APPROVE_EVENT = 'PermissionRequest';
+
+export function addApproveHook(
+  settings: unknown,
+  command: string,
+): { settings: Json; added: boolean } {
+  const current = hooksOf(settings);
+  const entries = Array.isArray(current[APPROVE_EVENT]) ? current[APPROVE_EVENT] : [];
+  const mine = entries.find(isApprove(command));
+  const wanted: HookEntry = {
+    matcher: '*',
+    hooks: [{ type: 'command', command, timeout: APPROVE_TIMEOUT_S }],
+  };
+  if (mine && JSON.stringify(mine) === JSON.stringify(wanted)) {
+    return { settings: settings as Json, added: false };
+  }
+  const hooks = {
+    ...current,
+    [APPROVE_EVENT]: [...entries.filter((e) => !isApprove(command)(e)), wanted],
+  };
+  return { settings: { ...(settings as Json), hooks }, added: !mine };
+}
+
+export function removeApproveHook(
+  settings: unknown,
+  command?: string,
+): { settings: Json; removed: number } {
+  const current = hooksOf(settings);
+  const entries = Array.isArray(current[APPROVE_EVENT]) ? current[APPROVE_EVENT] : [];
+  const kept = entries.filter((e) => !isApprove(command)(e));
+  if (kept.length === entries.length) return { settings: settings as Json, removed: 0 };
+  const { [APPROVE_EVENT]: _drop, ...others } = current;
+  const hooks = kept.length ? { ...others, [APPROVE_EVENT]: kept } : others;
+  return { settings: { ...(settings as Json), hooks }, removed: entries.length - kept.length };
+}
+
+export function hasApproveHook(settings: unknown, command?: string): boolean {
+  try {
+    const entries = hooksOf(settings)[APPROVE_EVENT];
+    return Array.isArray(entries) && entries.some(isApprove(command));
+  } catch {
+    return false;
+  }
 }
 
 export function hasHooks(settings: unknown, command?: string): boolean {

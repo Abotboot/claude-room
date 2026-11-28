@@ -78,9 +78,12 @@ describe('README', () => {
     }
   });
 
-  it('only documents features that exist', () => {
-    expect(README).not.toMatch(/approve-from-screen/i);
-    expect(README).not.toMatch(/approvals\.log/);
+  it('documents approve from the screen as opt-in, with its security model', () => {
+    expect(headings).toContain('Approve from the screen (opt-in)');
+    expect(headings).toContain('Approve from the screen security');
+    expect(README).toContain('--approve-from-screen');
+    expect(README).toContain('approvals.log');
+    expect(README).toMatch(/Off by default/);
   });
 
   it('states the Node version from package.json engines', () => {
