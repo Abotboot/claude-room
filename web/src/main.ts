@@ -36,6 +36,8 @@ import { bindPrivacyToggle } from './ui/privacy';
 import { Toasts } from './ui/Toasts';
 import { RoomDecor } from './scene/RoomDecor';
 import { Rain } from './scene/Rain';
+import { Visitors } from './scene/Visitors';
+import { LAYOUT, walkableGrid } from './scene/layout';
 import { konamiStep } from './scene/rare';
 import { cameraFor, deskRect, stepCamera, type Camera } from './scene/camera';
 import { deskCard } from './ui/desk-card';
@@ -43,6 +45,7 @@ import { DeskView } from './ui/DeskView';
 import { CompactWindow } from './ui/CompactWindow';
 import { GeneralSettings } from './ui/GeneralSettings';
 import { OfficeSettings } from './ui/OfficeSettings';
+import { clutterFor } from './scene/office-look';
 import { AchievementTracker } from './ui/AchievementTracker';
 import { emptyProgress } from '../../src/shared/achievements';
 import { loadRoom, saveRoom } from './ui/room-choice';
@@ -89,7 +92,18 @@ async function boot(): Promise<void> {
   // The stream overlay shows only characters and bubbles, so the whiteboard stays out of it.
   const decor = new RoomDecor();
   const rain = new Rain(params.has('rain'));
-  world.addChild(office, ...(view.overlay ? [] : [rain, decor, whiteboard]), actors, bubbles);
+  const visitors = new Visitors(
+    actors,
+    sprites.visitors,
+    walkableGrid(LAYOUT),
+    params.has('visitors'),
+  );
+  world.addChild(
+    office,
+    ...(view.overlay ? [] : [visitors.outside, rain, decor, whiteboard]),
+    actors,
+    bubbles,
+  );
   app.stage.addChild(world);
 
   // Camera: fits the whole office, or glides into one desk (click a desk to zoom in).
@@ -144,6 +158,7 @@ async function boot(): Promise<void> {
     director.fx.setEnabled(fxOn && !focus);
     director.setWander(!focus);
     rain.setEnabled(!focus);
+    visitors.setEnabled(!focus);
     const sw = document.getElementById('settings-focus');
     sw?.setAttribute('aria-pressed', String(focus));
     if (sw) sw.textContent = focus ? 'On' : 'Off';
@@ -228,11 +243,17 @@ async function boot(): Promise<void> {
     showTasks();
   });
   const officeLook = new OfficeSettings((theme, layers) => void office.setScene(theme, layers));
-  achievements?.onChange((p) => officeLook.setEarned(p.earned));
-  const setOfficeEmpty = bindThemeButtons((theme) => officeLook.setTheme(theme));
+  achievements?.onChange((p) => officeLook.setProgress(p));
+  director.fx.onDecor = (name, ms) => officeLook.showEvent(name, ms);
+  const setOfficeEmpty = bindThemeButtons((theme) => {
+    officeLook.setTheme(theme);
+    visitors.setTheme(theme);
+  });
   bindMetersToggle((on) => director.setEnergyVisible(on));
   const rooms = createRooms(director, sidebar, decor, view.kiosk || view.overlay, (s) => {
     roomState = s;
+    // Desk numbers here are the room's own, so clutter lands on the right desks.
+    officeLook.setClutter(clutterFor(Object.values(s.agents), Date.now()));
     showTasks();
   });
   const costToday = new CostToday();
@@ -388,6 +409,7 @@ async function boot(): Promise<void> {
     }
     office.update(t.deltaMS);
     rain.update(t.deltaMS);
+    if (!view.overlay) visitors.update(t.deltaMS);
     whiteboard.update(t.deltaMS);
     director.update(t.deltaMS);
     sound?.tick(() => director.snapshot());

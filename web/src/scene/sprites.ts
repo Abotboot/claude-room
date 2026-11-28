@@ -37,6 +37,18 @@ export const COURIER_ANIMS = {
   drop_off: { row: 5, frames: 6, fps: 6 },
 } as const;
 export type CourierAnim = keyof typeof COURIER_ANIMS;
+
+/** Row order of the visitor sheets (cat, pigeon, window cleaner): 32×48 frames. */
+export const VISITOR_ANIMS = {
+  idle: { row: 0, frames: 4, fps: 4 },
+  walk_down: { row: 1, frames: 6, fps: 10 },
+  walk_left: { row: 2, frames: 6, fps: 10 },
+  walk_right: { row: 3, frames: 6, fps: 10 },
+  walk_up: { row: 4, frames: 6, fps: 10 },
+  action: { row: 5, frames: 6, fps: 6 },
+} as const;
+export type VisitorAnim = keyof typeof VISITOR_ANIMS;
+export type VisitorFrames = Readonly<Record<VisitorAnim, readonly Texture[]>>;
 export type CourierFrames = Readonly<Record<CourierAnim, readonly Texture[]>>;
 export type Frames = Readonly<Record<AnimName, readonly Texture[]>>;
 export type { HatName };
@@ -47,6 +59,7 @@ export interface SpriteSet {
   readonly junior: Frames;
   readonly hats: Readonly<Record<HatName, Frames>>;
   readonly courier: CourierFrames;
+  readonly visitors: Readonly<Record<'cat' | 'pigeon' | 'cleaner', VisitorFrames>>;
   readonly frameW: number;
   readonly frameH: number;
   readonly juniorH: number;
@@ -84,20 +97,37 @@ async function load(path: string): Promise<Texture> {
 }
 
 export async function loadSprites(): Promise<SpriteSet> {
-  const [agent, mask, junior, crown, cap, headband, courier, morning, day, evening, night] =
-    await Promise.all([
-      load('sprites/agent-neutral.png'),
-      load('sprites/agent-mask.png'),
-      load('sprites/junior.png'),
-      load('sprites/hat-crown.png'),
-      load('sprites/hat-cap.png'),
-      load('sprites/hat-headband.png'),
-      load('sprites/courier.png'),
-      load('office-morning.png'),
-      load('office-day.png'),
-      load('office-evening.png'),
-      load('office-night.png'),
-    ]);
+  const [
+    agent,
+    mask,
+    junior,
+    crown,
+    cap,
+    headband,
+    courier,
+    morning,
+    day,
+    evening,
+    night,
+    cat,
+    pigeon,
+    cleaner,
+  ] = await Promise.all([
+    load('sprites/agent-neutral.png'),
+    load('sprites/agent-mask.png'),
+    load('sprites/junior.png'),
+    load('sprites/hat-crown.png'),
+    load('sprites/hat-cap.png'),
+    load('sprites/hat-headband.png'),
+    load('sprites/courier.png'),
+    load('office-morning.png'),
+    load('office-day.png'),
+    load('office-evening.png'),
+    load('office-night.png'),
+    load('sprites/visitor-cat.png'),
+    load('sprites/visitor-pigeon.png'),
+    load('sprites/visitor-window_cleaner.png'),
+  ]);
   const W = 32;
   const H = 48;
   const JH = 40;
@@ -111,6 +141,11 @@ export async function loadSprites(): Promise<SpriteSet> {
       headband: slice(headband.source, W, H),
     },
     courier: sliceRows<CourierAnim>(courier.source, COURIER_ANIMS, W, H),
+    visitors: {
+      cat: sliceRows<VisitorAnim>(cat.source, VISITOR_ANIMS, W, H),
+      pigeon: sliceRows<VisitorAnim>(pigeon.source, VISITOR_ANIMS, W, H),
+      cleaner: sliceRows<VisitorAnim>(cleaner.source, VISITOR_ANIMS, W, H),
+    },
     frameW: W,
     frameH: H,
     juniorH: JH,

@@ -13,6 +13,8 @@ import type { SpriteSet } from './sprites';
 
 const CELEBRATE_MS = 1_800;
 const PIZZA_KEY = 'claude-room.pizza-day';
+const PARTY_DECOR_MS = 2 * 60_000;
+const PIZZA_BOX_MS = 60 * 60_000;
 
 function readPizzaDay(): string | null {
   try {
@@ -44,6 +46,8 @@ export class FxDirector {
   private enabled = true;
   /** Power flicker overlay; add it to the scene above the actors. */
   readonly flicker = new Flicker();
+  /** Asks the office to put up an event's decorations (party, pizza box) for a while. */
+  onDecor: (name: 'party' | 'pizza-box', ms: number) => void = () => {};
   private known = new Set<string>();
   private pizzaDay: string | null = readPizzaDay();
 
@@ -118,6 +122,7 @@ export class FxDirector {
       this.layer.confetti(char.headPoint);
       char.play('celebrate', CELEBRATE_MS);
     }
+    this.onDecor('party', PARTY_DECOR_MS);
   }
 
   /** The power flicker on a rare arrival, and pizza night. */
@@ -132,6 +137,7 @@ export class FxDirector {
     writePizzaDay(this.pizzaDay);
     const boss = LAYOUT.queue[0];
     if (boss) this.dispatch('pizza', 'pizza', boss);
+    this.onDecor('pizza-box', PIZZA_BOX_MS);
   }
 
   private show(agentId: string, effect: AgentEffect, char: Character, spot: Point): void {

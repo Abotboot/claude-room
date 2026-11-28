@@ -3,21 +3,37 @@ import {
   PLANTS,
   PLANT_SPOTS,
   RUGS,
-  layerFiles,
+  officeLayers,
+  seasonFor,
+  upgradesFor,
   parseLook,
-  wantWinter,
   type DeskItem,
   type OfficeLook,
   type Plant,
   type PlantSpot,
   type Rug,
   type Theme,
-  type WinterChoice,
+  type SeasonChoice,
 } from '../scene/office-look';
-import { isUnlocked, unlockFor, type UnlockKind } from '../../../src/shared/achievements';
+import {
+  emptyProgress,
+  isUnlocked,
+  unlockFor,
+  type Progress,
+  type UnlockKind,
+} from '../../../src/shared/achievements';
 
 const LOOK_KEY = 'claude-room.office';
-const WINTER_KEY = 'claude-room.winter';
+const SEASON_KEY = 'claude-room.season';
+/** Before seasons there was only a winter switch: on/off/auto. */
+const OLD_WINTER_KEY = 'claude-room.winter';
+
+function loadSeason(): SeasonChoice {
+  const v = read(SEASON_KEY);
+  if (v === 'auto' || v === 'autumn' || v === 'winter' || v === 'off') return v;
+  const old = read(OLD_WINTER_KEY);
+  return old === 'on' ? 'winter' : old === 'off' ? 'off' : 'auto';
+}
 const RECHECK_MS = 60 * 60 * 1000;
 
 const read = (key: string): string | null => {
@@ -75,22 +91,25 @@ function labelled(text: string, field: HTMLSelectElement): HTMLElement {
 }
 
 /**
- * Office part of the settings panel: rug, floor plants, desk items and winter decorations.
+ * Office part of the settings panel: rug, floor plants, desk items and season decorations.
+ * It also paints what the office earned (upgrades), what is happening (party, pizza) and
+ * how busy the desks are (clutter). The image is rebuilt only when the layers change.
  * Saved in this browser; `apply` gets the kit layers to paint over the background.
  */
 export class OfficeSettings {
   private look: OfficeLook = parseLook(read(LOOK_KEY));
-  private winter: WinterChoice = ((): WinterChoice => {
-    const v = read(WINTER_KEY);
-    return v === 'on' || v === 'off' ? v : 'auto';
-  })();
+  private season: SeasonChoice = loadSeason();
+  private progress: Progress = emptyProgress();
+  private clutter: readonly string[] = [];
+  private readonly events = new Map<string, number>();
+  private shown = '';
   private theme: Theme = 'evening';
   private earned: readonly string[] = [];
 
   constructor(private readonly apply: (theme: Theme, layers: string[]) => void) {
     this.buildForm();
-    this.bindWinter();
-    // Winter starts and ends on its own, even if the page stays open for days.
+    this.bindSeason();
+    // Seasons and events start and end on their own, even if the page stays open for days.
     setInterval(() => this.render(), RECHECK_MS);
   }
 
@@ -106,13 +125,44 @@ export class OfficeSettings {
     return isUnlocked(kind, item, this.earned) ? null : (unlockFor(kind, item)?.title ?? 'later');
   }
 
+  /** Achievement progress: unlocks and office upgrades. */
+  setProgress(p: Progress): void {
+    this.progress = p;
+    this.setEarned(p.earned);
+    this.render();
+  }
+
+  /** Desk clutter from the live room (papers for open tasks, mugs for long sessions). */
+  setClutter(clutter: readonly string[]): void {
+    this.clutter = clutter;
+    this.render();
+  }
+
+  /** A rare event's decoration (party, pizza box) for a while. */
+  showEvent(name: string, ms: number): void {
+    this.events.set(name, Date.now() + ms);
+    this.render();
+    setTimeout(() => this.render(), ms + 50);
+  }
+
   setTheme(theme: Theme): void {
     this.theme = theme;
     this.render();
   }
 
   private render(): void {
-    this.apply(this.theme, layerFiles(this.theme, this.look, wantWinter(this.winter, new Date())));
+    const now = Date.now();
+    for (const [name, until] of this.events) if (until <= now) this.events.delete(name);
+    const layers = officeLayers(this.theme, this.look, {
+      season: seasonFor(this.season, new Date(now)),
+      upgrades: upgradesFor(this.progress),
+      events: [...this.events.keys()].sort(),
+      clutter: this.clutter,
+    });
+    const key = `${this.theme}|${layers.join(',')}`;
+    if (key === this.shown) return;
+    this.shown = key;
+    this.apply(this.theme, layers);
   }
 
   private update(look: OfficeLook): void {
@@ -168,13 +218,14 @@ export class OfficeSettings {
     );
   }
 
-  private bindWinter(): void {
-    const winter = document.getElementById('office-winter') as HTMLSelectElement | null;
-    if (!winter) return;
-    winter.value = this.winter;
-    winter.addEventListener('change', () => {
-      this.winter = winter.value === 'on' || winter.value === 'off' ? winter.value : 'auto';
-      write(WINTER_KEY, this.winter);
+  private bindSeason(): void {
+    const select = document.getElementById('office-season') as HTMLSelectElement | null;
+    if (!select) return;
+    select.value = this.season;
+    select.addEventListener('change', () => {
+      const v = select.value;
+      this.season = v === 'autumn' || v === 'winter' || v === 'off' ? v : 'auto';
+      write(SEASON_KEY, this.season);
       this.render();
     });
   }

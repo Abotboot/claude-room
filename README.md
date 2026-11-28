@@ -183,8 +183,16 @@ counters, for when the office tab is hidden behind other windows.
 - Lighting: **Auto** follows the clock (morning, day, evening, night), or pick one. An empty
   office always shows at night.
 - Office look (gear button): choose the lounge rug, the three floor plants and the item on each
-  desk. Winter decorations (pine tree, string lights, wreath, snow) appear from 1 December to
-  6 January, or turn them on or off yourself.
+  desk. Rugs, plants and some desk items are unlocked by achievements (see **Stats**).
+- Seasons: autumn (leaves, a scarf on the coat rack, a pumpkin) from 22 September to 30
+  November, winter (pine tree, string lights, wreath, snow) from 1 December to 6 January. Pick
+  one or turn them off under the gear button.
+- The office grows with your work: a trophy shelf, a bigger bookshelf, a deluxe coffee machine
+  and a big plant on the boss desk appear as you reach milestones. Desks get messy with open
+  tasks (paper piles) and long sessions (mugs); finishing tasks clears them.
+- Visitors drop by now and then: the office cat naps on the sofa, a pigeon lands on the window
+  ledge and, in daylight, the window cleaner comes past. Add `?visitors` to see them all now.
+  Focus mode (gear button) turns visitors, idle breaks, rain and effects off.
 
 ### Sounds
 

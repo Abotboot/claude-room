@@ -37,6 +37,8 @@ export interface Progress {
     readonly dayTools: number;
   };
   readonly earned: readonly string[];
+  /** Days with any activity (not necessarily in a row): the gentle streak. */
+  readonly days: number;
 }
 
 const ZERO: Totals = {
@@ -57,6 +59,7 @@ export const emptyProgress = (): Progress => ({
   today: noDay(''),
   best: { greenDay: false, quietDay: false, dayTools: 0 },
   earned: [],
+  days: 0,
 });
 
 const dayKey = (t: number) => {
@@ -78,7 +81,9 @@ function bestWith(best: Progress['best'], d: Day): Progress['best'] {
 function step(p: Progress, e: RoomEvent): Progress {
   const key = dayKey(e.at);
   const rolled =
-    p.today.key === key ? p : { ...p, best: bestWith(p.best, p.today), today: noDay(key) };
+    p.today.key === key
+      ? p
+      : { ...p, best: bestWith(p.best, p.today), today: noDay(key), days: p.days + 1 };
   const t = rolled.totals;
   const d = rolled.today;
   const tool = e.kind === 'tool_start' ? 1 : 0;
@@ -251,6 +256,7 @@ const ProgressSchema = z.object({
   }),
   best: z.object({ greenDay: z.boolean(), quietDay: z.boolean(), dayTools: n }),
   earned: z.array(z.string().max(40)).max(100),
+  days: n,
 });
 
 /** Progress saved in the browser; anything unreadable starts over (never throws). */
