@@ -43,7 +43,11 @@ export class Director {
     for (const [id, char] of this.chars) char.setSelected(id === agentId);
   }
 
-  sync(state: RoomState): void {
+  /**
+   * Show a (possibly room-filtered) state. `guests` are agents from other rooms that
+   * are only shown because they wait at the shared boss desk; they are drawn see-through.
+   */
+  sync(state: RoomState, guests: ReadonlySet<string> = new Set()): void {
     this.state = state;
     this.desired = assignTargets(state, LAYOUT);
     for (const agent of Object.values(state.agents)) {
@@ -65,6 +69,7 @@ export class Director {
         this.bubbles.addChild(char.bubble);
       }
       char.setInfo(agent);
+      char.setGhost(guests.has(agent.id));
     }
     for (const [id, char] of this.chars) if (!(id in state.agents)) char.fadeOut();
     this.fx.sync(
@@ -80,6 +85,18 @@ export class Director {
   setEnergyVisible(on: boolean): void {
     this.energyVisible = on;
     for (const char of this.chars.values()) char.setEnergyVisible(on);
+  }
+
+  /** Drop every character at once (switching rooms); the next sync places them in place. */
+  reset(): void {
+    for (const char of this.chars.values()) {
+      char.bubble.destroy({ children: true });
+      char.destroy({ children: true });
+    }
+    this.chars.clear();
+    this.committed.clear();
+    this.desired = new Map();
+    this.firstSync = true;
   }
 
   update(dtMs: number): void {

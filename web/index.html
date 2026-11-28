@@ -15,6 +15,7 @@
     <main class="app">
       <section class="stage" aria-label="Animated office">
         <div id="canvas"></div>
+        <nav id="room-tabs" class="room-tabs" role="tablist" aria-label="Rooms" hidden></nav>
         <div id="empty" class="empty" hidden>
           <h2>The office is empty</h2>
           <p>Start or use <b>Claude Code</b> in any project. Your agents will walk in here.</p>
@@ -156,6 +157,10 @@
           <div id="tasks-hint" class="tasks-hint"></div>
           <div id="tasks-empty" class="tasks-empty" hidden>No todo list yet.</div>
           <div id="tasks-board" class="kanban"></div>
+        </section>
+        <section id="rooms-overview" class="rooms-overview" hidden>
+          <h2>ROOMS</h2>
+          <div id="rooms-cards" class="rooms-cards"></div>
         </section>
         <section class="room">
           <h2>IN THE ROOM · <span id="room-count">0</span></h2>

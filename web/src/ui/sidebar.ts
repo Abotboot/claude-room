@@ -2,6 +2,7 @@ import type { LogEntry } from '../../../src/shared/log';
 import { PRICE_NOTE, formatUsd } from '../../../src/shared/pricing';
 import type { Agent, RoomState } from '../../../src/shared/state';
 import { SHIRTS, pickBy } from '../scene/palette';
+import { ALL_ROOMS, type RoomView } from '../scene/rooms';
 import { wantFor } from '../scene/targets';
 import { metaText } from './sidebar-meta';
 
@@ -61,6 +62,8 @@ export class Sidebar {
   /** Time used for the boss-queue wait clock (replay shows its own time). */
   private now: () => number = Date.now;
   private selected: string | null = null;
+  private room = ALL_ROOMS;
+  private view: RoomView | undefined;
 
   constructor(private readonly onPick: (agentId: string) => void = () => undefined) {
     const tick = () => {
@@ -83,16 +86,24 @@ export class Sidebar {
     s.textContent = status;
   }
 
-  setState(state: RoomState): void {
+  /** `state` is the whole office; `view` is the selected room (desks numbered within it). */
+  setState(state: RoomState, view?: RoomView): void {
     this.state = state;
-    const agents = Object.values(state.agents).filter((a) => a.status !== 'leaving');
+    this.view = view;
+    this.room = view?.room ?? ALL_ROOMS;
+    const everyone = Object.values(state.agents).filter((a) => a.status !== 'leaving');
+    const agents = view
+      ? Object.values(view.state.agents).filter(
+          (a) => a.status !== 'leaving' && !view.guests.has(a.id),
+        )
+      : everyone;
     const waiting = state.bossQueue.length;
-    $('count-working').textContent = String(agents.filter((a) => a.status === 'working').length);
+    $('count-working').textContent = String(everyone.filter((a) => a.status === 'working').length);
     $('count-waiting').textContent = String(waiting);
     $('chip-waiting').dataset.zero = String(waiting === 0);
     $('room-count').textContent = String(agents.length);
     document.title = waiting > 0 ? `(${waiting}) Claude Room` : 'Claude Room';
-    $('empty').hidden = agents.length > 0;
+    $('empty').hidden = everyone.length > 0;
     $('room').replaceChildren(
       ...agents.map((a) => {
         const li = el('li', '');
@@ -141,7 +152,7 @@ export class Sidebar {
 
   setSelected(agentId: string | null): void {
     this.selected = agentId;
-    if (this.state) this.setState(this.state);
+    if (this.state) this.setState(this.state, this.view);
   }
 
   addLog(entries: readonly LogEntry[]): void {
@@ -175,7 +186,10 @@ export class Sidebar {
     $('queue-rest').replaceChildren(
       ...s.bossQueue.slice(1).flatMap((id) => {
         const a = s.agents[id];
-        return a ? [el('li', '', `${a.name}: ${a.question ?? ''}`)] : [];
+        if (!a) return [];
+        const other = this.room !== ALL_ROOMS && a.project !== this.room;
+        const who = other ? `${a.name} (${a.project})` : a.name;
+        return [el('li', other ? 'other-room' : '', `${who}: ${a.question ?? ''}`)];
       }),
     );
   }
