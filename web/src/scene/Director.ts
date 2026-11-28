@@ -146,6 +146,12 @@ export class Director {
     }
   }
 
+  /** A project's colour and display name (character editor settings win over defaults). */
+  roomLook(project: string): { color: number; name: string } {
+    const look = resolveLook(this.config, project, { shirt: pickBy(SHIRTS, project), hat: null });
+    return { color: look.shirt, name: look.name ?? project };
+  }
+
   private lookFor(agent: Agent): Look {
     // The model hat is the default; the editor's hat override (incl. 'none') wins.
     return resolveLook(this.config, agent.project, {

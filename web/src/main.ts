@@ -33,6 +33,7 @@ import { bindFxToggle } from './ui/fxToggle';
 import { phoneView } from './ui/phone';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Toasts } from './ui/Toasts';
+import { RoomDecor } from './scene/RoomDecor';
 import { loadRoom, saveRoom } from './ui/room-choice';
 import { RoomPicker } from './ui/rooms';
 import { SettingsPanel } from './ui/settings';
@@ -75,7 +76,8 @@ async function boot(): Promise<void> {
   actors.sortableChildren = true;
   const bubbles = new Container();
   // The stream overlay shows only characters and bubbles, so the whiteboard stays out of it.
-  world.addChild(office, ...(view.overlay ? [] : [whiteboard]), actors, bubbles);
+  const decor = new RoomDecor();
+  world.addChild(office, ...(view.overlay ? [] : [decor, whiteboard]), actors, bubbles);
   app.stage.addChild(world);
 
   const fit = () => {
@@ -141,7 +143,7 @@ async function boot(): Promise<void> {
   });
   const setOfficeEmpty = bindThemeButtons((theme) => office.setTheme(theme));
   bindMetersToggle((on) => director.setEnergyVisible(on));
-  const rooms = createRooms(director, sidebar, view.kiosk || view.overlay, (s) => {
+  const rooms = createRooms(director, sidebar, decor, view.kiosk || view.overlay, (s) => {
     roomState = s;
     showTasks();
   });
@@ -261,6 +263,7 @@ async function boot(): Promise<void> {
 function createRooms(
   director: Director,
   sidebar: Sidebar,
+  decor: RoomDecor,
   /** Kiosk and overlay have no room tabs, so they always show the whole office. */
   allOnly: boolean,
   onRoomState: (state: RoomState) => void,
@@ -284,6 +287,11 @@ function createRooms(
     if (view && view.room !== room) director.reset();
     view = roomView(state, room, view);
     director.sync(view.state, view.guests);
+    if (room === ALL_ROOMS) decor.show(null, 0);
+    else {
+      const look = director.roomLook(room);
+      decor.show(look.name, look.color);
+    }
     sidebar.setState(state, view);
     picker.render(roomSummaries(state), room);
     onRoomState(roomMembers(view));
