@@ -1,7 +1,7 @@
 # Plan: Claude Room — Live Animated Office for Claude Agents
 
 **Complexity**: Large (built in releases; the MVP is Medium)
-**Location**: /Users/kumar/Documents/claude-room (empty, new project)
+**Location**: repository root (started as an empty, new project)
 
 ## Summary
 

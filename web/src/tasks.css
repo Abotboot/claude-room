@@ -1,0 +1,93 @@
+/* Sidebar "Tasks" panel: the selected agent's todos as sticky notes. */
+.tasks {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--line);
+  max-height: 32vh;
+  overflow: auto;
+}
+.tasks h2 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tasks h2 span {
+  color: var(--cream);
+  letter-spacing: 0.02em;
+}
+.tasks-hint,
+.tasks-empty {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 2px 0 10px;
+}
+.kanban {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.kanban[hidden] {
+  display: none;
+}
+.kcol h3 {
+  margin: 0 0 6px;
+  font: 500 13px/1.2 var(--pixel);
+  color: var(--text);
+}
+.kcol ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.note {
+  --strip: var(--warn);
+  background: var(--cream);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-top: 5px solid var(--strip);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  padding: 4px 6px 5px;
+  font-size: 11px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.note-doing {
+  --strip: var(--accent);
+}
+.note-done {
+  --strip: var(--ok);
+  color: #7a5a44;
+  text-decoration: line-through;
+  text-decoration-color: rgba(42, 29, 26, 0.4);
+}
+.note.moved {
+  animation: note-move 450ms steps(6, end);
+}
+@keyframes note-move {
+  from {
+    transform: translateX(-14px);
+    opacity: 0.3;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.room li[role='button'] {
+  cursor: pointer;
+}
+.room li[aria-pressed='true'] .name {
+  color: var(--accent);
+}
+.room li:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note.moved {
+    animation: none;
+  }
+}

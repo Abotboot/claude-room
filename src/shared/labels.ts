@@ -1,3 +1,5 @@
+import { redactSecrets } from './redact';
+
 export type ActivityKind =
   | 'thinking'
   | 'typing'
@@ -19,8 +21,9 @@ export interface Activity {
 
 export const MAX_LABEL = 40;
 
+/** Redacts secrets first so a cut can never leave half a token on screen. */
 export function truncate(text: string, max = MAX_LABEL): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
+  const flat = redactSecrets(text).replace(/\s+/g, ' ').trim();
   return flat.length <= max ? flat : `${flat.slice(0, max - 1)}…`;
 }
 
@@ -50,16 +53,18 @@ const hostOf = (url: string | null): string | null => {
   }
 };
 
-const mcpLabel = (tool: string): string => {
-  // mcp__<server>__<tool>; server may carry a "claude_ai_" connector prefix.
-  const [, server = 'mcp', ...rest] = tool.split('__');
-  // Strip connector prefixes: claude_ai_<Name> and plugin_<plugin>_<server>.
-  const name = server
+/** Server name of an mcp__<server>__<tool> name, without connector prefixes ('' if missing). */
+export const mcpServerName = (tool: string): string =>
+  (tool.split('__')[1] ?? '')
+    // Strip connector prefixes: claude_ai_<Name> and plugin_<plugin>_<server>.
     .replace(/^claude_ai_/, '')
     .replace(/^plugin_[^_]+_/, '')
-    .replace(/_/g, ' ');
-  const action = rest.join(' ').replace(/[_-]/g, ' ');
-  return `${name}: ${action}`;
+    .replace(/_/g, ' ')
+    .trim();
+
+const mcpLabel = (tool: string): string => {
+  const action = tool.split('__').slice(2).join(' ').replace(/[_-]/g, ' ');
+  return `${mcpServerName(tool) || 'mcp'}: ${action}`;
 };
 
 type Describer = (input: Input) => Omit<Activity, 'tool'>;
@@ -86,8 +91,31 @@ const DESCRIBERS: Record<string, Describer> = {
     return { kind: 'delegating', label: d ? `Delegating: ${d}` : 'Delegating work' };
   },
   TodoWrite: () => ({ kind: 'planning', label: 'Updating todo list' }),
+  TaskCreate: () => ({ kind: 'planning', label: 'Adding a task' }),
+  TaskUpdate: () => ({ kind: 'planning', label: 'Updating a task' }),
+  EnterPlanMode: () => ({ kind: 'planning', label: 'Drawing up a plan' }),
+  ExitPlanMode: () => ({ kind: 'planning', label: 'Presenting the plan' }),
 };
 DESCRIBERS.Agent = DESCRIBERS.Task as Describer;
+DESCRIBERS.SendMessage = (i) => {
+  const to = messageTarget(i);
+  return { kind: 'delegating', label: to === '*' ? 'Note to the team' : `Note to ${to}` };
+};
+
+const DELEGATION_TOOLS = new Set(['Task', 'Agent']);
+
+/** SendMessage names its recipient in `recipient` (or older `to`); no name means a broadcast. */
+function messageTarget(input: Input): string {
+  return str(input, 'recipient') ?? str(input, 'to') ?? '*';
+}
+
+/** Who a note-like tool call is addressed to, or null when the tool sends no note. */
+export function noteRecipient(tool: string, rawInput: unknown): string | null {
+  const input: Input = rawInput && typeof rawInput === 'object' ? (rawInput as Input) : {};
+  if (tool === 'SendMessage') return truncate(messageTarget(input));
+  if (DELEGATION_TOOLS.has(tool)) return truncate(str(input, 'subagent_type') ?? 'helper');
+  return null;
+}
 
 export function describeTool(tool: string, rawInput: unknown): Activity {
   const input: Input = rawInput && typeof rawInput === 'object' ? (rawInput as Input) : {};

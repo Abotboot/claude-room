@@ -23,6 +23,13 @@ describe('describeTool', () => {
     ['Task', { description: 'Review auth' }, 'delegating', 'Delegating: Review auth'],
     ['Agent', { prompt: 'x' }, 'delegating', 'Delegating work'],
     ['TodoWrite', {}, 'planning', 'Updating todo list'],
+    ['TaskCreate', { subject: 'x' }, 'planning', 'Adding a task'],
+    ['TaskUpdate', { taskId: '1' }, 'planning', 'Updating a task'],
+    ['EnterPlanMode', {}, 'planning', 'Drawing up a plan'],
+    ['ExitPlanMode', { plan: 'x' }, 'planning', 'Presenting the plan'],
+    ['SendMessage', { recipient: 'researcher' }, 'delegating', 'Note to researcher'],
+    ['SendMessage', { to: 'tester' }, 'delegating', 'Note to tester'],
+    ['SendMessage', { type: 'broadcast' }, 'delegating', 'Note to the team'],
     ['mcp__claude_ai_Linear__save_issue', {}, 'mcp', 'Linear: save issue'],
     ['mcp__github__create_pr', {}, 'mcp', 'github: create pr'],
     [

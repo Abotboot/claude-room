@@ -29,6 +29,13 @@ describe('buildCommand', () => {
   });
 });
 
+describe('HOOK_EVENTS', () => {
+  it('includes TeammateIdle for agent teams', () => {
+    expect(HOOK_EVENTS).toContain('TeammateIdle');
+    expect(HOOK_EVENTS).toHaveLength(13);
+  });
+});
+
 describe('addHooks', () => {
   it('adds our hook to every event and keeps existing hooks untouched', () => {
     const before = JSON.stringify(existing);
@@ -86,6 +93,15 @@ describe('removeHooks / hasHooks', () => {
   it('drops the hooks key if it becomes empty', () => {
     const { settings } = removeHooks(addHooks({ a: 1 }, CMD).settings);
     expect(settings).toEqual({ a: 1 });
+  });
+
+  it('recognises our emitter in a custom CLAUDE_ROOM_HOME when given the command', () => {
+    const custom = buildCommand('/tmp/isolated-room/emit.mjs');
+    const installed = addHooks(existing, custom).settings;
+    expect(hasHooks(installed)).toBe(false); // unknown path is not assumed to be ours
+    expect(hasHooks(installed, custom)).toBe(true);
+    expect(addHooks(installed, custom).added).toEqual([]);
+    expect(removeHooks(installed, custom).settings).toEqual(existing);
   });
 
   it('handles settings without hooks', () => {

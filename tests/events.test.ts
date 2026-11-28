@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toRoomEvent } from '../src/shared/events';
+import { toRoomEvent, transcriptRef } from '../src/shared/events';
 import { hooks } from './fixtures/hooks';
 
 const NOW = 1_000;
@@ -87,8 +87,59 @@ describe('toRoomEvent', () => {
     );
   });
 
+  it('maps TeammateIdle and names the teammate', () => {
+    expect(toRoomEvent(hooks.teammateIdle, NOW)).toMatchObject({
+      kind: 'teammate_idle',
+      hook: 'TeammateIdle',
+      message: 'researcher is idle',
+    });
+    const anon = { ...hooks.teammateIdle, teammate_name: undefined };
+    expect(toRoomEvent(anon, NOW)?.message).toBe('Teammate is idle');
+  });
+
+  it('rejects an oversized teammate name', () => {
+    expect(toRoomEvent({ ...hooks.teammateIdle, teammate_name: 'x'.repeat(201) }, NOW)).toBeNull();
+  });
+
+  it('reads the note recipient of SendMessage and Task', () => {
+    expect(toRoomEvent(hooks.sendMessage, NOW)?.recipient).toBe('researcher');
+    expect(toRoomEvent(hooks.taskStart, NOW)?.recipient).toBe('code-reviewer');
+    const agentTool = { ...hooks.taskStart, tool_name: 'Agent', tool_input: { prompt: 'x' } };
+    expect(toRoomEvent(agentTool, NOW)?.recipient).toBe('helper');
+    const to = { ...hooks.sendMessage, tool_input: { to: 'tester' } };
+    expect(toRoomEvent(to, NOW)?.recipient).toBe('tester');
+    const broadcast = { ...hooks.sendMessage, tool_input: { type: 'broadcast' } };
+    expect(toRoomEvent(broadcast, NOW)?.recipient).toBe('*');
+  });
+
+  it('has no recipient for other tools or after the tool ran', () => {
+    expect(toRoomEvent(hooks.editStart, NOW)?.recipient).toBeNull();
+    expect(
+      toRoomEvent({ ...hooks.sendMessage, hook_event_name: 'PostToolUse' }, NOW)?.recipient,
+    ).toBeNull();
+    const long = { ...hooks.sendMessage, tool_input: { recipient: 'r'.repeat(500) } };
+    expect(toRoomEvent(long, NOW)?.recipient?.length).toBeLessThanOrEqual(40);
+  });
+
   it('defaults a missing cwd', () => {
     const ev = toRoomEvent({ session_id: 's', hook_event_name: 'Stop' }, NOW);
     expect(ev?.project).toBe('unknown');
+  });
+});
+
+describe('transcriptRef', () => {
+  it('returns session id and transcript path', () => {
+    expect(transcriptRef(hooks.sessionStart)).toEqual({
+      sessionId: 'sess-1',
+      path: '/home/dev/.claude/projects/-home-dev-shop/sess-1.jsonl',
+    });
+  });
+
+  it('returns null without a path or for invalid payloads', () => {
+    const { transcript_path: _drop, ...noPath } = hooks.sessionStart;
+    expect(transcriptRef(noPath)).toBeNull();
+    expect(transcriptRef({ ...hooks.sessionStart, transcript_path: '' })).toBeNull();
+    expect(transcriptRef(null)).toBeNull();
+    expect(transcriptRef({ transcript_path: '/x.jsonl' })).toBeNull();
   });
 });

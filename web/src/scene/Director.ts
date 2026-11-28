@@ -1,11 +1,19 @@
 import { Container } from 'pixi.js';
-import type { RoomState } from '../../../src/shared/state';
+import { emptyConfig, resolveLook, type Look, type RoomConfig } from '../../../src/shared/config';
+import { hatFor } from '../../../src/shared/models';
+import type { Note } from '../../../src/shared/notes';
+import type { Agent, RoomState } from '../../../src/shared/state';
+import { liftToAvoid } from './bubbleLayout';
 import { Character } from './Character';
+import { childrenOf } from './links';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
 import type { Office } from './Office';
+import { FxDirector } from './FxDirector';
+import { SHIRTS, pickBy } from './palette';
 import { findPath } from './pathfinding';
 import type { SpriteSet } from './sprites';
 import { assignTargets, type Target } from './targets';
+import { TeamLayer } from './TeamLayer';
 
 /** Minimum time at a spot before a non-urgent move, so quick tool calls don't cause jitter. */
 const DWELL_MS = 1_500;
@@ -18,42 +26,120 @@ export class Director {
   private desired = new Map<string, Target>();
   private readonly grid = walkableGrid(LAYOUT);
   private state: RoomState | null = null;
+  private config: RoomConfig = emptyConfig();
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
+  private energyVisible = true;
+  private selected: string | null = null;
+  /** Celebrations and couriers; add `fx.layer` to the scene above the actors. */
+  readonly fx: FxDirector;
+  private readonly team = new TeamLayer();
+  private hovered: string | null = null;
 
   constructor(
     private readonly actors: Container,
     private readonly bubbles: Container,
     private readonly office: Office,
     private readonly sprites: SpriteSet,
+    private readonly onPick: (agentId: string) => void = () => undefined,
   ) {
     for (const front of office.deskFronts) actors.addChild(front);
+    this.fx = new FxDirector(actors, sprites, this.grid);
+    bubbles.addChildAt(this.team, 0);
   }
 
-  sync(state: RoomState): void {
+  /** Mark the selected character (null clears the mark). */
+  select(agentId: string | null): void {
+    this.selected = agentId;
+    for (const [id, char] of this.chars) char.setSelected(id === agentId);
+  }
+
+  /**
+   * Show a (possibly room-filtered) state. `guests` are agents from other rooms that
+   * are only shown because they wait at the shared boss desk; they are drawn see-through.
+   */
+  sync(state: RoomState, guests: ReadonlySet<string> = new Set()): void {
     this.state = state;
     this.desired = assignTargets(state, LAYOUT);
     for (const agent of Object.values(state.agents)) {
       let char = this.chars.get(agent.id);
       if (!char) {
         const target = this.firstSync ? this.desired.get(agent.id) : undefined;
-        char = new Character(agent, target?.point ?? LAYOUT.door, this.sprites);
+        char = new Character(
+          agent,
+          target?.point ?? LAYOUT.door,
+          this.sprites,
+          this.lookFor(agent),
+        );
         if (target) {
           this.committed.set(agent.id, target);
           char.pose = target.pose;
           char.seated = target.seated;
         }
+        char.setEnergyVisible(this.energyVisible);
+        const id = agent.id;
+        char.on('pointertap', () => this.onPick(id));
+        char.setSelected(id === this.selected);
+        char.on('pointerover', () => (this.hovered = id));
+        char.on('pointerout', () => {
+          if (this.hovered === id) this.hovered = null;
+        });
         this.chars.set(agent.id, char);
         this.actors.addChild(char);
         this.bubbles.addChild(char.bubble);
       }
       char.setInfo(agent);
+      char.setLook(this.lookFor(agent));
+      char.setGhost(guests.has(agent.id));
     }
     for (const [id, char] of this.chars) if (!(id in state.agents)) char.fadeOut();
+    this.fx.sync(
+      Object.values(state.agents),
+      this.firstSync,
+      this.chars,
+      (id) => this.desired.get(id)?.point,
+    );
     this.firstSync = false;
   }
 
+  /** Energy bars over every character on or off (the Meters toggle). */
+  setEnergyVisible(on: boolean): void {
+    this.energyVisible = on;
+    for (const char of this.chars.values()) char.setEnergyVisible(on);
+  }
+
+  /** Drop every character at once (switching rooms); the next sync places them in place. */
+  reset(): void {
+    for (const char of this.chars.values()) {
+      char.bubble.destroy({ children: true });
+      char.destroy({ children: true });
+    }
+    this.chars.clear();
+    this.committed.clear();
+    this.desired = new Map();
+    this.firstSync = true;
+  }
+
+  /** Character editor settings changed: restyle everyone in place. */
+  setConfig(config: RoomConfig): void {
+    this.config = config;
+    const agents = this.state?.agents ?? {};
+    for (const [id, char] of this.chars) {
+      const agent = agents[id];
+      if (agent) char.setLook(this.lookFor(agent));
+    }
+  }
+
+  private lookFor(agent: Agent): Look {
+    // The model hat is the default; the editor's hat override (incl. 'none') wins.
+    return resolveLook(this.config, agent.project, {
+      shirt: pickBy(SHIRTS, agent.project),
+      hat: agent.parentId === null ? hatFor(agent.model) : null,
+    });
+  }
+
   update(dtMs: number): void {
+    this.fx.update(dtMs, (id) => this.desired.get(id)?.point);
     for (const [id, char] of this.chars) {
       this.steer(id, char);
       if (!char.update(dtMs)) {
@@ -61,13 +147,45 @@ export class Director {
         char.destroy({ children: true });
         this.chars.delete(id);
         this.committed.delete(id);
+        if (this.hovered === id) this.hovered = null;
         continue;
       }
       const head = char.headPoint;
       char.bubble.placeAt(head.x, head.y, LAYOUT.width);
       char.bubble.alpha = char.alpha;
     }
+    this.unstackBubbles();
     this.updateMonitors();
+    this.team.update(dtMs);
+    this.drawLinks();
+  }
+
+  /** Lift bubbles that would cover each other (e.g. agents side by side in the boss queue). */
+  private unstackBubbles(): void {
+    // Only standing agents: a walker's bubble passing another must not jump up and down.
+    const chars = [...this.chars.values()];
+    const still = chars.filter((c) => !c.walking && c.bubble.visible).map((c) => c.bubble);
+    const lifts = liftToAvoid(still.map((b) => b.box()));
+    chars.forEach((c) => c.bubble.lift(0));
+    still.forEach((b, i) => b.lift(lifts[i] ?? 0));
+  }
+
+  /** A paper plane from sender to recipient, or to the door when the recipient isn't here. */
+  sendNote(note: Note): void {
+    const from = this.chars.get(note.fromId);
+    if (!from) return;
+    const to = note.toId ? this.chars.get(note.toId) : undefined;
+    const door = { x: LAYOUT.door.x, y: LAYOUT.door.y - 40 };
+    this.team.send(from.chestPoint, () => (to && !to.destroyed ? to.chestPoint : door));
+  }
+
+  private drawLinks(): void {
+    const parent = this.hovered ? this.chars.get(this.hovered) : undefined;
+    if (!parent || !this.state || !this.hovered) return this.team.drawLinks(null, []);
+    const kids = childrenOf(this.state, this.hovered)
+      .map((id) => this.chars.get(id)?.chestPoint)
+      .filter((p): p is Point => p !== undefined);
+    this.team.drawLinks(parent.chestPoint, kids);
   }
 
   /** Read-only view of every character, used by the end-to-end tests (`?test`). */

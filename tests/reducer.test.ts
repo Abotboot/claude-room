@@ -145,6 +145,20 @@ describe('reduce', () => {
     expect(s.agents['sess-1']?.status).toBe('leaving');
   });
 
+  it('an idle teammate lounges on the sofa until the next prompt', () => {
+    const s = run([hooks.editStart, hooks.teammateIdle]);
+    expect(s.agents['sess-1']).toMatchObject({
+      status: 'lounging',
+      activity: { kind: 'resting', label: 'Idle, resting on the sofa' },
+    });
+    expect(run([hooks.prompt], s).agents['sess-1']?.status).toBe('working');
+  });
+
+  it('an idle teammate leaves the boss queue', () => {
+    const s = run([hooks.permission, hooks.teammateIdle]);
+    expect(s.bossQueue).toEqual([]);
+  });
+
   it('unknown events change nothing', () => {
     const s0 = run([hooks.sessionStart]);
     const s1 = reduce(s0, ev({ ...hooks.stop, hook_event_name: 'FutureHook' }));
@@ -162,6 +176,39 @@ describe('reduce', () => {
     s = tick(s, 1_000 + LEAVE_MS + 100);
     s = reduce(s, ev(withSession(hooks.sessionStart, 'sess-3'), 9_000));
     expect(s.agents['sess-3']?.deskIndex).toBe(0);
+  });
+});
+
+describe('reduce: monitor detail', () => {
+  const grep = {
+    ...hooks.editStart,
+    tool_name: 'Grep',
+    tool_input: { pattern: 'login' },
+  };
+
+  it('starts empty and is set by a tool_start that carries detail', () => {
+    expect(run([hooks.sessionStart]).agents['sess-1']!.detail).toBeNull();
+    const s = run([hooks.sessionStart, hooks.editStart]);
+    expect(s.agents['sess-1']!.detail).toMatchObject({ kind: 'edit' });
+  });
+
+  it('keeps the last detail when a later tool has none (read, grep, tool_end)', () => {
+    const s = run([hooks.sessionStart, hooks.bashStart, grep, hooks.editEnd]);
+    expect(s.agents['sess-1']!.detail).toMatchObject({ kind: 'bash', command: 'npm test' });
+  });
+
+  it('replaces the detail with the newest one', () => {
+    const s = run([hooks.sessionStart, hooks.editStart, hooks.bashStart]);
+    expect(s.agents['sess-1']!.detail).toMatchObject({ kind: 'bash' });
+  });
+
+  it('sets the detail of a command waiting for the boss', () => {
+    const s = run([hooks.sessionStart, hooks.editStart, hooks.permission]);
+    expect(s.agents['sess-1']!.status).toBe('asking');
+    expect(s.agents['sess-1']!.detail).toMatchObject({
+      kind: 'bash',
+      command: 'npm install left-pad',
+    });
   });
 });
 

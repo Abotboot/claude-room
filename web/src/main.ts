@@ -1,22 +1,63 @@
 import { Application, Container } from 'pixi.js';
+import { SoundBoard } from './audio/SoundBoard';
+import type { RoomConfig } from '../../src/shared/config';
+import type { LogEntry } from '../../src/shared/log';
+import { privateLog, privateState } from '../../src/shared/privacy';
+import type { RoomState } from '../../src/shared/state';
+import { MonitorModal } from './monitor/MonitorModal';
+import { putConfig } from './net/config';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
 import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
+import { Whiteboard } from './scene/Whiteboard';
 import { C } from './scene/palette';
+import {
+  ALL_ROOMS,
+  resolveRoom,
+  roomMembers,
+  roomSummaries,
+  roomView,
+  type RoomView,
+} from './scene/rooms';
 import { loadSprites } from './scene/sprites';
+import { ReplayMode } from './replay/ReplayMode';
+import { CanvasRecorder } from './stats/Recorder';
+import { StatsPanel } from './stats/StatsPanel';
+import { WaitNotifier } from './ui/bell';
+import { CostToday } from './ui/costToday';
+import { applyViewMode } from './ui/kiosk';
+import { bindMetersToggle } from './ui/meters';
+import { bindFxToggle } from './ui/fxToggle';
+import { phoneView } from './ui/phone';
+import { bindPrivacyToggle } from './ui/privacy';
+import { loadRoom, saveRoom } from './ui/room-choice';
+import { RoomPicker } from './ui/rooms';
+import { SettingsPanel } from './ui/settings';
 import { Sidebar } from './ui/sidebar';
+import { Selection, taskAgent, wallAgent } from './ui/selection';
+import { bindSoundControls } from './ui/soundControls';
+import { TasksPanel } from './ui/tasks';
 import { bindThemeButtons } from './ui/theme';
+import { parseViewMode } from './ui/viewMode';
+
+const LOG_KEEP = 200;
 
 async function boot(): Promise<void> {
   const host = document.getElementById('canvas') as HTMLElement;
+  const params = new URLSearchParams(location.search);
+  const view = parseViewMode(location.search);
+  applyViewMode(view);
+  const phone = phoneView(location.hostname, location.search);
+  document.body.classList.toggle('phone', phone.phone);
   const app = new Application();
   const [sprites] = await Promise.all([
     loadSprites(),
     document.fonts.load("14px 'Pixelify Sans'").catch(() => []),
     app.init({
       background: C.bg,
+      backgroundAlpha: view.overlay ? 0 : 1,
       resizeTo: host,
       antialias: false,
       roundPixels: true,
@@ -28,10 +69,12 @@ async function boot(): Promise<void> {
 
   const world = new Container();
   const office = new Office(sprites);
+  const whiteboard = new Whiteboard();
   const actors = new Container();
   actors.sortableChildren = true;
   const bubbles = new Container();
-  world.addChild(office, actors, bubbles);
+  // The stream overlay shows only characters and bubbles, so the whiteboard stays out of it.
+  world.addChild(office, ...(view.overlay ? [] : [whiteboard]), actors, bubbles);
   app.stage.addChild(world);
 
   const fit = () => {
@@ -47,19 +90,125 @@ async function boot(): Promise<void> {
   app.renderer.on('resize', fit);
   fit();
 
-  const director = new Director(actors, bubbles, office, sprites);
-  const sidebar = new Sidebar();
+  // Clicking a character selects it (tasks panel, whiteboard) and opens the monitor zoom
+  // with its real code. The monitor reads the state on screen (privacy-filtered, or the
+  // replayed moment), and checks privacy again as a second guard.
+  let privacy = false;
+  let latest: RoomState | null = null;
+  // The tasks panel and whiteboard follow the room on screen (no guests from other rooms).
+  let roomState: RoomState | null = null;
+  const monitor = new MonitorModal(() => privacy);
+  const selection = new Selection();
+  const select = (id: string) => selection.toggle(id);
+  const pick = (id: string) => {
+    selection.set(id);
+    const agent = latest?.agents[id];
+    if (agent) monitor.open(agent);
+  };
+  const director = new Director(actors, bubbles, office, sprites, pick);
+  world.addChildAt(director.fx.layer, world.getChildIndex(bubbles));
+  bindFxToggle((on) => director.fx.setEnabled(on));
+  office.setBackdrop(!view.overlay);
+  const sidebar = new Sidebar(select);
+  const notifier = new WaitNotifier();
+  const tasks = new TasksPanel();
+  const showTasks = () => {
+    if (!latest || !roomState) return;
+    if (selection.id && !(selection.id in latest.agents)) selection.set(null);
+    const owner = taskAgent(roomState, selection.id);
+    const wall = wallAgent(roomState, selection.id);
+    whiteboard.show(wall?.id ?? null, wall?.todos ?? []);
+    tasks.render(owner, owner !== null && owner.id === selection.id);
+  };
+  selection.subscribe((id) => {
+    director.select(id);
+    sidebar.setSelected(id);
+    showTasks();
+  });
   bindThemeButtons((theme) => office.setTheme(theme));
+  bindMetersToggle((on) => director.setEnergyVisible(on));
+  const rooms = createRooms(director, sidebar, view.kiosk || view.overlay, (s) => {
+    roomState = s;
+    showTasks();
+  });
+  const costToday = new CostToday();
+  let costTodayUsd: number | null = null;
+  new StatsPanel(document.getElementById('stats-toggle') as HTMLElement, () => costTodayUsd);
+  new CanvasRecorder(app.canvas, document.getElementById('record-toggle') as HTMLButtonElement);
+
+  // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
+  // Replay owns the scene while active; the live feed is remembered and restored on exit.
+  let liveState: RoomState | null = null;
+  let liveLog: readonly LogEntry[] = [];
+  let shownState: RoomState | null = null;
+  let shownLog: readonly LogEntry[] = [];
+  const viewLog = (entries: readonly LogEntry[]) => (privacy ? privateLog(entries) : entries);
+  const showState = (s: RoomState | null) => {
+    shownState = s;
+    if (!s) return;
+    const v = privacy ? privateState(s) : s;
+    latest = v;
+    rooms.show(v);
+  };
+  const showLog = (entries: readonly LogEntry[]) => {
+    shownLog = entries;
+    sidebar.setLog(viewLog(entries));
+  };
+  let sound: SoundBoard | null = null;
+  const prefs = bindSoundControls((p) => sound?.setPrefs(p));
+  sound = new SoundBoard(prefs);
+  bindPrivacyToggle((on) => {
+    privacy = on;
+    monitor.refresh();
+    showState(shownState);
+    sidebar.setLog(viewLog(shownLog));
+  }, phone.forcePrivacy);
+  const replay = new ReplayMode({
+    showState: (s, at) => {
+      sidebar.setNow(() => at);
+      showState(s);
+    },
+    showLog,
+    restoreLive: () => {
+      sidebar.setNow(Date.now);
+      showLog(liveLog);
+      showState(liveState);
+    },
+  });
+
+  const demo = params.has('demo');
+  const applyConfig = (config: RoomConfig) => {
+    director.setConfig(config);
+    sidebar.setConfig(config);
+    settings.setConfig(config);
+  };
+  // The demo has no server to save to: changes only apply to this tab.
+  const save = demo
+    ? (config: RoomConfig) => Promise.resolve(config).then((c) => (applyConfig(c), c))
+    : putConfig;
+  const settings = new SettingsPanel(save);
+
   const handlers: FeedHandlers = {
     onState: (s) => {
-      director.sync(s);
-      sidebar.setState(s);
+      liveState = s;
+      costTodayUsd = costToday.update(s);
+      sidebar.setCostToday(costTodayUsd);
+      sound?.onState(s);
+      notifier.setState(s);
+      settings.setState(s);
+      if (!replay.active) showState(s);
     },
-    onLog: (entries) => sidebar.addLog(entries),
+    onLog: (entries) => {
+      liveLog = [...liveLog, ...entries].slice(-LOG_KEEP);
+      if (replay.active) return;
+      shownLog = liveLog;
+      sidebar.addLog(viewLog(entries));
+    },
+    onNote: (note) => director.sendNote(note),
+    onConfig: applyConfig,
     onStatus: (s) => sidebar.setStatus(s),
   };
 
-  const params = new URLSearchParams(location.search);
   if (params.has('test')) {
     // Read-only hook for the end-to-end tests; exposes positions and frame timing only.
     let frames = 0;
@@ -68,13 +217,58 @@ async function boot(): Promise<void> {
       __claudeRoom: { chars: () => director.snapshot(), frames: () => frames },
     });
   }
-  if (params.has('demo')) startDemo(handlers);
+  if (demo) startDemo(handlers);
   else connectLive(handlers);
+  // Phones have no event history (the server keeps it to this computer).
+  if (params.has('replay') && !phone.phone) void replay.enter();
 
   app.ticker.add((t) => {
     office.update(t.deltaMS);
+    whiteboard.update(t.deltaMS);
     director.update(t.deltaMS);
+    sound?.tick(() => director.snapshot());
+    replay.frame(t.deltaMS);
   });
+}
+
+/** Keeps the selected room and feeds the scene and sidebar a room-filtered view. */
+function createRooms(
+  director: Director,
+  sidebar: Sidebar,
+  /** Kiosk and overlay have no room tabs, so they always show the whole office. */
+  allOnly: boolean,
+  onRoomState: (state: RoomState) => void,
+) {
+  const storage = (): Storage | null => {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  };
+  const saved = storage();
+  let selected = saved && !allOnly ? loadRoom(saved) : ALL_ROOMS;
+  let last: RoomState | null = null;
+  let view: RoomView | undefined;
+  const show = (state: RoomState): void => {
+    last = state;
+    const room = resolveRoom(state, selected);
+    // A room that emptied falls back to All for good, so it doesn't jump back later.
+    if (Object.keys(state.agents).length > 0) selected = room;
+    if (view && view.room !== room) director.reset();
+    view = roomView(state, room, view);
+    director.sync(view.state, view.guests);
+    sidebar.setState(state, view);
+    picker.render(roomSummaries(state), room);
+    onRoomState(roomMembers(view));
+  };
+  const picker = new RoomPicker((room) => {
+    selected = room;
+    const store = storage();
+    if (store) saveRoom(store, room);
+    if (last) show(last);
+  });
+  return { show };
 }
 
 boot().catch((err: unknown) => {

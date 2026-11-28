@@ -1,8 +1,11 @@
-import { Container, Sprite, Text, type Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Text, type Texture } from 'pixi.js';
+import { renameAgent, type Look } from '../../../src/shared/config';
+import { contextLeft } from '../../../src/shared/models';
 import type { Agent } from '../../../src/shared/state';
 import { Bubble, type BubbleStyle } from './Bubble';
+import { ENERGY_BAR, barFill, energyColor, tiredAnim } from './energy';
 import { LAYOUT, type Point } from './layout';
-import { C, SHIRTS, pickBy } from './palette';
+import { C } from './palette';
 import { ANIMS, type AnimName, type Frames, type SpriteSet } from './sprites';
 import type { Pose } from './targets';
 
@@ -12,6 +15,12 @@ const ASK_TAP_MS = 30_000;
 const ASK_SLEEP_MS = 120_000;
 const REST_SLEEP_MS = 45_000;
 const CELEBRATE_MS = 1_800;
+/** Gap between the top of the head and the energy bar, and the room the bar takes. */
+const BAR_GAP = 4;
+const BAR_SPACE = ENERGY_BAR.h + ENERGY_BAR.pad * 2 + BAR_GAP;
+const GHOST_ALPHA = 0.45;
+/** An idle teammate looks around on the sofa for a moment before dozing off. */
+const NAP_DOZE_MS = 6_000;
 
 const STILL_ANIM: Record<Pose, AnimName> = {
   'sit-type': 'sit_typing',
@@ -23,12 +32,13 @@ const STILL_ANIM: Record<Pose, AnimName> = {
   plan: 'look_window',
   ask: 'asking',
   rest: 'idle',
+  nap: 'sleeping',
   coffee: 'coffee',
   error: 'error',
   leave: 'idle',
 };
 
-/** One agent: sprite-sheet body + project-colored shirt, walking along a path of points. */
+/** One agent: sprite-sheet body + project-colored shirt (+ optional hat), walking a path. */
 export class Character extends Container {
   readonly agentId: string;
   /** Position on the walk grid (world px, without the seated drop). */
@@ -45,30 +55,49 @@ export class Character extends Container {
   private holdAnim: { name: AnimName; until: number } | null = null;
   private readonly body = new Sprite();
   private readonly shirt = new Sprite();
+  private readonly hat = new Sprite();
+  private readonly energy = new Graphics();
+  private energyLeft: number | null = null;
+  private showEnergy = true;
   private readonly nameTag: Text;
+  /** Pixel ring at the feet of the selected character. */
+  private readonly ring = new Graphics()
+    .rect(-14, -3, 28, 2)
+    .rect(-14, 3, 28, 2)
+    .rect(-18, -1, 4, 4)
+    .rect(14, -1, 4, 4)
+    .fill(C.ask);
   private readonly frames: Frames;
   private readonly maskFrames: Frames | null;
+  private readonly sprites: SpriteSet;
+  private hatFrames: Frames | null = null;
+  private look: Look;
+  /** Last look drawn, so per-sync calls with an unchanged look are free. */
+  private applied: Look | null = null;
   private fading = false;
+  /** Guests from another room (only here for the boss queue) are drawn see-through. */
+  private ghost = false;
   private agent: Agent;
   private drop = 0;
 
-  constructor(agent: Agent, spawn: Point, sprites: SpriteSet) {
+  constructor(agent: Agent, spawn: Point, sprites: SpriteSet, look: Look) {
     super();
     this.agent = agent;
+    this.sprites = sprites;
+    this.look = look;
     this.agentId = agent.id;
     this.point = spawn;
     const junior = agent.parentId !== null;
     this.frames = junior ? sprites.junior : sprites.agent;
     this.maskFrames = junior ? null : sprites.agentMask;
-    for (const s of [this.body, this.shirt]) {
+    for (const s of [this.body, this.shirt, this.hat]) {
       s.anchor.set(0.5, 1);
       s.scale.set(SCALE);
       s.roundPixels = true;
     }
-    this.shirt.tint = pickBy(SHIRTS, agent.project);
     this.shirt.visible = !junior;
     this.nameTag = new Text({
-      text: agent.name,
+      text: this.shownName,
       resolution: 3,
       style: {
         fontFamily: "'Pixelify Sans', monospace",
@@ -79,10 +108,38 @@ export class Character extends Container {
     });
     this.nameTag.anchor.set(0.5, 0);
     this.nameTag.position.set(0, 2);
-    this.addChild(this.body, this.shirt, this.nameTag);
+    this.ring.visible = false;
+    this.addChild(this.ring, this.body, this.shirt, this.hat, this.nameTag, this.energy);
+    this.applyMeta(agent);
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
+    // Clickable body (opens the monitor zoom; hovering draws links to subagents); a little wider than the sprite for easy taps.
+    this.eventMode = 'static';
+    this.cursor = 'pointer';
+    this.hitArea = new Rectangle(-22, junior ? -80 : -96, 44, junior ? 80 : 96);
+    this.setLook(look);
     this.setAnim('idle');
+  }
+
+  /** Main agents show the project's display name; helpers keep their own type name. */
+  private get shownName(): string {
+    const { name, project, parentId } = this.agent;
+    return parentId === null ? renameAgent(name, project, this.look.name) : name;
+  }
+
+  /** Shirt color, hat and display name from the character editor (applied live). */
+  setLook(look: Look): void {
+    const prev = this.applied;
+    if (prev && prev.name === look.name && prev.shirt === look.shirt && prev.hat === look.hat)
+      return;
+    this.applied = look;
+    this.look = look;
+    this.shirt.tint = look.shirt;
+    // Hats are drawn on the full-size agent grid, so helpers (smaller sheet) go without.
+    this.hatFrames = look.hat && this.maskFrames ? this.sprites.hats[look.hat] : null;
+    this.hat.visible = this.hatFrames !== null;
+    this.applyFrame();
+    this.refreshText();
   }
 
   get walking(): boolean {
@@ -95,7 +152,18 @@ export class Character extends Container {
 
   /** Bubble anchor in world space (the Director draws bubbles on a layer above everything). */
   get headPoint(): Point {
-    return { x: this.x, y: this.y + this.drop - (this.agent.parentId ? 72 : 86) };
+    const bar = this.energy.visible ? BAR_SPACE : 0;
+    return { x: this.x, y: this.top - bar };
+  }
+
+  /** World y of the top of the head. */
+  private get top(): number {
+    return this.y + this.drop - (this.agent.parentId ? 72 : 86);
+  }
+
+  /** Middle of the body in world space, where "works for" links attach. */
+  get chestPoint(): Point {
+    return { x: this.x, y: this.y + this.drop - (this.agent.parentId ? 34 : 44) };
   }
 
   walk(path: Point[]): void {
@@ -110,7 +178,14 @@ export class Character extends Container {
     const wasWorking = this.agent.status === 'working';
     if (agent.status === 'done' && wasWorking) this.play('celebrate', CELEBRATE_MS);
     this.agent = agent;
-    if (this.nameTag.text !== agent.name) this.nameTag.text = agent.name;
+    this.applyMeta(agent);
+    this.refreshText();
+  }
+
+  private refreshText(): void {
+    const agent = this.agent;
+    const name = this.shownName;
+    if (this.nameTag.text !== name) this.nameTag.text = name;
     const style: BubbleStyle =
       agent.status === 'asking'
         ? 'ask'
@@ -120,8 +195,22 @@ export class Character extends Container {
             ? 'done'
             : 'normal';
     const text = agent.status === 'asking' ? agent.question : (agent.activity?.label ?? null);
-    this.bubble.show(agent.name, text, style);
+    this.bubble.show(name, text, style);
     this.nameTag.visible = false;
+  }
+
+  /** Show or hide the energy bar (the Meters toggle). */
+  setEnergyVisible(on: boolean): void {
+    this.showEnergy = on;
+    this.drawEnergy();
+  }
+
+  setSelected(selected: boolean): void {
+    this.ring.visible = selected;
+  }
+
+  setGhost(ghost: boolean): void {
+    this.ghost = ghost;
   }
 
   fadeOut(): void {
@@ -137,7 +226,7 @@ export class Character extends Container {
     this.t += dtMs;
     this.alpha = this.fading
       ? Math.max(0, this.alpha - dtMs / 400)
-      : Math.min(1, this.alpha + dtMs / 300);
+      : Math.min(this.ghost ? GHOST_ALPHA : 1, this.alpha + dtMs / 300);
     if (this.fading && this.alpha === 0) return false;
     if (!this.holding) this.move(dtMs);
     const targetDrop = !this.walking && this.seated ? LAYOUT.sitDrop : 0;
@@ -145,6 +234,9 @@ export class Character extends Container {
       Math.sign(targetDrop - this.drop) * Math.min(Math.abs(targetDrop - this.drop), dtMs / 4);
     this.body.y = this.drop;
     this.shirt.y = this.drop;
+    this.hat.y = this.drop;
+    this.energy.y = this.top - this.y - BAR_GAP;
+    this.ring.y = this.drop;
     this.nameTag.y = this.drop + 2;
     this.zIndex = this.y + this.drop;
     this.setAnim(this.chooseAnim());
@@ -162,12 +254,15 @@ export class Character extends Container {
       if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'walk_right' : 'walk_left';
       return dy > 0 ? 'walk_down' : 'walk_up';
     }
+    const tired = tiredAnim(this.energyLeft, this.pose, this.seated, this.t);
+    if (tired) return tired;
     if (this.pose === 'ask') {
       const waited = Date.now() - (this.agent.waitingSince ?? Date.now());
       return waited > ASK_SLEEP_MS ? 'sleeping' : waited > ASK_TAP_MS ? 'foot_tap' : 'asking';
     }
     if (this.pose === 'rest' && Date.now() - this.agent.updatedAt > REST_SLEEP_MS)
       return 'sleeping';
+    if (this.pose === 'nap' && Date.now() - this.agent.updatedAt < NAP_DOZE_MS) return 'idle';
     if (this.pose === 'leave') return 'walk_up';
     return STILL_ANIM[this.pose];
   }
@@ -198,6 +293,28 @@ export class Character extends Container {
     const tex = this.frames[this.anim][this.frame] as Texture;
     this.body.texture = tex;
     if (this.maskFrames) this.shirt.texture = this.maskFrames[this.anim][this.frame] as Texture;
+    if (this.hatFrames) this.hat.texture = this.hatFrames[this.anim][this.frame] as Texture;
+  }
+
+  /** Energy bar follows the context usage read from the transcript (hats come from the look). */
+  private applyMeta(agent: Agent): void {
+    const left = contextLeft(agent.model, agent.usage);
+    if (left !== this.energyLeft) {
+      this.energyLeft = left;
+      this.drawEnergy();
+    }
+  }
+
+  private drawEnergy(): void {
+    const left = this.energyLeft;
+    const g = this.energy.clear();
+    g.visible = this.showEnergy && left !== null;
+    if (!g.visible || left === null) return;
+    const { w, h, pad, frame } = ENERGY_BAR;
+    // Origin is the bottom-center of the frame.
+    g.rect(-w / 2 - pad, -h - pad * 2, w + pad * 2, h + pad * 2).fill(frame);
+    const fill = barFill(left);
+    if (fill > 0) g.rect(-w / 2, -h - pad, fill, h).fill(energyColor(left));
   }
 
   private move(dtMs: number): void {

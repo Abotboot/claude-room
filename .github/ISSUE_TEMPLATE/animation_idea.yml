@@ -1,0 +1,40 @@
+name: Animation idea
+description: A new pose, celebration or bit of office life for the characters.
+title: 'anim: '
+labels: [animation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sprites are 32x48 px frames, one row per animation, up to 6 frames.
+        See "Recipe: add an animation" in CONTRIBUTING.md.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The animation
+      description: What does the character do? Sketches or reference GIFs are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: trigger
+    attributes:
+      label: When does it play?
+      description: Which tool, command or hook event triggers it (for example `cargo test` passing, a `WebFetch`, a long wait at the boss desk)?
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type
+      options:
+        - Work pose (while a tool runs)
+        - Celebration (after a command)
+        - Idle / office life
+        - Other
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can draw the sprite frames
+        - label: I can write the code and tests

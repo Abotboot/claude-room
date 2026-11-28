@@ -17,6 +17,8 @@ Options:
   --project      Use ./.claude/settings.local.json instead of the global settings
   --no-open      Don't open the browser
   --port <n>     Port (default ${DEFAULT_PORT}; hooks read CLAUDE_ROOM_PORT)
+  --lan          Phone view on the same Wi-Fi: prints a one-time link and QR code.
+                 Phones are read-only and always private. Off by default.
 `;
 
 function parse(argv: string[]): { command: string; flags: Flags } {
@@ -33,6 +35,7 @@ function parse(argv: string[]): { command: string; flags: Flags } {
       project: argv.includes('--project'),
       open: !argv.includes('--no-open'),
       port,
+      lan: argv.includes('--lan'),
     },
   };
 }

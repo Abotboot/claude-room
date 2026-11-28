@@ -2,46 +2,312 @@
 
 # Claude Room
 
-Watch your Claude Code agents work as tiny pixel office workers.
+**Watch your Claude Code agents work as tiny pixel office workers, and see at a glance who needs you.**
 
-Every Claude Code session walks into a little office. It types at its desk when it
-edits code, goes to the bookshelf to read, runs commands at the server rack and looks
-out the window when it searches the web. When it needs your permission it **walks to
-the BOSS desk (you) and waits in line**. Helpers (subagents) walk in, do their part and
-leave. Everything you see comes from real Claude Code hook events. Nothing is faked.
+Every Claude Code session walks into a little office. It types at its desk when it edits code,
+reads at the bookshelf, runs commands at the server rack and looks out of the window when it
+searches the web. When it needs your permission it **walks to the BOSS desk (you) and waits in
+line**. Everything you see comes from real Claude Code hook events. Nothing is faked.
 
-> Unofficial community project. Not made by or affiliated with Anthropic.
+<p align="center"><img src="docs/demo.gif" alt="Claude Room in action: pixel agents typing, reading and waiting at the boss desk" width="800"></p>
+
+<p align="center"><img src="docs/screenshots/office.png" alt="The office: three agents at work, one waiting at the boss desk, the boss queue in the sidebar" width="900"></p>
+
+> Unofficial community project. Not made by, endorsed by or affiliated with Anthropic.
+> "Claude" and "Claude Code" are names of Anthropic's products, used here only to say what
+> this tool works with.
 
 ## Quick start
+
+Needs Node 18.18 or newer and Claude Code.
 
 ```bash
 npx claude-room
 ```
 
-The first run shows exactly what it will add to `~/.claude/settings.json`, makes a
-backup, and asks before changing anything. Then it opens `http://localhost:4777`.
+The first run shows exactly what it will add to `~/.claude/settings.json`, makes a backup and
+asks before changing anything. Then it opens `http://localhost:4777`. Start (or restart)
+Claude Code in any project and your agents walk in.
 
-Just want to look? Open `http://localhost:4777/?demo`.
+Just want to look? Open `http://localhost:4777/?demo` for a made-up office that runs without
+Claude Code.
 
-```bash
-npx claude-room doctor      # check the setup
-npx claude-room uninstall   # remove only Claude Room's hooks
+| Command                     | What it does                                                 |
+| --------------------------- | ------------------------------------------------------------ |
+| `npx claude-room`           | Start the office (installs the hooks on first run)           |
+| `npx claude-room install`   | Add the hooks to `~/.claude/settings.json` (backup first)    |
+| `npx claude-room uninstall` | Remove only Claude Room's hooks                              |
+| `npx claude-room doctor`    | Check that everything is set up                              |
+| `npx claude-room emit`      | Send one hook event from stdin (this is what the hooks call) |
+
+| Option        | Meaning                                                                             |
+| ------------- | ----------------------------------------------------------------------------------- |
+| `--yes`, `-y` | Don't ask before changing settings                                                  |
+| `--project`   | Use `./.claude/settings.local.json` instead of the global settings                  |
+| `--no-open`   | Don't open the browser                                                              |
+| `--port <n>`  | Port (default 4777). Hooks read `CLAUDE_ROOM_PORT`, so set it to the same number    |
+| `--lan`       | Phone view on the same Wi-Fi (see [Phone view](#phone-view-opt-in)). Off by default |
+
+### Or: install the hooks as a Claude Code plugin
+
+Prefer not to have anything written into `settings.json`? The package is also a Claude Code
+plugin, named `pixel-room` (plugin names starting with `claude-` are reserved for Anthropic).
+It bundles the same hooks, pointing at the emitter that ships inside the package:
+
+```text
+/plugin marketplace add harpreetkbadhan/claude-room
+/plugin install pixel-room@pixel-room
 ```
 
-## Privacy
+Restart Claude Code, then run `npx claude-room` as usual to open the office. When the plugin is
+enabled, `npx claude-room` doesn't offer to add settings hooks, and `npx claude-room doctor`
+reports `Hooks installed (plugin)`. If you used `npx claude-room install` before, run
+`npx claude-room uninstall` so events aren't sent twice (doctor warns about this).
 
-- Runs only on your machine and listens on `127.0.0.1`.
-- No telemetry, no accounts, no network calls besides your own browser to localhost.
-- The hook never prints anything and always exits 0, so it can't change what Claude does.
+To try the plugin from a clone: `pnpm build && claude --plugin-dir .`
 
-## Develop
+Plugin files: `.claude-plugin/plugin.json` (manifest), `hooks/hooks.json` (the hooks, kept in
+sync with the installer by a unit test) and `.claude-plugin/marketplace.json` (lists the plugin,
+fetched from the `claude-room` npm package).
+
+## What you see
+
+| On screen                                              | What Claude is doing                                    |
+| ------------------------------------------------------ | ------------------------------------------------------- |
+| Walks in through the door                              | A session started (`SessionStart`)                      |
+| Types at a desk                                        | Editing or writing a file (`Edit`, `Write`)             |
+| Sits at the desk, thinking                             | Working on your prompt between tools                    |
+| Reads at the bookshelf                                 | Reading or searching code (`Read`, `Grep`, `Glob`)      |
+| Stands at the server rack                              | Running a command (`Bash`)                              |
+| Looks out of the window                                | Searching or fetching the web (`WebSearch`, `WebFetch`) |
+| Draws on the whiteboard                                | Planning (plan mode) or updating its todo list          |
+| Walks to the BOSS desk and waits in line               | Needs your permission or has a question                 |
+| Taps a foot, then falls asleep in the queue            | You haven't answered for 30 seconds, then 2 minutes     |
+| Smoke puff and head scratch                            | A tool failed (`PostToolUseFailure`)                    |
+| Smaller junior walks in, hands over a report, leaves   | A subagent (`SubagentStart` / `SubagentStop`)           |
+| Courier brings a package labelled "Linear", "Slack"... | An MCP tool call                                        |
+| Confetti / a bell / a rocket out of the window         | Tests passed / `git commit` / `git push`                |
+| Paper plane flies between two agents                   | Agent teams: one teammate sends another a message       |
+| Gets a coffee at the coffee machine                    | Compacting its context (`PreCompact`)                   |
+| "Done! Coffee time", then rests on the sofa            | Finished the turn (`Stop`)                              |
+| Naps on the sofa                                       | An idle teammate (`TeammateIdle`)                       |
+| Walks out of the door                                  | The session ended (`SessionEnd`)                        |
+| Bar over the head (green, yellow, red)                 | Context window left; sleepy when it runs low            |
+| Crown / cap / headband                                 | Opus / Sonnet / Haiku                                   |
+
+The speech bubble shows the real detail ("Editing cart.ts", "$ npm test"). The sidebar lists
+who is in the room, the boss queue, the agent's todo list and a live activity log.
+
+## Features
+
+### Rooms
+
+One room per project. Tabs over the office switch between **All** and each project; the
+**Rooms** cards in the sidebar show how many agents each has and who is waiting.
+
+### Boss queue
+
+Up to three spots in front of the BOSS desk, then a list in the sidebar. The card shows who
+asks, what they want to do and how long they have waited. Answer in that agent's Claude Code
+terminal and it walks back to work. Press **Bell** to get a browser notification (and a dot on
+the tab icon) when someone starts waiting.
+
+### Monitor zoom
+
+Click a character to look over its shoulder: the code it last edited or wrote, typed out with
+syntax highlighting and the changed lines marked, or the command it last ran.
+
+<p align="center"><img src="docs/screenshots/monitor.png" alt="Monitor zoom showing a real Edit with the added line highlighted" width="720"></p>
+
+### Energy, cost and hats
+
+Read from each session's transcript in `~/.claude/projects`. The bar over a character is the
+context window left (200k tokens assumed unless the model id ends in `[1m]`); it fetches a
+coffee when the context is compacted. Costs per agent and the "$X.XX today" chip are **estimates** at
+public list prices (`src/shared/pricing.ts`), not a bill. Turn the bars off with **Meters**.
+
+### Whiteboard and tasks
+
+The agent's todo list is pinned to the whiteboard as a small kanban (To do, Doing, Done) and in
+the **Tasks** panel of the sidebar. Click a character to show its list.
+
+### Celebrations and couriers
+
+Passing tests throw confetti, a commit rings a bell, a push launches a rocket, and MCP calls
+arrive by courier with the connector's name on the box. Turn them all off with **Effects**.
+
+### Replay
+
+Press **Replay** (or open `http://localhost:4777/?replay`) to scrub through the last 24 hours at
+1x, 10x or 60x. Marks on the timeline show boss visits, errors and commits.
+
+<p align="center"><img src="docs/screenshots/replay.png" alt="Replay timeline under the office with markers for a boss visit and a commit" width="720"></p>
+
+### Day stats and recording
+
+**Stats** opens today's wall: files changed, tests passed and failed, commits, estimated cost,
+boss visits, average wait, the busiest agent and activity by hour. **Record 10s** saves a WebM
+clip of the office.
+
+<p align="center"><img src="docs/screenshots/stats.png" alt="Today's stats: files changed, tests, commits, cost, boss visits and an hourly heatmap" width="720"></p>
+
+### Character editor
+
+The gear button gives each project a display name, a shirt color and a hat. Settings are saved
+in `~/.claude-room/config.json`, so every open tab shows the same office.
+
+### Privacy, kiosk and stream overlay
+
+- **Privacy mode** (press `P` or the **Privacy** button) hides file names, commands and
+  questions: bubbles say "Editing a file", the boss card says "Needs your OK", and the monitor
+  zoom is hidden. Good for screen sharing.
+- `http://localhost:4777/?kiosk=1`: just the office (all rooms), no sidebar, tabs or buttons, and
+  the mouse pointer hides after 3 seconds. Good for a spare screen or a TV.
+- `http://localhost:4777/?overlay=1`: transparent background with only the characters and
+  their bubbles, for an OBS browser source.
+- Lighting: **Auto** follows the clock, or pick **Evening** or **Night**.
+
+### Sounds
+
+**Off by default.** The speaker button turns on soft typing, footsteps, a ding when someone
+reaches the boss, a bell and an error buzz, each rate-limited so a busy office stays calm. A
+volume slider and an optional ambient **Lo-fi** loop appear once sound is on. Everything is
+synthesized in the browser; nothing is downloaded.
+
+### Phone view (opt-in)
+
+Off by default. See who is waiting at the boss desk from your phone on the same Wi-Fi:
+
+```bash
+npx claude-room --lan
+```
+
+It prints a one-time link and a QR code. Phones get a read-only mobile layout with privacy mode
+always on. To preview that layout on your computer, open `http://localhost:4777/?phone=1`.
+
+## Screenshots
+
+|                                                                                                  |                                                                                                                          |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| <img src="docs/screenshots/night.png" alt="The office at night" width="420">                     | <img src="docs/screenshots/privacy.png" alt="Privacy mode: bubbles only say what kind of work is happening" width="420"> |
+| Night lighting                                                                                   | Privacy mode                                                                                                             |
+| <img src="docs/screenshots/kiosk.png" alt="Kiosk mode: only the office, no sidebar" width="420"> | <img src="docs/screenshots/characters.png" alt="Character editor with name, shirt color and hat" width="420">            |
+| Kiosk mode                                                                                       | Character editor                                                                                                         |
+
+<p align="center"><img src="docs/screenshots/phone.png" alt="Phone view: agents and the boss queue first, the office below" width="260"><br>Phone view</p>
+
+Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#development)).
+
+## Privacy & safety
+
+- **Local only.** The server listens on `127.0.0.1` and checks the `Host` and `Origin` of every
+  request, so other websites can't talk to it (DNS rebinding guard). The only exception is the
+  opt-in `--lan` phone view.
+- **No telemetry**, no accounts, no network calls besides your own browser to localhost.
+- **The hooks can't change what Claude does.** The hook prints nothing, gives up after one
+  second and always exits 0, so Claude Code works normally with the office closed.
+- **Your existing hooks are kept.** Install and uninstall only add or remove Claude Room's own
+  entries, and back up `settings.json` first.
+- **Untrusted input is validated.** Hook events are checked against a schema and size-capped on
+  the server before anything reaches the page.
+- **Secrets are masked.** Secret-looking values (API keys like `sk-…`, `ghp_…`, `xox…-`,
+  `AKIA…`, Bearer tokens, passwords in URLs, `API_KEY=…` style values, long hex or base64
+  strings) are replaced with `***` before anything reaches the browser.
+- **What is stored.** Room events (not your prompts or file contents) are kept for 30 days in
+  `~/.claude-room/events.db` (or `events.jsonl` on Node without `node:sqlite`) for replay and
+  stats. The monitor zoom keeps only a short, capped snippet in memory and never writes it to
+  disk. Delete `~/.claude-room` any time.
+- **Transcripts are read, never changed.** Model, token usage and todos come from the session
+  transcripts in `~/.claude/projects`.
+
+### Phone view security
+
+- Only with `--lan`. The link works **once** and gives that phone a session cookie; every other
+  device on the network is turned away.
+- Phones are read-only and always private: they cannot post events, edit settings or
+  read the replay history, and the server redacts their feed too.
+- Anyone who scans the QR code first gets in, so only show it to your own phone, and use it on
+  networks you trust.
+
+## Uninstall
+
+```bash
+npx claude-room uninstall          # removes only Claude Room's hooks (backup made first)
+npx claude-room uninstall --project  # if you installed with --project
+rm -rf ~/.claude-room              # optional: event history, settings, hook script
+```
+
+Already-running Claude Code sessions keep the old hooks until they restart. The hook fails
+silently if the office is gone, so nothing breaks in the meantime.
+
+## FAQ and troubleshooting
+
+**Start with the doctor.** It checks your Node version, the hook script, the hooks in your
+settings and whether the server answers:
+
+```bash
+npx claude-room doctor
+```
+
+**The office is empty.** Hooks are read when a Claude Code session starts, so restart the
+sessions that were already running. Then run `npx claude-room doctor`.
+
+**Port 4777 is busy.** Use another port and tell the hooks about it:
+`CLAUDE_ROOM_PORT=4778 npx claude-room --port 4778` (export `CLAUDE_ROOM_PORT` in your shell
+profile so Claude Code sees it too).
+
+**Does it slow Claude down?** No. The hook sends one small local request with a one-second
+limit and never waits for the page.
+
+**Does it work with several projects at once?** Yes. Hooks are global by default, every project
+gets its own room, and **All** shows everyone.
+
+**Are the costs exact?** No. They are estimates from token counts at public list prices.
+
+**Can I use it while screen sharing?** Press `P` for privacy mode first.
+
+**The page says it could not start.** The office needs WebGL or WebGPU. Turn on hardware
+acceleration in your browser.
+
+**Where are my settings kept?** In `~/.claude-room` (or `$CLAUDE_ROOM_HOME`). Claude Code's own
+folder is `~/.claude` (or `$CLAUDE_CONFIG_DIR`).
+
+## Development
 
 ```bash
 pnpm install
 pnpm build && pnpm start      # or: pnpm dev:web for the UI with hot reload
-pnpm test && pnpm lint && pnpm typecheck
+pnpm lint && pnpm typecheck && pnpm test
+pnpm coverage                 # unit tests with coverage (80% minimum)
+pnpm e2e                      # Playwright, on port 4799 with throwaway home folders
+pnpm screenshots              # refresh docs/screenshots (needs pnpm build first)
 ```
+
+- `src/shared`: pure logic (hook payload to room event, labels, the reducer with the boss
+  queue, privacy, pricing, redaction).
+- `src/server`: the local HTTP + WebSocket server, event store and transcript reader.
+- `src/cli`: the `claude-room` command, the hook emitter and the safe settings merge.
+- `web/src`: the PixiJS office, sidebar, monitor zoom, replay and stats.
+
+`pnpm screenshots` starts its own server on port 4801 with temporary `CLAUDE_ROOM_HOME` and
+`CLAUDE_CONFIG_DIR` folders and drives the `?demo` office, so it never touches your real
+settings or a running office.
+
+## Credits
+
+- Pixel-art office, characters, hats and courier: original artwork designed for Claude Room
+  (`web/public/assets`).
+- Sounds and the lo-fi loop: synthesized in the browser with the Web Audio API
+  (`web/src/audio`). No recorded samples, so there is nothing third-party to credit.
+- Fonts: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) and
+  [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License
+  1.1. See `web/public/assets/fonts/LICENSE-fonts.txt`.
+- Built on [PixiJS](https://pixijs.com), [ws](https://github.com/websockets/ws) and
+  [zod](https://zod.dev).
 
 ## License
 
-MIT for the code. Fonts (JetBrains Mono, Pixelify Sans) are under the SIL Open Font License, see `web/public/assets/fonts/LICENSE-fonts.txt`.
+MIT, see [LICENSE](LICENSE). Fonts are under the SIL Open Font License
+([web/public/assets/fonts/LICENSE-fonts.txt](web/public/assets/fonts/LICENSE-fonts.txt)).
+
+Claude Room is an unofficial community project and is not affiliated with Anthropic.

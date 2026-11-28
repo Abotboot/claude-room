@@ -8,6 +8,10 @@
     <link rel="icon" href="./logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./logo-192.png" />
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/tasks.css" />
+    <link rel="stylesheet" href="./src/monitor/monitor.css" />
+    <link rel="stylesheet" href="./src/stats/stats.css" />
+    <link rel="stylesheet" href="./src/phone.css" />
   </head>
   <body>
     <main class="app">
@@ -21,13 +25,155 @@
             Just looking? <a href="?demo">Open the demo</a>
           </p>
         </div>
-        <div class="controls" role="group" aria-label="Lighting">
-          <div class="seg">
+        <div class="controls" role="group" aria-label="View controls">
+          <div class="seg" role="group" aria-label="Sound">
+            <button type="button" id="sound-toggle" aria-pressed="false">
+              <svg class="spk" viewBox="0 0 8 8" width="12" height="12" aria-hidden="true">
+                <path d="M0 3h2l2-2h1v6H4L2 5H0z" fill="currentColor" />
+                <path class="wave" d="M6 2h1v4H6z" fill="currentColor" />
+              </svg>
+              <span class="label">Sound off</span>
+            </button>
+            <span id="sound-extras" class="sound-extras" hidden>
+              <input
+                id="sound-volume"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="50"
+                aria-label="Volume"
+              />
+              <button type="button" id="lofi-toggle" aria-pressed="false">Lo-fi</button>
+            </span>
+          </div>
+          <div class="seg" role="group" aria-label="Lighting">
             <button type="button" data-theme="auto">Auto</button>
             <button type="button" data-theme="evening">Evening</button>
             <button type="button" data-theme="night">Night</button>
           </div>
+          <div class="seg">
+            <button
+              type="button"
+              id="privacy-toggle"
+              aria-pressed="false"
+              title="Hide file names, commands and questions (P)"
+            >
+              Privacy
+            </button>
+            <button
+              type="button"
+              id="meters-toggle"
+              aria-pressed="true"
+              title="Energy bars (context window left) over each agent"
+            >
+              Meters
+            </button>
+            <button type="button" id="replay-toggle" aria-pressed="false">Replay</button>
+            <button
+              type="button"
+              id="bell"
+              aria-pressed="false"
+              aria-label="Notify me when an agent waits"
+            >
+              <svg
+                viewBox="0 0 8 8"
+                width="14"
+                height="14"
+                aria-hidden="true"
+                shape-rendering="crispEdges"
+              >
+                <path fill="currentColor" d="M3 0h2v1h1v1h1v3h1v1H0V5h1V2h1V1h1zM3 7h2v1H3z" />
+              </svg>
+              Bell
+            </button>
+            <button
+              type="button"
+              id="fx-toggle"
+              aria-pressed="true"
+              title="Confetti, bells and MCP couriers"
+            >
+              Effects
+            </button>
+          </div>
+          <div class="seg" role="group" aria-label="Stats and export">
+            <button type="button" id="stats-toggle" aria-pressed="false" title="Today's stats">
+              Stats
+            </button>
+            <button
+              type="button"
+              id="record-toggle"
+              aria-pressed="false"
+              title="Record the office for 10 seconds (WebM)"
+            >
+              Record 10s
+            </button>
+          </div>
+          <div class="seg">
+            <button
+              type="button"
+              id="settings-toggle"
+              class="gear"
+              aria-label="Character editor"
+              title="Character editor"
+              aria-controls="settings"
+              aria-expanded="false"
+            >
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M7 1h2v2h2v1h1v1h1v2h2v2h-2v2h-1v1h-1v1H9v2H7v-2H5v-1H4v-1H3V9H1V7h2V5h1V4h1V3h2zm0 4v1H6v1H5v2h1v1h1v1h2v-1h1V9h1V7h-1V6H9V5z"
+                />
+              </svg>
+            </button>
+          </div>
         </div>
+        <div id="replay" class="replay" role="group" aria-label="Replay timeline" hidden>
+          <button type="button" id="replay-play" class="replay-play" aria-label="Play">Play</button>
+          <div class="seg" role="group" aria-label="Speed">
+            <button type="button" data-speed="1">1x</button>
+            <button type="button" data-speed="10">10x</button>
+            <button type="button" data-speed="60">60x</button>
+          </div>
+          <div class="replay-track">
+            <div id="replay-markers" class="replay-markers" aria-hidden="true"></div>
+            <input
+              id="replay-scrub"
+              type="range"
+              min="0"
+              max="1000"
+              step="1"
+              value="0"
+              aria-label="Replay time"
+            />
+          </div>
+          <span id="replay-time" class="replay-time">--:--:--</span>
+          <span id="replay-note" class="replay-note" role="status"></span>
+        </div>
+        <section id="settings" class="settings" role="dialog" aria-label="Character editor" hidden>
+          <header>
+            <h2>Characters</h2>
+            <button type="button" id="settings-close" class="close" aria-label="Close">×</button>
+          </header>
+          <p id="settings-empty" class="settings-empty">
+            No projects yet. Settings appear once an agent walks in.
+          </p>
+          <div id="settings-form">
+            <label for="settings-project">Project</label>
+            <select id="settings-project"></select>
+            <label for="settings-name">Display name</label>
+            <input id="settings-name" type="text" autocomplete="off" spellcheck="false" />
+            <span class="label">Shirt</span>
+            <div id="settings-shirts" class="swatches" role="group" aria-label="Shirt color"></div>
+            <span class="label">Hat</span>
+            <div id="settings-hats" class="seg hats" role="group" aria-label="Hat"></div>
+            <div class="settings-actions">
+              <button type="button" id="settings-save" class="primary">Save</button>
+              <button type="button" id="settings-reset">Reset</button>
+              <span id="settings-status" class="settings-status" role="status"></span>
+            </div>
+          </div>
+        </section>
       </section>
       <aside class="sidebar">
         <header>
@@ -47,7 +193,14 @@
             <span id="chip-waiting" class="chip ask"
               ><i class="dot askc"></i><span id="count-waiting">0</span> waiting for you</span
             >
+            <span id="chip-cost" class="chip cost" title="Estimated cost at public list prices"
+              ><span id="cost-today">$0.00</span> today<span class="est">est.</span></span
+            >
+            <span class="chip phone-chip" title="Read-only, privacy always on"
+              >Phone view · private</span
+            >
           </div>
+          <nav id="room-tabs" class="room-tabs" role="tablist" aria-label="Rooms" hidden></nav>
         </header>
         <section id="queue-box" class="queue-card" hidden>
           <div class="queue-head">
@@ -58,6 +211,16 @@
           <div id="queue-question" class="queue-q"></div>
           <div class="queue-tip">Answer it in that agent's Claude Code terminal.</div>
           <ul id="queue-rest" class="queue-rest"></ul>
+        </section>
+        <section id="tasks" class="tasks" hidden>
+          <h2>TASKS · <span id="tasks-who"></span></h2>
+          <div id="tasks-hint" class="tasks-hint"></div>
+          <div id="tasks-empty" class="tasks-empty" hidden>No todo list yet.</div>
+          <div id="tasks-board" class="kanban"></div>
+        </section>
+        <section id="rooms-overview" class="rooms-overview" hidden>
+          <h2>ROOMS</h2>
+          <div id="rooms-cards" class="rooms-cards"></div>
         </section>
         <section class="room">
           <h2>IN THE ROOM · <span id="room-count">0</span></h2>

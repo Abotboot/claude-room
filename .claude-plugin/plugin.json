@@ -1,0 +1,14 @@
+{
+  "name": "pixel-room",
+  "displayName": "Claude Room (pixel office)",
+  "version": "0.1.0",
+  "description": "Watch your Claude Code agents work as tiny pixel office workers. Bundles the hooks that send events to a local Claude Room server (start it with: npx claude-room).",
+  "author": {
+    "name": "harpreetkbadhan",
+    "url": "https://github.com/harpreetkbadhan"
+  },
+  "homepage": "https://github.com/harpreetkbadhan/claude-room#readme",
+  "repository": "https://github.com/harpreetkbadhan/claude-room",
+  "license": "MIT",
+  "keywords": ["claude-code", "hooks", "visualizer", "pixel-art", "agents"]
+}

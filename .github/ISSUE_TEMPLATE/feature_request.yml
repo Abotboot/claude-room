@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest something new for Claude Room.
+title: 'feat: '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to see?
+      description: Describe the problem or moment you want the office to show.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Which Claude Code data would drive it?
+      description: |
+        Everything in the room comes from real hook events or transcripts (for example
+        PreToolUse, Stop, SubagentStart). Which ones would this use, if you know?
+  - type: dropdown
+    id: noise
+    attributes:
+      label: How noisy is it?
+      description: New layers are calm by default; busy ones get a toggle.
+      options:
+        - Calm, always on is fine
+        - Busy, should have a toggle
+        - Not sure
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

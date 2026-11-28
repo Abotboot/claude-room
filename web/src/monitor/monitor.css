@@ -1,0 +1,149 @@
+/* Monitor zoom: a retro CRT showing an agent's real code. */
+.monitor-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(20 14 12 / 72%);
+}
+.monitor {
+  width: min(720px, 100%);
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 0;
+  background: #cdbfa6;
+  border: 2px solid var(--ink);
+  box-shadow:
+    inset -4px -4px 0 #a8977f,
+    inset 4px 4px 0 #ede3d1,
+    3px 3px 0 var(--ink);
+  color: var(--ink);
+  image-rendering: pixelated;
+}
+.monitor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.monitor-label {
+  min-width: 0;
+}
+.monitor-title {
+  margin: 0;
+  font: 18px/1.2 var(--pixel);
+  overflow-wrap: anywhere;
+}
+.monitor-who {
+  font: 11px/1.4 var(--mono);
+  color: #5a463c;
+  overflow-wrap: anywhere;
+}
+.monitor-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font: 18px/1 var(--pixel);
+  color: var(--cream);
+  background: var(--accent);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+}
+.monitor-close:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.monitor-close:focus-visible,
+.monitor-screen:focus-visible {
+  outline: 2px solid var(--warn);
+  outline-offset: 2px;
+}
+.monitor-screen {
+  position: relative;
+  min-height: 160px;
+  overflow: auto;
+  background: #141210;
+  border: 2px solid var(--ink);
+  box-shadow: inset 0 0 0 4px #1f1b18;
+  cursor: pointer;
+}
+/* Faint static scanlines keep the CRT feel without motion. */
+.monitor-code {
+  margin: 0;
+  padding: 12px 14px;
+  font: 12px/1.6 var(--mono);
+  color: #d6cbb6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 2px,
+    rgb(255 255 255 / 2.5%) 2px 3px
+  );
+}
+.ln {
+  min-height: 1.6em;
+  padding-left: 1.6em;
+  text-indent: -1.6em;
+}
+.ln::before {
+  display: inline-block;
+  width: 1.6em;
+  text-indent: 0;
+  color: #6b5d52;
+}
+.ln-add {
+  background: rgb(127 203 100 / 14%);
+  color: #b7e6a4;
+}
+.ln-add::before {
+  content: '+';
+  color: var(--ok);
+}
+.ln-del {
+  background: rgb(229 83 75 / 14%);
+  color: #f0a6a1;
+}
+.ln-del::before {
+  content: '-';
+  color: var(--bad);
+}
+.ln-same::before {
+  content: ' ';
+}
+.ln-cmd {
+  color: var(--ok);
+}
+.ln-gap,
+.ln-note {
+  color: #8c7c6c;
+  font-style: italic;
+}
+.tok-kw {
+  color: var(--accent);
+}
+.tok-str {
+  color: var(--warn);
+}
+.tok-num {
+  color: #9ec7e8;
+}
+.tok-com {
+  color: #7b6d61;
+  font-style: italic;
+}
+.monitor-stand {
+  height: 12px;
+  margin: 0 auto;
+  width: 30%;
+  background: #a8977f;
+  border: 2px solid var(--ink);
+  border-bottom: 0;
+  margin-top: 10px;
+}

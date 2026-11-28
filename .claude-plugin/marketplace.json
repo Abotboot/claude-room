@@ -1,0 +1,18 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "pixel-room",
+  "description": "Claude Room: watch your Claude Code agents work as tiny pixel office workers (unofficial community project).",
+  "owner": {
+    "name": "harpreetkbadhan",
+    "url": "https://github.com/harpreetkbadhan"
+  },
+  "plugins": [
+    {
+      "name": "pixel-room",
+      "description": "Sends Claude Code hook events to your local Claude Room so each session shows up as a pixel office worker.",
+      "source": { "source": "npm", "package": "claude-room" },
+      "category": "productivity",
+      "homepage": "https://github.com/harpreetkbadhan/claude-room#readme"
+    }
+  ]
+}

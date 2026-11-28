@@ -1,6 +1,8 @@
 import type { RoomEvent } from './events';
 import type { Activity } from './labels';
 import type { Agent, RoomState } from './state';
+import type { AgentMeta } from './transcript-meta';
+import { applyTodoChange, todosFromMeta } from './todos';
 
 export const DEFAULT_DESKS = 6;
 /** How long a leaving agent stays so the client can animate the exit. */
@@ -14,13 +16,14 @@ const THINKING: Activity = { kind: 'thinking', label: 'Thinking…' };
 const READY: Activity = { kind: 'resting', label: 'Ready for the next task' };
 const DONE: Activity = { kind: 'resting', label: 'Done! Coffee time' };
 const COMPACTING: Activity = { kind: 'resting', label: 'Compacting memory…' };
+const LOUNGING: Activity = { kind: 'resting', label: 'Idle, resting on the sofa' };
 const STARTING: Activity = { kind: 'thinking', label: 'Starting a task' };
 
 export function createRoom(deskCount = DEFAULT_DESKS): RoomState {
   return { agents: {}, bossQueue: [], deskCount };
 }
 
-const agentKey = (e: RoomEvent): string =>
+export const agentKey = (e: RoomEvent): string =>
   e.agentId ? `${e.sessionId}:${e.agentId}` : e.sessionId;
 
 function freeDesk(state: RoomState): number {
@@ -51,6 +54,11 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     updatedAt: e.at,
     waitingSince: null,
     toolCount: 0,
+    detail: null,
+    model: isSub ? null : e.model,
+    usage: null,
+    todos: [],
+    effect: null,
   };
 }
 
@@ -77,11 +85,17 @@ const back = (patch: Partial<Agent>): Partial<Agent> => ({
 function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
   switch (e.kind) {
     case 'session_start':
-      return back({ status: 'idle', activity: null });
+      return back({ status: 'idle', activity: null, model: a.model ?? e.model });
     case 'prompt':
-      return back({ status: 'working', activity: THINKING });
+      return back({ status: 'working', activity: e.activity ?? THINKING });
     case 'tool_start':
-      return back({ status: 'working', activity: e.activity, toolCount: a.toolCount + 1 });
+      return back({
+        status: 'working',
+        activity: e.activity,
+        toolCount: a.toolCount + 1,
+        todos: e.todos ? applyTodoChange(a.todos, e.todos) : a.todos,
+        detail: e.detail ?? a.detail,
+      });
     case 'tool_end':
       return back({ status: 'working' });
     case 'tool_fail':
@@ -89,7 +103,12 @@ function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
     case 'needs_boss':
       return a.status === 'asking'
         ? {}
-        : { status: 'asking', question: e.message, waitingSince: e.at };
+        : {
+            status: 'asking',
+            question: e.message,
+            waitingSince: e.at,
+            detail: e.detail ?? a.detail,
+          };
     case 'idle_prompt':
       return a.status === 'asking' ? {} : { activity: READY };
     case 'subagent_start':
@@ -101,6 +120,8 @@ function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
       return back({ status: 'done', activity: DONE });
     case 'compact':
       return back({ status: 'break', activity: COMPACTING });
+    case 'teammate_idle':
+      return back({ status: 'lounging', activity: LOUNGING });
     default:
       return null;
   }
@@ -131,9 +152,26 @@ export function reduce(state: RoomState, e: RoomEvent): RoomState {
   const patch = patchFor(e, agent);
   if (!patch) return state;
 
-  const next: Agent = { ...agent, ...patch, updatedAt: e.at };
+  const effect = e.effect ? { ...e.effect, at: e.at } : agent.effect;
+  const next: Agent = { ...agent, ...patch, effect, updatedAt: e.at };
   const placed = withAgent(state, next);
   return next.status === 'asking' ? joinQueue(placed, id) : leaveQueue(placed, id);
+}
+
+const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Transcript meta (model, usage, todos) for a session's main agent. Never creates agents. */
+export function applyMeta(state: RoomState, sessionId: string, meta: AgentMeta): RoomState {
+  const agent = state.agents[sessionId];
+  if (!agent || agent.status === 'leaving') return state;
+  // Hook events keep the list live; an empty transcript list (not yet flushed) never wipes it.
+  const todos = meta.todos.length > 0 ? todosFromMeta(meta.todos) : agent.todos;
+  const next: Agent = { ...agent, model: meta.model ?? agent.model, usage: meta.usage, todos };
+  const same =
+    agent.model === next.model &&
+    sameJson(agent.usage, next.usage) &&
+    sameJson(agent.todos, next.todos);
+  return same ? state : withAgent(state, next);
 }
 
 /** Time-based cleanup: finish exits, idle quiet agents, drop dead sessions. */

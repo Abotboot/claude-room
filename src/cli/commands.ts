@@ -1,9 +1,22 @@
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { request } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { startServer, DEFAULT_PORT } from '../server/server';
+import { newAccessToken } from '../server/lan-gate';
+import { openEventStore } from '../server/store/open';
+import type { EventStore } from '../server/store/types';
+import { lanBanner, listenHost, phoneUrl, pickLanAddress } from './lan';
 import { addHooks, buildCommand, hasHooks, HOOK_EVENTS, removeHooks } from './hooks-config';
-import { emitterPath, globalSettingsPath, projectSettingsPath, roomDir } from './paths';
+import { pluginEnabled } from './plugin';
+import {
+  configPath,
+  emitterPath,
+  globalSettingsPath,
+  projectSettingsPath,
+  projectsDir,
+  roomDir,
+} from './paths';
 import { readSettings, writeSettingsWithBackup } from './settings-file';
 import { bold, confirm, dim, green, openBrowser, orange, red } from './ui';
 
@@ -12,10 +25,13 @@ export interface Flags {
   project: boolean;
   open: boolean;
   port: number;
+  /** Phone view on the same Wi-Fi. Off unless --lan is given. */
+  lan: boolean;
 }
 
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 const settingsPath = (f: Flags) => (f.project ? projectSettingsPath() : globalSettingsPath());
+const ownCommand = () => buildCommand(emitterPath());
 
 /** Copy the bundled emitter to a stable place so hooks survive npx cache cleanups. */
 export function ensureEmitter(): string {
@@ -32,7 +48,7 @@ export async function install(f: Flags): Promise<boolean> {
   const command = buildCommand(ensureEmitter());
   const { settings } = readSettings(file);
   const { settings: next, added } = addHooks(settings, command);
-  if (added.length === 0 && hasHooks(settings)) {
+  if (added.length === 0 && hasHooks(settings, command)) {
     console.log(green('✓ Hooks already installed in ') + file);
     if (JSON.stringify(next) !== JSON.stringify(settings)) writeSettingsWithBackup(file, next);
     return true;
@@ -54,7 +70,7 @@ export async function install(f: Flags): Promise<boolean> {
 export async function uninstall(f: Flags): Promise<void> {
   const file = settingsPath(f);
   const { exists, settings } = readSettings(file);
-  const { settings: next, removed } = removeHooks(settings);
+  const { settings: next, removed } = removeHooks(settings, ownCommand());
   if (!exists || removed === 0) {
     console.log(`No Claude Room hooks found in ${file}`);
     return;
@@ -85,30 +101,58 @@ const health = (port: number): Promise<boolean> =>
     req.end();
   });
 
+/** History is optional: if the store cannot open, the live office still runs. */
+function openStoreSafely(): EventStore | null {
+  try {
+    return openEventStore();
+  } catch (err) {
+    console.log(dim(`  Replay history is off: ${(err as Error).message}`));
+    return null;
+  }
+}
+
 export async function start(f: Flags, version: string): Promise<void> {
   ensureEmitter();
+  const global = readSettings(globalSettingsPath()).settings;
   const installed =
-    hasHooks(readSettings(globalSettingsPath()).settings) ||
-    hasHooks(readSettings(projectSettingsPath()).settings);
+    pluginEnabled(global) ||
+    hasHooks(global, ownCommand()) ||
+    hasHooks(readSettings(projectSettingsPath()).settings, ownCommand());
   if (!installed) await install(f);
 
   const url = `http://localhost:${f.port}`;
+  // 0.0.0.0 can bind next to an office already on 127.0.0.1:port, so ask first.
+  if (f.lan && (await health(f.port))) return alreadyRunning(f, url);
+  const store = openStoreSafely();
+  const token = f.lan ? newAccessToken() : null;
   try {
-    const server = await startServer({ port: f.port, webDir: here('./web'), version });
+    const server = await startServer({
+      host: listenHost(f.lan),
+      lan: token ? { token } : null,
+      port: f.port,
+      webDir: here('./web'),
+      version,
+      transcripts: { root: projectsDir() },
+      store,
+      configFile: configPath(),
+    });
     console.log(`\n  ${bold('Claude Room')} is open at ${green(url)}`);
     console.log(
       dim('  Start or keep using Claude Code; your agents will walk in. Ctrl+C to stop.\n'),
     );
+    if (token) printLanBanner(f.port, token);
     if (f.open) openBrowser(url);
-    const stop = () => void server.close().then(() => process.exit(0));
+    const stop = () =>
+      void server.close().then(() => {
+        store?.close();
+        process.exit(0);
+      });
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && (await health(f.port))) {
-      console.log(`Claude Room is already running at ${green(url)}`);
-      if (f.open) openBrowser(url);
-      return;
-    }
+    store?.close();
+    if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && (await health(f.port)))
+      return alreadyRunning(f, url);
     if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE') {
       throw new Error(
         `Port ${f.port} is busy. Try: npx claude-room --port 4778 (and set CLAUDE_ROOM_PORT=4778)`,
@@ -117,6 +161,18 @@ export async function start(f: Flags, version: string): Promise<void> {
     }
     throw err;
   }
+}
+
+function alreadyRunning(f: Flags, url: string): void {
+  console.log(`Claude Room is already running at ${green(url)}`);
+  if (f.lan) console.log(orange('  Stop it first to start again with the phone view (--lan).'));
+  if (f.open) openBrowser(url);
+}
+
+function printLanBanner(port: number, token: string): void {
+  const ip = pickLanAddress(networkInterfaces());
+  const ansi = process.stdout.isTTY === true && !process.env.NO_COLOR;
+  console.log(lanBanner(ip ? phoneUrl(ip, port, token) : null, { ansi }).join('\n') + '\n');
 }
 
 export async function doctor(f: Flags): Promise<void> {
@@ -128,19 +184,30 @@ export async function doctor(f: Flags): Promise<void> {
     `Node ${process.versions.node}`,
     'Install Node 18.18+',
   );
-  ok(existsSync(emitterPath()), `Hook emitter at ${emitterPath()}`, 'Run: npx claude-room install');
   let globalOk = false;
+  let pluginOk = false;
   try {
-    globalOk = hasHooks(readSettings(globalSettingsPath()).settings);
+    const global = readSettings(globalSettingsPath()).settings;
+    globalOk = hasHooks(global, ownCommand());
+    pluginOk = pluginEnabled(global);
   } catch (err) {
     ok(false, (err as Error).message);
   }
-  const projectOk = hasHooks(readSettings(projectSettingsPath()).settings);
+  const projectOk = hasHooks(readSettings(projectSettingsPath()).settings, ownCommand());
+  if (globalOk || projectOk || !pluginOk)
+    ok(
+      existsSync(emitterPath()),
+      `Hook emitter at ${emitterPath()}`,
+      'Run: npx claude-room install',
+    );
+  const where = globalOk ? 'global' : pluginOk ? 'plugin' : projectOk ? 'this project' : 'none';
   ok(
-    globalOk || projectOk,
-    `Hooks installed (${globalOk ? 'global' : projectOk ? 'this project' : 'none'})`,
+    globalOk || pluginOk || projectOk,
+    `Hooks installed (${where})`,
     'Run: npx claude-room install',
   );
+  if (globalOk && pluginOk)
+    ok(false, 'Hooks installed twice (settings and plugin)', 'Run: npx claude-room uninstall');
   ok(await health(f.port), `Server reachable on port ${f.port}`, 'Run: npx claude-room');
   console.log(dim(`\nEvents watched: ${HOOK_EVENTS.join(', ')}`));
 }
