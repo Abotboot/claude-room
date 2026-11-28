@@ -12,6 +12,7 @@ const ASK_TAP_MS = 30_000;
 const ASK_SLEEP_MS = 120_000;
 const REST_SLEEP_MS = 45_000;
 const CELEBRATE_MS = 1_800;
+const GHOST_ALPHA = 0.45;
 
 const STILL_ANIM: Record<Pose, AnimName> = {
   'sit-type': 'sit_typing',
@@ -49,6 +50,8 @@ export class Character extends Container {
   private readonly frames: Frames;
   private readonly maskFrames: Frames | null;
   private fading = false;
+  /** Guests from another room (only here for the boss queue) are drawn see-through. */
+  private ghost = false;
   private agent: Agent;
   private drop = 0;
 
@@ -124,6 +127,10 @@ export class Character extends Container {
     this.nameTag.visible = false;
   }
 
+  setGhost(ghost: boolean): void {
+    this.ghost = ghost;
+  }
+
   fadeOut(): void {
     this.fading = true;
   }
@@ -137,7 +144,7 @@ export class Character extends Container {
     this.t += dtMs;
     this.alpha = this.fading
       ? Math.max(0, this.alpha - dtMs / 400)
-      : Math.min(1, this.alpha + dtMs / 300);
+      : Math.min(this.ghost ? GHOST_ALPHA : 1, this.alpha + dtMs / 300);
     if (this.fading && this.alpha === 0) return false;
     if (!this.holding) this.move(dtMs);
     const targetDrop = !this.walking && this.seated ? LAYOUT.sitDrop : 0;

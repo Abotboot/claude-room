@@ -338,6 +338,108 @@ ul {
   color: var(--ok);
 }
 
+.room-tabs {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+.room-tabs[hidden],
+.rooms-overview[hidden] {
+  display: none;
+}
+.room-tabs button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--pixel);
+  font-size: 13px;
+  padding: 3px 10px;
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  background: rgba(28, 23, 21, 0.88);
+  color: var(--text);
+  cursor: pointer;
+  max-width: 220px;
+}
+.room-tabs button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-tabs button[aria-selected='true'] {
+  background: var(--cream);
+  color: var(--ink);
+}
+.room-tabs button:focus-visible,
+.room-card:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+.wait-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  display: inline-block;
+  background: var(--bad);
+}
+.rooms-overview {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.rooms-overview h2 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.rooms-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.room-card {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+.room-card[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.room-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.room-card-name {
+  color: var(--cream);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-card-sub {
+  color: var(--muted);
+  font-size: 11px;
+}
+.queue-rest li.other-room {
+  opacity: 0.6;
+}
+
 @media (max-width: 900px) {
   .app {
     grid-template-columns: 1fr;
