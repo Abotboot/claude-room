@@ -42,6 +42,11 @@ npx claude-room uninstall   # remove only Claude Room's hooks
 - **Privacy mode** (press `P` or the Privacy button): bubbles and the sidebar show only what
   kind of work is happening ("Editing a file", "Running a command"), and questions read
   "Needs your OK". Handy for screen sharing. The choice is remembered in this browser.
+- **Energy, cost and hats**: from each session's transcript. The bar over a character is the
+  context window left (green, then yellow under 50%, red under 20%, when they get sleepy);
+  200k tokens is assumed unless the model id ends in `[1m]`. Turn bars off with **Meters**.
+  Costs per agent and the "$X.XX today" chip are estimates at public list prices
+  (`src/shared/pricing.ts`), not a bill. Opus wears a crown, Sonnet a cap, Haiku a headband.
 
 ## Kiosk and stream overlay
 

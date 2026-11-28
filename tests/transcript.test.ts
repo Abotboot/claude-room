@@ -62,6 +62,12 @@ describe('parseTranscriptLine', () => {
     expect(parseTranscriptLine(assistantLine({ model: 'x'.repeat(500) }))?.model).toBeNull();
   });
 
+  it('keeps a 1M-context suffix on the model id', () => {
+    const line = assistantLine({ model: 'claude-opus-4-6[1m]' });
+    expect(parseTranscriptLine(line)?.model).toBe('claude-opus-4-6[1m]');
+    expect(parseTranscriptLine(assistantLine({ model: 'a[<b>]' }))?.model).toBeNull();
+  });
+
   it('treats missing or negative usage numbers as 0', () => {
     const line = JSON.stringify({
       type: 'assistant',

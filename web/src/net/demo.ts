@@ -1,6 +1,7 @@
 import { toRoomEvent } from '../../../src/shared/events';
 import { toLogEntry } from '../../../src/shared/log';
-import { createRoom, reduce, tick } from '../../../src/shared/reducer';
+import { applyMeta, createRoom, reduce, tick } from '../../../src/shared/reducer';
+import type { AgentMeta } from '../../../src/shared/transcript-meta';
 import type { RoomState } from '../../../src/shared/state';
 import type { FeedHandlers } from './socket';
 
@@ -53,6 +54,28 @@ const STEPS: Array<(s: string, cwd: string) => Payload> = [
   (s, cwd) => ({ session_id: s, cwd, hook_event_name: 'Stop' }),
 ];
 
+/** Fake transcript data so the demo shows hats, energy bars and costs. */
+const DEMO_MODELS = ['claude-opus-4-6', 'claude-sonnet-4-5', 'claude-haiku-4-5'];
+const DEMO_CONTEXT_START = [40_000, 110_000, 160_000];
+const DEMO_CONTEXT_MAX = 196_000;
+
+function demoMeta(i: number, turn: number): AgentMeta {
+  const start = DEMO_CONTEXT_START[i] ?? 40_000;
+  const span = DEMO_CONTEXT_MAX - 30_000;
+  const contextTokens = 30_000 + ((start - 30_000 + turn * 4_000) % span);
+  return {
+    model: DEMO_MODELS[i] ?? null,
+    usage: {
+      input: 1_500 * turn,
+      output: 900 * turn,
+      cacheRead: 35_000 * turn,
+      cacheWrite: 4_000 * turn,
+      contextTokens,
+    },
+    todos: [],
+  };
+}
+
 function tool(s: string, cwd: string, name: string, input: Payload): Payload {
   return { session_id: s, cwd, hook_event_name: 'PreToolUse', tool_name: name, tool_input: input };
 }
@@ -62,10 +85,11 @@ export function startDemo(handlers: FeedHandlers): () => void {
   handlers.onStatus('live');
   const timers: ReturnType<typeof setTimeout>[] = [];
 
-  const push = (payload: Payload) => {
+  const push = (payload: Payload, meta?: AgentMeta) => {
     const event = toRoomEvent(payload, Date.now());
     if (!event) return;
     state = reduce(state, event);
+    if (meta) state = applyMeta(state, event.sessionId, meta);
     handlers.onState(state);
     const entry = toLogEntry(event, state);
     if (entry) handlers.onLog([entry]);
@@ -76,7 +100,7 @@ export function startDemo(handlers: FeedHandlers): () => void {
     let step = (i * 5) % STEPS.length;
     const loop = () => {
       const make = STEPS[step % STEPS.length];
-      if (make) push(make(session, cwd));
+      if (make) push(make(session, cwd), demoMeta(i, step));
       const waitingForBoss = step % STEPS.length === 9;
       step++;
       timers.push(setTimeout(loop, waitingForBoss ? 7000 : 1800 + ((i * 977 + step * 431) % 2200)));

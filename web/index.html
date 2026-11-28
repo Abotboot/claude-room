@@ -57,6 +57,14 @@
             >
               Privacy
             </button>
+            <button
+              type="button"
+              id="meters-toggle"
+              aria-pressed="true"
+              title="Energy bars (context window left) over each agent"
+            >
+              Meters
+            </button>
             <button type="button" id="replay-toggle" aria-pressed="false">Replay</button>
             <button
               type="button"
@@ -117,6 +125,9 @@
             >
             <span id="chip-waiting" class="chip ask"
               ><i class="dot askc"></i><span id="count-waiting">0</span> waiting for you</span
+            >
+            <span id="chip-cost" class="chip cost" title="Estimated cost at public list prices"
+              ><span id="cost-today">$0.00</span> today<span class="est">est.</span></span
             >
           </div>
         </header>
