@@ -15,7 +15,9 @@ describe('idleWander', () => {
     expect(idleWander(agent({ status: 'working' }), late, true)).toBeNull();
     expect(idleWander(agent({ status: 'asking' }), late, true)).toBeNull();
     expect(idleWander(agent({ parentId: 'p' }), late, true)).toBeNull();
-    const anyMove = Array.from({ length: 50 }, (_, i) => idleWander(agent(), late + i * WANDER_SLOT_MS, false));
+    const anyMove = Array.from({ length: 50 }, (_, i) =>
+      idleWander(agent(), late + i * WANDER_SLOT_MS, false),
+    );
     expect(anyMove.every((w) => w === null)).toBe(true);
   });
 
@@ -32,6 +34,8 @@ describe('idleWander', () => {
 
   it('keeps a choice for the whole slot, so agents do not jitter', () => {
     const t = IDLE_WANDER_MS + 5 * WANDER_SLOT_MS;
-    expect(idleWander(agent(), t + 1, true)).toEqual(idleWander(agent(), t + WANDER_SLOT_MS - 1, true));
+    expect(idleWander(agent(), t + 1, true)).toEqual(
+      idleWander(agent(), t + WANDER_SLOT_MS - 1, true),
+    );
   });
 });

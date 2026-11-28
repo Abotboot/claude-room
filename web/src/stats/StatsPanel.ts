@@ -10,6 +10,7 @@ import { formatUsd, PRICE_NOTE } from '../../../src/shared/pricing';
 import { focusStep, monitorKey } from '../monitor/view';
 import { loadHistory } from '../replay/history';
 import { download } from './download';
+import { ACHIEVEMENTS, type Progress } from '../../../src/shared/achievements';
 import { reportCard, reportFileName } from './report';
 import { reportImage } from './reportImage';
 
@@ -87,6 +88,28 @@ function body(s: DayStats, cost: number | null): HTMLElement[] {
   return [tiles, busy, heatmap(s.hourly)];
 }
 
+/** Badges: earned ones bright, the rest dim with a progress bar and what they unlock. */
+function badges(p: Progress): HTMLElement[] {
+  const grid = el('ul', 'badges');
+  for (const a of ACHIEVEMENTS) {
+    const got = p.earned.includes(a.id);
+    const li = el('li', got ? 'badge earned' : 'badge');
+    li.append(el('b', 'badge-title', a.title), el('span', 'badge-hint', a.hint));
+    if (!got) {
+      const bar = el('span', 'badge-bar');
+      const fill = el('span', 'badge-fill');
+      fill.style.width = `${Math.round(a.progress(p) * 100)}%`;
+      bar.append(fill);
+      li.append(bar);
+    }
+    if (a.unlock)
+      li.append(el('span', 'badge-unlock', `${got ? 'Unlocked' : 'Unlocks'}: ${a.unlock.label}`));
+    grid.append(li);
+  }
+  const earned = ACHIEVEMENTS.filter((a) => p.earned.includes(a.id)).length;
+  return [el('h3', 'stats-sub', `Achievements · ${earned} of ${ACHIEVEMENTS.length}`), grid];
+}
+
 /** "Today" stats wall: a dialog built from today's stored events. Text via textContent only. */
 export class StatsPanel {
   private root: HTMLElement | null = null;
@@ -96,6 +119,7 @@ export class StatsPanel {
   constructor(
     private readonly button: HTMLElement,
     private readonly costToday: () => number | null,
+    private readonly achievements: () => Progress,
   ) {
     button.addEventListener('click', () => (this.root ? this.close() : void this.open()));
   }
@@ -152,7 +176,11 @@ export class StatsPanel {
       if (seq !== this.seq) return;
       const stats = dayStats(events);
       const cost = this.costToday();
-      content.replaceChildren(...body(stats, cost), this.saveButton(stats, cost));
+      content.replaceChildren(
+        ...body(stats, cost),
+        this.saveButton(stats, cost),
+        ...badges(this.achievements()),
+      );
     } catch (err) {
       if (seq !== this.seq) return;
       content.replaceChildren(

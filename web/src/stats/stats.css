@@ -163,3 +163,52 @@
   outline: 2px solid var(--cream);
   outline-offset: 2px;
 }
+
+.stats-sub {
+  margin: 18px 0 8px;
+  font-family: var(--pixel);
+  font-size: 15px;
+  font-weight: 500;
+}
+.badges {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+.badge {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  opacity: 0.75;
+  font-size: 12px;
+}
+.badge.earned {
+  border-color: var(--warn);
+  opacity: 1;
+}
+.badge-title {
+  font-family: var(--pixel);
+  font-size: 14px;
+  font-weight: 500;
+}
+.badge.earned .badge-title::before {
+  content: '★ ';
+  color: var(--warn);
+}
+.badge-hint,
+.badge-unlock {
+  color: var(--muted);
+}
+.badge-bar {
+  height: 4px;
+  background: var(--line);
+}
+.badge-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

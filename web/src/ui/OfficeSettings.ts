@@ -14,6 +14,7 @@ import {
   type Theme,
   type WinterChoice,
 } from '../scene/office-look';
+import { isUnlocked, unlockFor, type UnlockKind } from '../../../src/shared/achievements';
 
 const LOOK_KEY = 'claude-room.office';
 const WINTER_KEY = 'claude-room.winter';
@@ -47,13 +48,17 @@ function select<T extends string>(
   label: (v: T) => string,
   current: T,
   onChange: (v: T) => void,
+  locked: (v: T) => string | null = () => null,
 ): HTMLSelectElement {
   const s = document.createElement('select');
   s.id = id;
   for (const v of values) {
     const o = document.createElement('option');
     o.value = v;
-    o.textContent = label(v);
+    // An item already in use stays pickable, even if it is locked now.
+    const lock = v === current ? null : locked(v);
+    o.textContent = lock ? `${label(v)} (unlock: ${lock})` : label(v);
+    o.disabled = lock !== null;
     s.append(o);
   }
   s.value = current;
@@ -80,11 +85,25 @@ export class OfficeSettings {
     return v === 'on' || v === 'off' ? v : 'auto';
   })();
   private theme: Theme = 'evening';
+  private earned: readonly string[] = [];
 
   constructor(private readonly apply: (theme: Theme, layers: string[]) => void) {
     this.buildForm();
+    this.bindWinter();
     // Winter starts and ends on its own, even if the page stays open for days.
     setInterval(() => this.render(), RECHECK_MS);
+  }
+
+  /** Achievements unlock rugs, plants and desk items; rebuild the choices when that changes. */
+  setEarned(earned: readonly string[]): void {
+    if (earned.length === this.earned.length) return;
+    this.earned = earned;
+    this.buildForm();
+  }
+
+  /** The achievement title that still has to unlock this item, else null. */
+  private lockFor(kind: UnlockKind, item: string): string | null {
+    return isUnlocked(kind, item, this.earned) ? null : (unlockFor(kind, item)?.title ?? 'later');
   }
 
   setTheme(theme: Theme): void {
@@ -103,18 +122,27 @@ export class OfficeSettings {
   }
 
   private buildForm(): void {
-    const rug = document.getElementById('office-rug');
-    rug?.replaceWith(
-      select<Rug>('office-rug', RUGS, cap, this.look.rug, (v) =>
-        this.update({ ...this.look, rug: v }),
+    document.getElementById('office-rug')?.replaceWith(
+      select<Rug>(
+        'office-rug',
+        RUGS,
+        cap,
+        this.look.rug,
+        (v) => this.update({ ...this.look, rug: v }),
+        (v) => this.lockFor('rug', v),
       ),
     );
     document.getElementById('office-plants')?.replaceChildren(
       ...PLANT_SPOTS.map((spot) =>
         labelled(
           SPOT_LABEL[spot],
-          select<Plant>(`office-plant-${spot}`, PLANTS, cap, this.look.plants[spot], (v) =>
-            this.update({ ...this.look, plants: { ...this.look.plants, [spot]: v } }),
+          select<Plant>(
+            `office-plant-${spot}`,
+            PLANTS,
+            cap,
+            this.look.plants[spot],
+            (v) => this.update({ ...this.look, plants: { ...this.look.plants, [spot]: v } }),
+            (v) => this.lockFor('plant', v),
           ),
         ),
       ),
@@ -123,12 +151,24 @@ export class OfficeSettings {
       ...this.look.desks.map((item, i) =>
         labelled(
           `Desk ${i + 1}`,
-          select<DeskItem>(`office-desk-${i + 1}`, DESK_ITEMS, cap, item, (v) =>
-            this.update({ ...this.look, desks: this.look.desks.map((d, j) => (j === i ? v : d)) }),
+          select<DeskItem>(
+            `office-desk-${i + 1}`,
+            DESK_ITEMS,
+            cap,
+            item,
+            (v) =>
+              this.update({
+                ...this.look,
+                desks: this.look.desks.map((d, j) => (j === i ? v : d)),
+              }),
+            (v) => this.lockFor('desk', v),
           ),
         ),
       ),
     );
+  }
+
+  private bindWinter(): void {
     const winter = document.getElementById('office-winter') as HTMLSelectElement | null;
     if (!winter) return;
     winter.value = this.winter;

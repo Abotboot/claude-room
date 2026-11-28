@@ -42,6 +42,8 @@ import { DeskView } from './ui/DeskView';
 import { CompactWindow } from './ui/CompactWindow';
 import { GeneralSettings } from './ui/GeneralSettings';
 import { OfficeSettings } from './ui/OfficeSettings';
+import { AchievementTracker } from './ui/AchievementTracker';
+import { emptyProgress } from '../../src/shared/achievements';
 import { loadRoom, saveRoom } from './ui/room-choice';
 import { RoomPicker } from './ui/rooms';
 import { SettingsPanel } from './ui/settings';
@@ -170,6 +172,8 @@ async function boot(): Promise<void> {
     selection.set(id),
   );
   const general = new GeneralSettings((text) => toasts.note(text));
+  // Phones have no event history; achievements live on this computer's browser.
+  const achievements = phone.phone ? null : new AchievementTracker((text) => toasts.note(text));
   const tasks = new TasksPanel();
   const showTasks = () => {
     if (!latest || !roomState) return;
@@ -195,6 +199,7 @@ async function boot(): Promise<void> {
     showTasks();
   });
   const officeLook = new OfficeSettings((theme, layers) => void office.setScene(theme, layers));
+  achievements?.onChange((p) => officeLook.setEarned(p.earned));
   const setOfficeEmpty = bindThemeButtons((theme) => officeLook.setTheme(theme));
   bindMetersToggle((on) => director.setEnergyVisible(on));
   const rooms = createRooms(director, sidebar, decor, view.kiosk || view.overlay, (s) => {
@@ -203,7 +208,11 @@ async function boot(): Promise<void> {
   });
   const costToday = new CostToday();
   let costTodayUsd: number | null = null;
-  new StatsPanel(document.getElementById('stats-toggle') as HTMLElement, () => costTodayUsd);
+  new StatsPanel(
+    document.getElementById('stats-toggle') as HTMLElement,
+    () => costTodayUsd,
+    () => achievements?.progress ?? emptyProgress(),
+  );
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
   // Replay owns the scene while active; the live feed is remembered and restored on exit.
