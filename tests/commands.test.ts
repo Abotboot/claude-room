@@ -96,6 +96,49 @@ describe('cli commands', () => {
     expect(out).not.toMatch(/✗/);
   });
 
+  it('start does not add settings hooks when the Claude Code plugin is enabled', async () => {
+    mkdirSync(join(home, '.claude'));
+    writeFileSync(
+      settingsFile(),
+      JSON.stringify({ enabledPlugins: { 'pixel-room@pixel-room': true } }),
+    );
+    const server = await startServer({ port: 0 });
+    await start(flags({ port: server.port }), 'test');
+    await server.close();
+    expect(read()).toEqual({ enabledPlugins: { 'pixel-room@pixel-room': true } });
+    expect(logs.join('\n')).toMatch(/already running/);
+  });
+
+  it('doctor counts the plugin as installed hooks', async () => {
+    mkdirSync(join(home, '.claude'));
+    writeFileSync(
+      settingsFile(),
+      JSON.stringify({ enabledPlugins: { 'pixel-room@pixel-room': true } }),
+    );
+    await doctor(flags());
+    expect(logs.join('\n')).toMatch(/✓ Hooks installed \(plugin\)/);
+    expect(logs.join('\n')).not.toMatch(/Hook emitter/);
+  });
+
+  it('doctor warns when hooks come from both settings and the plugin', async () => {
+    await install(flags());
+    writeFileSync(
+      settingsFile(),
+      JSON.stringify({ ...read(), enabledPlugins: { 'pixel-room@local': true } }),
+    );
+    await doctor(flags());
+    expect(logs.join('\n')).toMatch(/✗ Hooks installed twice/);
+  });
+
+  it('finds its hooks when CLAUDE_ROOM_HOME is a custom folder', async () => {
+    process.env.CLAUDE_ROOM_HOME = join(home, 'custom-room');
+    await install(flags());
+    await doctor(flags());
+    expect(logs.join('\n')).toMatch(/✓ Hooks installed \(global\)/);
+    await uninstall(flags());
+    expect(read()).toEqual({});
+  });
+
   it('start reports when another Claude Room already runs on the port', async () => {
     await install(flags());
     const server = await startServer({ port: 0 });

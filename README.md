@@ -30,6 +30,32 @@ npx claude-room doctor      # check the setup
 npx claude-room uninstall   # remove only Claude Room's hooks
 ```
 
+Options: `--no-open` (don't open the browser), `--port <n>` (hooks read `CLAUDE_ROOM_PORT`),
+`--yes` (don't ask), `--project` (use `./.claude/settings.local.json`).
+Needs Node 18.18 or newer.
+
+### Or: install the hooks as a Claude Code plugin
+
+Prefer not to have anything written into `settings.json`? The package is also a Claude Code
+plugin, named `pixel-room` (plugin names starting with `claude-` are reserved for Anthropic).
+It bundles the same hooks, pointing at the emitter that ships inside the package:
+
+```text
+/plugin marketplace add harpreetkbadhan/claude-room
+/plugin install pixel-room@pixel-room
+```
+
+Restart Claude Code, then run `npx claude-room` as usual to open the office. When the plugin is
+enabled, `npx claude-room` doesn't offer to add settings hooks, and `npx claude-room doctor`
+reports `Hooks installed (plugin)`. If you used `npx claude-room install` before, run
+`npx claude-room uninstall` so events aren't sent twice (doctor warns about this).
+
+To try the plugin from a clone: `pnpm build && claude --plugin-dir .`
+
+Plugin files: `.claude-plugin/plugin.json` (manifest), `hooks/hooks.json` (the hooks, kept in
+sync with the installer by a unit test) and `.claude-plugin/marketplace.json` (lists the plugin,
+fetched from the `claude-room` npm package).
+
 ## Character editor
 
 Click the gear under the office to give each project a display name, a shirt color and a

@@ -1,15 +1,34 @@
 {
   "name": "claude-room",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Watch your Claude Code agents work as tiny pixel office workers.",
+  "keywords": [
+    "claude-code",
+    "claude",
+    "hooks",
+    "agents",
+    "visualizer",
+    "pixel-art",
+    "office",
+    "cli"
+  ],
+  "homepage": "https://github.com/harpreetkbadhan/claude-room#readme",
+  "bugs": {
+    "url": "https://github.com/harpreetkbadhan/claude-room/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/harpreetkbadhan/claude-room.git"
+  },
   "license": "MIT",
   "type": "module",
   "bin": {
     "claude-room": "dist/cli.js"
   },
   "files": [
-    "dist"
+    ".claude-plugin/plugin.json",
+    "dist",
+    "hooks"
   ],
   "engines": {
     "node": ">=18.18"
@@ -25,7 +44,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "prepublishOnly": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "packageManager": "pnpm@11.1.2",
   "dependencies": {
