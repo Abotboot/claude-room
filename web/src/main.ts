@@ -11,6 +11,7 @@ import { Office } from './scene/Office';
 import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
+import { WaitNotifier } from './ui/bell';
 import { applyViewMode } from './ui/kiosk';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Sidebar } from './ui/sidebar';
@@ -65,6 +66,7 @@ async function boot(): Promise<void> {
   const director = new Director(actors, bubbles, office, sprites);
   office.setBackdrop(!view.overlay);
   const sidebar = new Sidebar();
+  const notifier = new WaitNotifier();
   bindThemeButtons((theme) => office.setTheme(theme));
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
@@ -111,6 +113,7 @@ async function boot(): Promise<void> {
     onState: (s) => {
       liveState = s;
       sound?.onState(s);
+      notifier.setState(s);
       if (!replay.active) showState(s);
     },
     onLog: (entries) => {

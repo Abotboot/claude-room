@@ -123,6 +123,14 @@ button {
   background: var(--accent);
   color: var(--ink);
 }
+#bell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#bell[data-blocked='true'] {
+  opacity: 0.6;
+}
 #sound-toggle {
   display: flex;
   align-items: center;
