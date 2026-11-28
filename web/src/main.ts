@@ -34,6 +34,7 @@ import { phoneView } from './ui/phone';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Toasts } from './ui/Toasts';
 import { RoomDecor } from './scene/RoomDecor';
+import { CompactWindow } from './ui/CompactWindow';
 import { loadRoom, saveRoom } from './ui/room-choice';
 import { RoomPicker } from './ui/rooms';
 import { SettingsPanel } from './ui/settings';
@@ -114,6 +115,11 @@ async function boot(): Promise<void> {
   office.setBackdrop(!view.overlay);
   const sidebar = new Sidebar(select);
   const notifier = new WaitNotifier();
+  const compact = new CompactWindow(
+    document.getElementById('compact-toggle') as HTMLButtonElement,
+    () => privacy || phone.forcePrivacy,
+    (id) => selection.set(id),
+  );
   const toasts = new Toasts(document.getElementById('toasts') as HTMLElement, (id) =>
     selection.set(id),
   );
@@ -218,6 +224,7 @@ async function boot(): Promise<void> {
       sound?.onState(s);
       notifier.setState(s);
       toasts.update(s, privacy || phone.forcePrivacy);
+      compact.update(s);
       settings.setState(s);
       if (!replay.active) showState(s);
     },

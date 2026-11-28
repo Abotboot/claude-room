@@ -853,3 +853,53 @@ body.overlay .stage {
 body.overlay .toasts {
   display: none;
 }
+
+/* Mini window (Document Picture-in-Picture): counters and the boss queue only. */
+body.compact {
+  padding: 12px;
+  overflow: auto;
+}
+.compact-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.compact .chip.ask.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.compact-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.compact-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.compact-name {
+  font-family: var(--pixel);
+  font-size: 14px;
+}
+.compact-wait {
+  color: var(--muted);
+}
+.compact-q {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.compact-empty {
+  color: var(--muted);
+}
