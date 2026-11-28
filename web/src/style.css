@@ -560,7 +560,7 @@ ul {
 }
 .chip.cost .est {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   margin-left: 6px;
 }
 .room .dot {
