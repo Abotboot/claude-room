@@ -1,16 +1,19 @@
 import type { LogEntry } from '../../../src/shared/log';
+import type { Note } from '../../../src/shared/notes';
 import type { RoomState } from '../../../src/shared/state';
 
 export interface FeedHandlers {
   onState(state: RoomState): void;
   onLog(entries: LogEntry[]): void;
+  onNote(note: Note): void;
   onStatus(status: 'live' | 'connecting' | 'offline'): void;
 }
 
 type Message =
   | { type: 'hello'; state: RoomState; log: LogEntry[] }
   | { type: 'state'; state: RoomState }
-  | { type: 'event'; entry: LogEntry };
+  | { type: 'event'; entry: LogEntry }
+  | { type: 'note'; note: Note };
 
 /** WebSocket feed with automatic reconnect (backoff up to 5s). */
 export function connectLive(handlers: FeedHandlers): () => void {
@@ -39,6 +42,7 @@ export function connectLive(handlers: FeedHandlers): () => void {
         handlers.onLog(msg.log);
       } else if (msg.type === 'state') handlers.onState(msg.state);
       else if (msg.type === 'event') handlers.onLog([msg.entry]);
+      else if (msg.type === 'note') handlers.onNote(msg.note);
     };
     ws.onclose = () => {
       handlers.onStatus('offline');

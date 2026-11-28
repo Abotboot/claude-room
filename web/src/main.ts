@@ -167,6 +167,7 @@ async function boot(): Promise<void> {
       shownLog = liveLog;
       sidebar.addLog(viewLog(entries));
     },
+    onNote: (note) => director.sendNote(note),
     onStatus: (s) => sidebar.setStatus(s),
   };
 

@@ -27,6 +27,9 @@ describe('describeTool', () => {
     ['TaskUpdate', { taskId: '1' }, 'planning', 'Updating a task'],
     ['EnterPlanMode', {}, 'planning', 'Drawing up a plan'],
     ['ExitPlanMode', { plan: 'x' }, 'planning', 'Presenting the plan'],
+    ['SendMessage', { recipient: 'researcher' }, 'delegating', 'Note to researcher'],
+    ['SendMessage', { to: 'tester' }, 'delegating', 'Note to tester'],
+    ['SendMessage', { type: 'broadcast' }, 'delegating', 'Note to the team'],
     ['mcp__claude_ai_Linear__save_issue', {}, 'mcp', 'Linear: save issue'],
     ['mcp__github__create_pr', {}, 'mcp', 'github: create pr'],
     [

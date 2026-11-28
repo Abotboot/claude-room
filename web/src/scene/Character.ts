@@ -18,6 +18,8 @@ const CELEBRATE_MS = 1_800;
 const BAR_GAP = 4;
 const BAR_SPACE = ENERGY_BAR.h + ENERGY_BAR.pad * 2 + BAR_GAP;
 const GHOST_ALPHA = 0.45;
+/** An idle teammate looks around on the sofa for a moment before dozing off. */
+const NAP_DOZE_MS = 6_000;
 
 const STILL_ANIM: Record<Pose, AnimName> = {
   'sit-type': 'sit_typing',
@@ -29,6 +31,7 @@ const STILL_ANIM: Record<Pose, AnimName> = {
   plan: 'look_window',
   ask: 'asking',
   rest: 'idle',
+  nap: 'sleeping',
   coffee: 'coffee',
   error: 'error',
   leave: 'idle',
@@ -110,7 +113,7 @@ export class Character extends Container {
     this.cursor = 'pointer';
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
-    // Clickable body (opens the monitor zoom); a little wider than the sprite for easy taps.
+    // Clickable body (opens the monitor zoom; hovering draws links to subagents); a little wider than the sprite for easy taps.
     this.eventMode = 'static';
     this.cursor = 'pointer';
     this.hitArea = new Rectangle(-22, junior ? -80 : -96, 44, junior ? 80 : 96);
@@ -134,6 +137,11 @@ export class Character extends Container {
   /** World y of the top of the head. */
   private get top(): number {
     return this.y + this.drop - (this.agent.parentId ? 72 : 86);
+  }
+
+  /** Middle of the body in world space, where "works for" links attach. */
+  get chestPoint(): Point {
+    return { x: this.x, y: this.y + this.drop - (this.agent.parentId ? 34 : 44) };
   }
 
   walk(path: Point[]): void {
@@ -226,6 +234,7 @@ export class Character extends Container {
     }
     if (this.pose === 'rest' && Date.now() - this.agent.updatedAt > REST_SLEEP_MS)
       return 'sleeping';
+    if (this.pose === 'nap' && Date.now() - this.agent.updatedAt < NAP_DOZE_MS) return 'idle';
     if (this.pose === 'leave') return 'walk_up';
     return STILL_ANIM[this.pose];
   }

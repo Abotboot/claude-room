@@ -64,6 +64,7 @@ export function redactEvent(e: RoomEvent): RoomEvent {
     agentType: opt(e.agentType),
     activity: e.activity ? { ...e.activity, label: redactSecrets(e.activity.label) } : null,
     message: opt(e.message),
+    recipient: opt(e.recipient),
     effect: e.effect?.label ? { ...e.effect, label: redactSecrets(e.effect.label) } : e.effect,
   };
 }

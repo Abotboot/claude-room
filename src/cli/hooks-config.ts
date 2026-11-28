@@ -13,6 +13,7 @@ export const HOOK_EVENTS = [
   'SubagentStop',
   'Stop',
   'PreCompact',
+  'TeammateIdle',
 ] as const;
 
 const TOOL_EVENTS = new Set<string>([

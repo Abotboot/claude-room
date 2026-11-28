@@ -4,7 +4,8 @@ import type { Activity } from './labels';
 import type { AgentUsage } from './transcript-meta';
 import type { Todo } from './todos';
 
-export type AgentStatus = 'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving';
+export type AgentStatus =
+  'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving' | 'lounging';
 
 /** The latest celebration or courier for an agent; `at` tells the client when it happened. */
 export interface AgentEffect {

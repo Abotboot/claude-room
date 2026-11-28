@@ -20,6 +20,7 @@ const KINDS = [
   'subagent_stop',
   'stop',
   'compact',
+  'teammate_idle',
   'unknown',
 ] as const;
 
@@ -82,6 +83,13 @@ export const StoredEventSchema = z.object({
   todos: TodoChangeSchema.nullable().optional(),
   // Events stored before effects existed have no field: treat as none.
   effect: EffectSchema.nullable()
+    .optional()
+    .transform((v) => v ?? null),
+  // Events stored before agent-team notes existed have no recipient: treat as none.
+  recipient: z
+    .string()
+    .max(200)
+    .nullable()
     .optional()
     .transform((v) => v ?? null),
   at: z.number().int().nonnegative(),

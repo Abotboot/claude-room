@@ -29,6 +29,13 @@ describe('buildCommand', () => {
   });
 });
 
+describe('HOOK_EVENTS', () => {
+  it('includes TeammateIdle for agent teams', () => {
+    expect(HOOK_EVENTS).toContain('TeammateIdle');
+    expect(HOOK_EVENTS).toHaveLength(13);
+  });
+});
+
 describe('addHooks', () => {
   it('adds our hook to every event and keeps existing hooks untouched', () => {
     const before = JSON.stringify(existing);

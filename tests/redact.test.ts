@@ -96,6 +96,12 @@ describe('redactSecrets', () => {
 describe('redactEvent', () => {
   const ev = (payload: unknown): RoomEvent => toRoomEvent(payload, 1)!;
 
+  it('redacts note recipients, which come straight from tool input', () => {
+    const e = { ...ev(hooks.sendMessage), recipient: `TOKEN=${OPENAI}` };
+    expect(redactEvent(e).recipient).not.toContain(OPENAI);
+    expect(redactEvent(ev(hooks.sendMessage)).recipient).toBe('researcher');
+  });
+
   it('redacts labels and messages and returns a new object', () => {
     const e = ev(hooks.sessionStart);
     const dirty: RoomEvent = {

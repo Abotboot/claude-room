@@ -156,6 +156,23 @@ describe('server', () => {
     expect((await http(port, 'GET', '/api/state')).body).not.toContain(secret);
   });
 
+  it('broadcasts a note when an agent sends a message', async () => {
+    server = await startServer({ port: 0 });
+    const port = server.port;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const messages: Array<{ type: string; note?: unknown }> = [];
+    await new Promise<void>((resolve) => {
+      ws.on('message', (m) => {
+        messages.push(JSON.parse(String(m)));
+        if (messages.some((x) => x.type === 'note')) resolve();
+      });
+      ws.on('open', () => void post(port, hooks.sendMessage));
+    });
+    ws.close();
+    const note = messages.find((m) => m.type === 'note');
+    expect(note?.note).toMatchObject({ fromId: 'sess-1', toId: null, recipient: 'researcher' });
+  });
+
   it('rejects WebSocket connections from other websites', async () => {
     server = await startServer({ port: 0 });
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`, {

@@ -5,6 +5,7 @@ import { toRoomEvent, transcriptRef, type RoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
 import { applyMeta, createRoom, reduce, tick } from '../shared/reducer';
 import { redactEvent, redactMeta } from '../shared/redact';
+import { noteFor, type Note } from '../shared/notes';
 import type { RoomState } from '../shared/state';
 import { parseRangeQuery } from './events-api';
 import { serveStatic } from './static';
@@ -39,7 +40,8 @@ export interface RoomServer {
 export type ServerMessage =
   | { type: 'hello'; state: RoomState; log: LogEntry[] }
   | { type: 'state'; state: RoomState }
-  | { type: 'event'; entry: LogEntry };
+  | { type: 'event'; entry: LogEntry }
+  | { type: 'note'; note: Note };
 
 class BodyTooLarge extends Error {}
 
@@ -136,6 +138,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       log = [...log.slice(-(LOG_LIMIT - 1)), entry];
       broadcast({ type: 'event', entry });
     }
+    const note = noteFor(event, state);
+    if (note) broadcast({ type: 'note', note });
     send(res, 204);
   }
 

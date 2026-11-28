@@ -28,6 +28,8 @@ export default defineConfig({
         'web/src/ui/selection.ts',
         'web/src/scene/rooms.ts',
         'web/src/ui/room-choice.ts',
+        'web/src/scene/flight.ts',
+        'web/src/scene/links.ts',
       ],
       exclude: ['src/cli/index.ts', 'src/cli/ui.ts'],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },

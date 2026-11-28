@@ -11,6 +11,7 @@ export type Pose =
   | 'plan'
   | 'ask'
   | 'rest'
+  | 'nap'
   | 'coffee'
   | 'error'
   | 'leave';
@@ -38,6 +39,8 @@ export function wantFor(agent: Agent): Want {
       return { place: 'sofa', pose: 'rest' };
     case 'break':
       return { place: 'coffee', pose: 'coffee' };
+    case 'lounging':
+      return { place: 'sofa', pose: 'nap' };
     case 'idle':
       return { place: 'seat', pose: 'sit-idle' };
     case 'working':

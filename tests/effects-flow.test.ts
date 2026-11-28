@@ -100,4 +100,13 @@ describe('stored events', () => {
     expect(parseStoredEvent(old)?.effect).toBeNull();
     expect(parseStoredEvent({ ...e, effect: { kind: 'fireworks', label: null } })).toBeNull();
   });
+
+  it('round-trips notes and idle teammates, and accepts old events without a recipient', () => {
+    const note = ev(hooks.sendMessage);
+    expect(parseStoredEvent(JSON.parse(JSON.stringify(note)))).toEqual(note);
+    const idle = ev({ ...base, hook_event_name: 'TeammateIdle', teammate_name: 'dev' });
+    expect(parseStoredEvent(JSON.parse(JSON.stringify(idle)))).toEqual(idle);
+    const { recipient: _drop, ...old } = ev(hooks.prompt);
+    expect(parseStoredEvent(old)?.recipient).toBeNull();
+  });
 });
