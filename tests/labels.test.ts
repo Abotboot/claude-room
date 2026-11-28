@@ -25,7 +25,12 @@ describe('describeTool', () => {
     ['TodoWrite', {}, 'planning', 'Updating todo list'],
     ['mcp__claude_ai_Linear__save_issue', {}, 'mcp', 'Linear: save issue'],
     ['mcp__github__create_pr', {}, 'mcp', 'github: create pr'],
-    ['mcp__plugin_ecc_chrome-devtools__take_screenshot', {}, 'mcp', 'chrome-devtools: take screenshot'],
+    [
+      'mcp__plugin_ecc_chrome-devtools__take_screenshot',
+      {},
+      'mcp',
+      'chrome-devtools: take screenshot',
+    ],
     ['mcp__plugin_engineering_linear__authenticate', {}, 'mcp', 'linear: authenticate'],
     ['SomethingNew', {}, 'other', 'Using SomethingNew'],
   ];

@@ -114,3 +114,21 @@ test('stays smooth with 20 agents in the room', async ({ page, request }) => {
 
   for (const id of ids) await hook(request, id, { hook_event_name: 'SessionEnd' });
 });
+
+test('agents already in the office appear in place after a reload', async ({ page, request }) => {
+  const id = `reload-${Date.now()}`;
+  await hook(request, id, { hook_event_name: 'SessionStart' });
+  await hook(request, id, {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Edit',
+    tool_input: { file_path: `${CWD}/src/a.ts` },
+  });
+  await page.goto('/?test');
+  await expect(page.locator('#status')).toHaveText('live');
+  await expect.poll(async () => (await charOf(page, id)) !== undefined).toBe(true);
+  const first = await charOf(page, id);
+  // Not walking in from the door (56,160): it is already standing or sitting at its spot.
+  expect(first?.walking).toBe(false);
+  expect(`${first?.x},${first?.y}`).not.toBe('56,160');
+  await hook(request, id, { hook_event_name: 'SessionEnd' });
+});

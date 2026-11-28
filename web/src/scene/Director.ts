@@ -18,6 +18,8 @@ export class Director {
   private desired = new Map<string, Target>();
   private readonly grid = walkableGrid(LAYOUT);
   private state: RoomState | null = null;
+  /** Agents already in the office when the page opens appear in place instead of walking in. */
+  private firstSync = true;
 
   constructor(
     private readonly actors: Container,
@@ -34,7 +36,13 @@ export class Director {
     for (const agent of Object.values(state.agents)) {
       let char = this.chars.get(agent.id);
       if (!char) {
-        char = new Character(agent, LAYOUT.door, this.sprites);
+        const target = this.firstSync ? this.desired.get(agent.id) : undefined;
+        char = new Character(agent, target?.point ?? LAYOUT.door, this.sprites);
+        if (target) {
+          this.committed.set(agent.id, target);
+          char.pose = target.pose;
+          char.seated = target.seated;
+        }
         this.chars.set(agent.id, char);
         this.actors.addChild(char);
         this.bubbles.addChild(char.bubble);
@@ -42,6 +50,7 @@ export class Director {
       char.setInfo(agent);
     }
     for (const [id, char] of this.chars) if (!(id in state.agents)) char.fadeOut();
+    this.firstSync = false;
   }
 
   update(dtMs: number): void {
