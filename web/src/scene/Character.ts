@@ -1,6 +1,8 @@
-import { Container, Sprite, Text, type Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import { contextLeft, hatFor } from '../../../src/shared/models';
 import type { Agent } from '../../../src/shared/state';
 import { Bubble, type BubbleStyle } from './Bubble';
+import { ENERGY_BAR, barFill, energyColor, tiredAnim } from './energy';
 import { LAYOUT, type Point } from './layout';
 import { C, SHIRTS, pickBy } from './palette';
 import { ANIMS, type AnimName, type Frames, type SpriteSet } from './sprites';
@@ -12,6 +14,9 @@ const ASK_TAP_MS = 30_000;
 const ASK_SLEEP_MS = 120_000;
 const REST_SLEEP_MS = 45_000;
 const CELEBRATE_MS = 1_800;
+/** Gap between the top of the head and the energy bar, and the room the bar takes. */
+const BAR_GAP = 4;
+const BAR_SPACE = ENERGY_BAR.h + ENERGY_BAR.pad * 2 + BAR_GAP;
 
 const STILL_ANIM: Record<Pose, AnimName> = {
   'sit-type': 'sit_typing',
@@ -45,6 +50,11 @@ export class Character extends Container {
   private holdAnim: { name: AnimName; until: number } | null = null;
   private readonly body = new Sprite();
   private readonly shirt = new Sprite();
+  private readonly hat = new Sprite();
+  private readonly energy = new Graphics();
+  private hatFrames: Frames | null = null;
+  private energyLeft: number | null = null;
+  private showEnergy = true;
   private readonly nameTag: Text;
   private readonly frames: Frames;
   private readonly maskFrames: Frames | null;
@@ -52,7 +62,11 @@ export class Character extends Container {
   private agent: Agent;
   private drop = 0;
 
-  constructor(agent: Agent, spawn: Point, sprites: SpriteSet) {
+  constructor(
+    agent: Agent,
+    spawn: Point,
+    private readonly sprites: SpriteSet,
+  ) {
     super();
     this.agent = agent;
     this.agentId = agent.id;
@@ -60,7 +74,7 @@ export class Character extends Container {
     const junior = agent.parentId !== null;
     this.frames = junior ? sprites.junior : sprites.agent;
     this.maskFrames = junior ? null : sprites.agentMask;
-    for (const s of [this.body, this.shirt]) {
+    for (const s of [this.body, this.shirt, this.hat]) {
       s.anchor.set(0.5, 1);
       s.scale.set(SCALE);
       s.roundPixels = true;
@@ -79,7 +93,8 @@ export class Character extends Container {
     });
     this.nameTag.anchor.set(0.5, 0);
     this.nameTag.position.set(0, 2);
-    this.addChild(this.body, this.shirt, this.nameTag);
+    this.addChild(this.body, this.shirt, this.hat, this.nameTag, this.energy);
+    this.applyMeta(agent);
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
     this.setAnim('idle');
@@ -95,7 +110,13 @@ export class Character extends Container {
 
   /** Bubble anchor in world space (the Director draws bubbles on a layer above everything). */
   get headPoint(): Point {
-    return { x: this.x, y: this.y + this.drop - (this.agent.parentId ? 72 : 86) };
+    const bar = this.energy.visible ? BAR_SPACE : 0;
+    return { x: this.x, y: this.top - bar };
+  }
+
+  /** World y of the top of the head. */
+  private get top(): number {
+    return this.y + this.drop - (this.agent.parentId ? 72 : 86);
   }
 
   walk(path: Point[]): void {
@@ -110,6 +131,7 @@ export class Character extends Container {
     const wasWorking = this.agent.status === 'working';
     if (agent.status === 'done' && wasWorking) this.play('celebrate', CELEBRATE_MS);
     this.agent = agent;
+    this.applyMeta(agent);
     if (this.nameTag.text !== agent.name) this.nameTag.text = agent.name;
     const style: BubbleStyle =
       agent.status === 'asking'
@@ -122,6 +144,12 @@ export class Character extends Container {
     const text = agent.status === 'asking' ? agent.question : (agent.activity?.label ?? null);
     this.bubble.show(agent.name, text, style);
     this.nameTag.visible = false;
+  }
+
+  /** Show or hide the energy bar (the Meters toggle). */
+  setEnergyVisible(on: boolean): void {
+    this.showEnergy = on;
+    this.drawEnergy();
   }
 
   fadeOut(): void {
@@ -145,6 +173,8 @@ export class Character extends Container {
       Math.sign(targetDrop - this.drop) * Math.min(Math.abs(targetDrop - this.drop), dtMs / 4);
     this.body.y = this.drop;
     this.shirt.y = this.drop;
+    this.hat.y = this.drop;
+    this.energy.y = this.top - this.y - BAR_GAP;
     this.nameTag.y = this.drop + 2;
     this.zIndex = this.y + this.drop;
     this.setAnim(this.chooseAnim());
@@ -162,6 +192,8 @@ export class Character extends Container {
       if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'walk_right' : 'walk_left';
       return dy > 0 ? 'walk_down' : 'walk_up';
     }
+    const tired = tiredAnim(this.energyLeft, this.pose, this.seated, this.t);
+    if (tired) return tired;
     if (this.pose === 'ask') {
       const waited = Date.now() - (this.agent.waitingSince ?? Date.now());
       return waited > ASK_SLEEP_MS ? 'sleeping' : waited > ASK_TAP_MS ? 'foot_tap' : 'asking';
@@ -198,6 +230,36 @@ export class Character extends Container {
     const tex = this.frames[this.anim][this.frame] as Texture;
     this.body.texture = tex;
     if (this.maskFrames) this.shirt.texture = this.maskFrames[this.anim][this.frame] as Texture;
+    if (this.hatFrames) this.hat.texture = this.hatFrames[this.anim][this.frame] as Texture;
+  }
+
+  /** Hat and energy bar follow the model and context usage read from the transcript. */
+  private applyMeta(agent: Agent): void {
+    // Hats are drawn on the adult sheet's grid, so juniors (subagents) never wear one.
+    const hat = agent.parentId === null ? hatFor(agent.model) : null;
+    const frames = hat ? this.sprites.hats[hat] : null;
+    if (frames !== this.hatFrames) {
+      this.hatFrames = frames;
+      this.hat.visible = frames !== null;
+      this.applyFrame();
+    }
+    const left = contextLeft(agent.model, agent.usage);
+    if (left !== this.energyLeft) {
+      this.energyLeft = left;
+      this.drawEnergy();
+    }
+  }
+
+  private drawEnergy(): void {
+    const left = this.energyLeft;
+    const g = this.energy.clear();
+    g.visible = this.showEnergy && left !== null;
+    if (!g.visible || left === null) return;
+    const { w, h, pad, frame } = ENERGY_BAR;
+    // Origin is the bottom-center of the frame.
+    g.rect(-w / 2 - pad, -h - pad * 2, w + pad * 2, h + pad * 2).fill(frame);
+    const fill = barFill(left);
+    if (fill > 0) g.rect(-w / 2, -h - pad, fill, h).fill(energyColor(left));
   }
 
   private move(dtMs: number): void {
