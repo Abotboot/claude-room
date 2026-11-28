@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in the office looks or behaves wrong.
+title: 'bug: '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! Please remove secrets, file contents and personal paths
+        (for example replace your home folder with `~`) before pasting logs.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `npx claude-room`
+        2. Start a Claude Code session and ask it to ...
+        3. The character ...
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `npx claude-room doctor`
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Claude Room version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS, browser and Node.js version
+      placeholder: macOS 15, Chrome 140, Node 22.11
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot, GIF or anything else
