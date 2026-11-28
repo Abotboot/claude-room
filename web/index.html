@@ -17,11 +17,15 @@
     <main class="app">
       <section class="stage" aria-label="Animated office">
         <div id="canvas"></div>
+        <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
         <div id="empty" class="empty" hidden>
-          <h2>The office is empty</h2>
-          <p>Start or use <b>Claude Code</b> in any project. Your agents will walk in here.</p>
+          <h2>Connect your first agent</h2>
+          <ol class="steps">
+            <li>Run <code>npx claude-room</code> once. It adds the hooks and opens this page.</li>
+            <li>Start or use <b>Claude Code</b> in any project. Your agents walk in here.</li>
+          </ol>
           <p class="hint">
-            Hooks not installed? Run <code>npx claude-room install</code><br />
+            Already set up? Run <code>npx claude-room doctor</code> to check.<br />
             Just looking? <a href="?demo">Open the demo</a>
           </p>
         </div>
@@ -239,6 +243,11 @@
         <section class="room">
           <h2>IN THE ROOM · <span id="room-count">0</span></h2>
           <ul id="room"></ul>
+          <p class="hat-key" aria-label="Hats show the model">
+            <span><i class="hat-ico hat-crown" aria-hidden="true"></i>Opus</span>
+            <span><i class="hat-ico hat-cap" aria-hidden="true"></i>Sonnet</span>
+            <span><i class="hat-ico hat-headband" aria-hidden="true"></i>Haiku</span>
+          </p>
         </section>
         <section class="activity">
           <h2>ACTIVITY</h2>

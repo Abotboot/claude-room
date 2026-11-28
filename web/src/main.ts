@@ -34,6 +34,7 @@ import { bindMetersToggle } from './ui/meters';
 import { bindFxToggle } from './ui/fxToggle';
 import { phoneView } from './ui/phone';
 import { bindPrivacyToggle } from './ui/privacy';
+import { Toasts } from './ui/Toasts';
 import { loadRoom, saveRoom } from './ui/room-choice';
 import { RoomPicker } from './ui/rooms';
 import { SettingsPanel } from './ui/settings';
@@ -142,6 +143,9 @@ async function boot(): Promise<void> {
     );
   });
   const notifier = new WaitNotifier();
+  const toasts = new Toasts(document.getElementById('toasts') as HTMLElement, (id) =>
+    selection.set(id),
+  );
   const tasks = new TasksPanel();
   const showTasks = () => {
     if (!latest || !roomState) return;
@@ -151,12 +155,22 @@ async function boot(): Promise<void> {
     whiteboard.show(wall?.id ?? null, wall?.todos ?? []);
     tasks.render(owner, owner !== null && owner.id === selection.id);
   };
+  // Clicking the wall whiteboard picks its owner and brings the Tasks panel into view.
+  whiteboard.onOpen = (ownerId) => {
+    selection.set(ownerId);
+    const panel = document.getElementById('tasks');
+    if (!panel || panel.hidden) return;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    panel.classList.remove('flash');
+    void panel.offsetWidth; // restart the animation
+    panel.classList.add('flash');
+  };
   selection.subscribe((id) => {
     director.select(id);
     sidebar.setSelected(id);
     showTasks();
   });
-  bindThemeButtons((theme) => office.setTheme(theme));
+  const setOfficeEmpty = bindThemeButtons((theme) => office.setTheme(theme));
   bindMetersToggle((on) => director.setEnergyVisible(on));
   const rooms = createRooms(director, sidebar, view.kiosk || view.overlay, (s) => {
     roomState = s;
@@ -178,6 +192,7 @@ async function boot(): Promise<void> {
     if (!s) return;
     const v = privacy ? privateState(s) : s;
     latest = v;
+    setOfficeEmpty(Object.keys(v.agents).length === 0);
     rooms.show(v);
   };
   const showLog = (entries: readonly LogEntry[]) => {
@@ -235,6 +250,7 @@ async function boot(): Promise<void> {
       sidebar.setCostToday(costTodayUsd);
       sound?.onState(s);
       notifier.setState(s);
+      toasts.update(s, privacy || phone.forcePrivacy);
       settings.setState(s);
       if (!replay.active) showState(s);
     },
@@ -258,7 +274,11 @@ async function boot(): Promise<void> {
     let frames = 0;
     app.ticker.add(() => void frames++);
     Object.assign(window, {
-      __claudeRoom: { chars: () => director.snapshot(), frames: () => frames },
+      __claudeRoom: {
+        chars: () => director.snapshot(),
+        frames: () => frames,
+        planes: () => director.planesInFlight,
+      },
     });
   }
   if (demo) startDemo(handlers);

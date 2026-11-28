@@ -1,6 +1,6 @@
 import { Container, Graphics, Rectangle, Sprite, Text, type Texture } from 'pixi.js';
 import { renameAgent, type Look } from '../../../src/shared/config';
-import { contextLeft } from '../../../src/shared/models';
+import { contextLabel, contextLeft } from '../../../src/shared/models';
 import type { Agent } from '../../../src/shared/state';
 import { Bubble, type BubbleStyle } from './Bubble';
 import { ENERGY_BAR, barFill, energyColor, tiredAnim } from './energy';
@@ -8,6 +8,7 @@ import { LAYOUT, type Point } from './layout';
 import { C } from './palette';
 import { ANIMS, type AnimName, type Frames, type SpriteSet } from './sprites';
 import type { Pose } from './targets';
+import { pixelText } from './glyphs';
 
 const SCALE = 2;
 const SPEED_PX_PER_SEC = 150;
@@ -36,6 +37,7 @@ const STILL_ANIM: Record<Pose, AnimName> = {
   coffee: 'coffee',
   error: 'error',
   leave: 'idle',
+  handoff: 'idle',
 };
 
 /** One agent: sprite-sheet body + project-colored shirt (+ optional hat), walking a path. */
@@ -60,6 +62,9 @@ export class Character extends Container {
   private energyLeft: number | null = null;
   private showEnergy = true;
   private readonly nameTag: Text;
+  /** "62% context left", shown above the energy bar while the pointer is on the character. */
+  private readonly energyTip: Text;
+  private hovering = false;
   /** Pixel ring at the feet of the selected character. */
   private readonly ring = new Graphics()
     .rect(-14, -3, 28, 2)
@@ -75,6 +80,10 @@ export class Character extends Container {
   /** Last look drawn, so per-sync calls with an unchanged look are free. */
   private applied: Look | null = null;
   private fading = false;
+  /** Removed from the room while walking: fade once the walk (usually out the door) ends. */
+  private fadeWhenStill = false;
+  /** Walking with a document (subagent hand-off): uses the carry animations. */
+  carrying = false;
   /** Guests from another room (only here for the boss queue) are drawn see-through. */
   private ghost = false;
   private agent: Agent;
@@ -97,7 +106,7 @@ export class Character extends Container {
     }
     this.shirt.visible = !junior;
     this.nameTag = new Text({
-      text: this.shownName,
+      text: pixelText(this.shownName),
       resolution: 3,
       style: {
         fontFamily: "'Pixelify Sans', monospace",
@@ -108,8 +117,28 @@ export class Character extends Container {
     });
     this.nameTag.anchor.set(0.5, 0);
     this.nameTag.position.set(0, 2);
+    this.energyTip = new Text({
+      text: '',
+      resolution: 3,
+      style: {
+        fontFamily: "'Pixelify Sans', monospace",
+        fontSize: 11,
+        fill: C.cream,
+        stroke: { color: C.ink, width: 3 },
+      },
+    });
+    this.energyTip.anchor.set(0.5, 1);
+    this.energyTip.visible = false;
     this.ring.visible = false;
-    this.addChild(this.ring, this.body, this.shirt, this.hat, this.nameTag, this.energy);
+    this.addChild(
+      this.ring,
+      this.body,
+      this.shirt,
+      this.hat,
+      this.nameTag,
+      this.energy,
+      this.energyTip,
+    );
     this.applyMeta(agent);
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
@@ -117,6 +146,8 @@ export class Character extends Container {
     this.eventMode = 'static';
     this.cursor = 'pointer';
     this.hitArea = new Rectangle(-22, junior ? -80 : -96, 44, junior ? 80 : 96);
+    this.on('pointerover', () => this.setHovering(true));
+    this.on('pointerout', () => this.setHovering(false));
     this.setLook(look);
     this.setAnim('idle');
   }
@@ -185,7 +216,7 @@ export class Character extends Container {
   private refreshText(): void {
     const agent = this.agent;
     const name = this.shownName;
-    if (this.nameTag.text !== name) this.nameTag.text = name;
+    if (this.nameTag.text !== pixelText(name)) this.nameTag.text = pixelText(name);
     const style: BubbleStyle =
       agent.status === 'asking'
         ? 'ask'
@@ -214,7 +245,13 @@ export class Character extends Container {
   }
 
   fadeOut(): void {
-    this.fading = true;
+    if (this.path.length > 0) this.fadeWhenStill = true;
+    else this.fading = true;
+  }
+
+  /** Fade at the end of the next walk (a junior heading out after handing over its report). */
+  fadeAfterNextWalk(): void {
+    this.fadeWhenStill = true;
   }
 
   get holding(): boolean {
@@ -228,7 +265,12 @@ export class Character extends Container {
       ? Math.max(0, this.alpha - dtMs / 400)
       : Math.min(this.ghost ? GHOST_ALPHA : 1, this.alpha + dtMs / 300);
     if (this.fading && this.alpha === 0) return false;
+    const wasWalking = this.path.length > 0;
     if (!this.holding) this.move(dtMs);
+    if (wasWalking && this.path.length === 0) {
+      this.carrying = false;
+      if (this.fadeWhenStill) this.fading = true;
+    }
     const targetDrop = !this.walking && this.seated ? LAYOUT.sitDrop : 0;
     this.drop +=
       Math.sign(targetDrop - this.drop) * Math.min(Math.abs(targetDrop - this.drop), dtMs / 4);
@@ -236,6 +278,7 @@ export class Character extends Container {
     this.shirt.y = this.drop;
     this.hat.y = this.drop;
     this.energy.y = this.top - this.y - BAR_GAP;
+    this.energyTip.y = this.energy.y - ENERGY_BAR.h - ENERGY_BAR.pad * 2 - 2;
     this.ring.y = this.drop;
     this.nameTag.y = this.drop + 2;
     this.zIndex = this.y + this.drop;
@@ -251,8 +294,9 @@ export class Character extends Container {
     if (next) {
       const dx = next.x - this.x;
       const dy = next.y - this.y;
-      if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'walk_right' : 'walk_left';
-      return dy > 0 ? 'walk_down' : 'walk_up';
+      const kind = this.carrying ? 'carry' : 'walk';
+      if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? `${kind}_right` : `${kind}_left`;
+      return dy > 0 ? `${kind}_down` : `${kind}_up`;
     }
     const tired = tiredAnim(this.energyLeft, this.pose, this.seated, this.t);
     if (tired) return tired;
@@ -305,8 +349,17 @@ export class Character extends Container {
     }
   }
 
+  private setHovering(on: boolean): void {
+    this.hovering = on;
+    this.drawEnergy();
+  }
+
   private drawEnergy(): void {
     const left = this.energyLeft;
+    const label = contextLabel(left);
+    const tip = label === null ? null : pixelText(label);
+    if (tip && this.energyTip.text !== tip) this.energyTip.text = tip;
+    this.energyTip.visible = this.hovering && this.showEnergy && tip !== null;
     const g = this.energy.clear();
     g.visible = this.showEnergy && left !== null;
     if (!g.visible || left === null) return;

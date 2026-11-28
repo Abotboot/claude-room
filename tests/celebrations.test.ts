@@ -68,7 +68,7 @@ describe('commandKind', () => {
     ['git status', null],
     ['git push --dry-run', null],
     ['git push -n', null],
-    ['npm install', null],
+    ['npm install', 'install'],
     ['ls tests', null],
     ['cat pytest.ini', null],
     ['make clean', null],
@@ -95,7 +95,14 @@ describe('commandKind', () => {
   });
 
   it('is one table ordered by priority', () => {
-    expect(COMMAND_RULES.map((r) => r.kind)).toEqual(['push', 'commit', 'tests', 'build']);
+    expect(COMMAND_RULES.map((r) => r.kind)).toEqual([
+      'push',
+      'commit',
+      'tests',
+      'build',
+      'install',
+      'pull',
+    ]);
   });
 });
 
@@ -147,5 +154,46 @@ describe('courierLabel', () => {
     expect(courierLabel('mcp__plugin_ecc_chrome-devtools__click')).toBe('chrome-devt…');
     expect(courierLabel('mcp__github__create_issue')).toBe('github');
     expect(courierLabel('mcp__')).toBe('MCP');
+  });
+});
+
+describe('package installs and pulls bring a courier', () => {
+  const end = (command: string) => effectFor('end', 'Bash', { command });
+
+  it.each([
+    ['npm install', 'npm'],
+    ['pnpm add zod', 'pnpm'],
+    ['yarn', 'yarn'],
+    ['npm ci', 'npm'],
+    ['bun i', 'bun'],
+    ['pip install requests', 'pip'],
+    ['python3 -m pip install -r requirements.txt', 'pip'],
+    ['uv add httpx', 'uv'],
+    ['poetry install', 'poetry'],
+    ['cargo add serde', 'cargo'],
+    ['go get ./...', 'go'],
+    ['bundle install', 'bundle'],
+    ['git pull', 'git'],
+    ['git pull --rebase origin main', 'git'],
+    ['cd app && pnpm install', 'pnpm'],
+  ])('%s → courier labelled %s', (command, label) => {
+    expect(end(command)).toEqual({ kind: 'courier', label });
+  });
+
+  it('only when the command finished well, never on start or failure', () => {
+    expect(effectFor('start', 'Bash', { command: 'npm install' })).toBeNull();
+    expect(effectFor('fail', 'Bash', { command: 'npm install' })).toBeNull();
+  });
+
+  it('tests still win over an install in the same line', () => {
+    expect(end('npm install && npm test')).toEqual({ kind: 'tests_pass', label: null });
+  });
+
+  it('is not fooled by look-alikes', () => {
+    expect(end('npm run install-hooks')).toBeNull();
+    expect(end('echo npm install')).toBeNull();
+    expect(end('git pull-request')).toBeNull();
+    expect(commandKind('git pull')).toBe('pull');
+    expect(commandKind('pnpm add -D vitest')).toBe('install');
   });
 });

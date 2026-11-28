@@ -6,6 +6,7 @@ import type { Note } from '../../../src/shared/notes';
 import type { Agent, RoomState } from '../../../src/shared/state';
 import { liftToAvoid } from './bubbleLayout';
 import { Character } from './Character';
+import { Handoffs } from './errands';
 import { childrenOf } from './links';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
 import type { Office } from './Office';
@@ -26,6 +27,15 @@ export class Director {
   private readonly committed = new Map<string, Target>();
   private desired = new Map<string, Target>();
   private readonly grid = walkableGrid(LAYOUT);
+  /** Juniors fetching their brief from the senior, and bringing the report back. */
+  private readonly handoffs = new Handoffs(
+    this.grid,
+    (from, to) => {
+      const tiles = findPath(this.grid, toTile(from), toTile(to));
+      return [...(tiles ? tiles.map((t) => tileCenter(t)).slice(0, -1) : []), to];
+    },
+    LAYOUT.door,
+  );
   private state: RoomState | null = null;
   private config: RoomConfig = emptyConfig();
   private approvals: readonly PendingApproval[] = [];
@@ -67,6 +77,7 @@ export class Director {
   sync(state: RoomState, guests: ReadonlySet<string> = new Set()): void {
     this.state = state;
     this.desired = assignTargets(state, LAYOUT);
+    const fresh = new Set<string>();
     for (const agent of Object.values(state.agents)) {
       let char = this.chars.get(agent.id);
       if (!char) {
@@ -91,6 +102,7 @@ export class Director {
           if (this.hovered === id) this.hovered = null;
         });
         this.chars.set(agent.id, char);
+        if (!this.firstSync) fresh.add(agent.id);
         this.actors.addChild(char);
         this.bubbles.addChild(char.bubble);
       }
@@ -99,7 +111,9 @@ export class Director {
       char.setGhost(guests.has(agent.id));
     }
     this.applyApprovals();
-    for (const [id, char] of this.chars) if (!(id in state.agents)) char.fadeOut();
+    this.handoffs.sync(Object.values(state.agents), new Set(this.chars.keys()), fresh);
+    for (const [id, char] of this.chars)
+      if (!(id in state.agents) && !this.handoffs.busy(id)) char.fadeOut();
     this.fx.sync(
       Object.values(state.agents),
       this.firstSync,
@@ -185,8 +199,10 @@ export class Director {
 
   update(dtMs: number): void {
     this.fx.update(dtMs, (id) => this.desired.get(id)?.point);
+    const at = (id: string) => this.chars.get(id)?.point;
     for (const [id, char] of this.chars) {
-      this.steer(id, char);
+      if (this.handoffs.drive(id, char, at, dtMs)) this.committed.delete(id);
+      else this.steer(id, char);
       if (!char.update(dtMs)) {
         char.bubble.destroy({ children: true });
         char.destroy({ children: true });
@@ -213,6 +229,11 @@ export class Director {
     const lifts = liftToAvoid(still.map((b) => b.box()));
     chars.forEach((c) => c.bubble.lift(0));
     still.forEach((b, i) => b.lift(lifts[i] ?? 0));
+  }
+
+  /** Paper planes in the air right now (for the end-to-end tests). */
+  get planesInFlight(): number {
+    return this.team.planeCount;
   }
 
   /** A paper plane from sender to recipient, or to the door when the recipient isn't here. */

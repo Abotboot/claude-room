@@ -1,5 +1,6 @@
 import type { Container } from 'pixi.js';
 import type { Agent, AgentEffect } from '../../../src/shared/state';
+import { newlyDone, type Todo } from '../../../src/shared/todos';
 import { Celebrations } from './Celebrations';
 import type { Character } from './Character';
 import { Courier } from './Courier';
@@ -21,6 +22,7 @@ export class FxDirector {
   readonly layer = new Celebrations();
   private seen = new Map<string, number>();
   private readonly couriers = new Map<string, Courier>();
+  private todosOf = new Map<string, readonly Todo[]>();
   private enabled = true;
 
   constructor(
@@ -53,11 +55,24 @@ export class FxDirector {
   ): void {
     const r = freshEffects(this.seen, agents, firstSync);
     this.seen = r.seen;
+    const finished = this.finishedTasks(agents, firstSync);
     if (!this.enabled) return;
+    for (const agentId of finished) {
+      const char = chars.get(agentId);
+      if (char) this.layer.confetti(char.headPoint);
+    }
     for (const { agentId, effect } of r.fire) {
       const char = chars.get(agentId);
       if (char) this.show(agentId, effect, char, spotOf(agentId) ?? char.point);
     }
+  }
+
+  /** Agents that just moved a task into Done (a small confetti moment each). */
+  private finishedTasks(agents: readonly Agent[], firstSync: boolean): string[] {
+    const prev = this.todosOf;
+    this.todosOf = new Map(agents.map((a) => [a.id, a.todos]));
+    if (firstSync) return [];
+    return agents.filter((a) => newlyDone(prev.get(a.id) ?? [], a.todos) > 0).map((a) => a.id);
   }
 
   /** `spotOf` lets couriers follow an agent that moved while they were walking in. */

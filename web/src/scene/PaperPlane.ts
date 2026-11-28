@@ -3,7 +3,7 @@ import { flightMs, flightPoint } from './flight';
 import type { Point } from './layout';
 import { C } from './palette';
 
-const PX = 2;
+const PX = 4;
 const FADE_MS = 220;
 /** Headings snap to 8 directions so the pixel art doesn't smear. */
 const STEP = Math.PI / 4;

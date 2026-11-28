@@ -14,7 +14,9 @@ export type Pose =
   | 'nap'
   | 'coffee'
   | 'error'
-  | 'leave';
+  | 'leave'
+  /** Standing next to the senior for a subagent hand-off. */
+  | 'handoff';
 
 export interface Target {
   readonly point: Point;
