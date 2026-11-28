@@ -1,4 +1,6 @@
 import { Application, Container } from 'pixi.js';
+import type { RoomState } from '../../src/shared/state';
+import { MonitorModal } from './monitor/MonitorModal';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
@@ -47,11 +49,19 @@ async function boot(): Promise<void> {
   app.renderer.on('resize', fit);
   fit();
 
-  const director = new Director(actors, bubbles, office, sprites);
+  // Monitor zoom: click a character to see its real code. Privacy mode (body.privacy) hides it.
+  let latest: RoomState | null = null;
+  const monitor = new MonitorModal(() => document.body.classList.contains('privacy'));
+  const pick = (id: string) => {
+    const agent = latest?.agents[id];
+    if (agent) monitor.open(agent);
+  };
+  const director = new Director(actors, bubbles, office, sprites, pick);
   const sidebar = new Sidebar();
   bindThemeButtons((theme) => office.setTheme(theme));
   const handlers: FeedHandlers = {
     onState: (s) => {
+      latest = s;
       director.sync(s);
       sidebar.setState(s);
     },

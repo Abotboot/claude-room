@@ -67,6 +67,23 @@ describe('server', () => {
     expect(state.bossQueue).toEqual(['sess-1']);
   });
 
+  it('carries a capped, redacted code detail to clients', async () => {
+    server = await startServer({ port: 0 });
+    const key = ['sk-', 'proj-', 'Ab3dEf6hIj9kLm2nOp5qRs8t'].join('');
+    const content = `API_KEY=${key}\n${'x'.repeat(50_000)}`;
+    const res = await post(server.port, {
+      ...hooks.editStart,
+      tool_name: 'Write',
+      tool_input: { file_path: '/home/dev/shop/.env', content },
+    });
+    expect(res.status).toBe(204);
+    const state = await http(server.port, 'GET', '/api/state');
+    expect(state.body).not.toContain('Ab3dEf');
+    const detail = JSON.parse(state.body).agents['sess-1'].detail;
+    expect(detail).toMatchObject({ kind: 'write', file: '/home/dev/shop/.env', truncated: true });
+    expect(detail.content.length).toBeLessThanOrEqual(2_048);
+  });
+
   it('rejects bad JSON and invalid payloads', async () => {
     server = await startServer({ port: 0 });
     expect((await http(server.port, 'POST', '/event', '{nope')).status).toBe(400);

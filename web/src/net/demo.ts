@@ -10,17 +10,56 @@ import type { FeedHandlers } from './socket';
  */
 type Payload = Record<string, unknown>;
 
+const DEMO_OLD = [
+  'async refresh(token: string) {',
+  '  const user = await this.users.byToken(token);',
+  '  return this.sign(user);',
+  '}',
+].join('\n');
+const DEMO_NEW = [
+  'async refresh(token: string) {',
+  '  const user = await this.users.byToken(token);',
+  "  if (!user) throw new UnauthorizedException('expired');",
+  '  await this.users.revoke(token); // rotate on every use',
+  '  return this.sign(user);',
+  '}',
+].join('\n');
+const DEMO_SPEC = [
+  "import { describe, expect, it } from 'vitest';",
+  "import { AuthService } from './auth.service';",
+  '',
+  "describe('refresh', () => {",
+  "  it('rotates the refresh token', async () => {",
+  '    const auth = new AuthService(fakeUsers());',
+  "    const first = await auth.refresh('t1');",
+  "    await expect(auth.refresh('t1')).rejects.toThrow('expired');",
+  '    expect(first.access).toHaveLength(64);',
+  '  });',
+  '});',
+].join('\n');
+
 const PROJECTS = ['/work/shop-api', '/work/mobile-app', '/work/shop-api'];
 const STEPS: Array<(s: string, cwd: string) => Payload> = [
   (s, cwd) => ({ session_id: s, cwd, hook_event_name: 'UserPromptSubmit' }),
   (s, cwd) => tool(s, cwd, 'Read', { file_path: `${cwd}/src/auth/auth.service.ts` }),
   (s, cwd) => tool(s, cwd, 'Grep', { pattern: 'refreshToken' }),
-  (s, cwd) => tool(s, cwd, 'Edit', { file_path: `${cwd}/src/auth/auth.service.ts` }),
-  (s, cwd) => tool(s, cwd, 'Edit', { file_path: `${cwd}/src/auth/auth.controller.ts` }),
+  (s, cwd) =>
+    tool(s, cwd, 'Edit', {
+      file_path: `${cwd}/src/auth/auth.service.ts`,
+      old_string: DEMO_OLD,
+      new_string: DEMO_NEW,
+    }),
+  (s, cwd) =>
+    tool(s, cwd, 'Edit', {
+      file_path: `${cwd}/src/auth/auth.controller.ts`,
+      old_string: "@Post('refresh')\nrefresh(@Body() dto: RefreshDto) {",
+      new_string: "@Post('refresh')\n@HttpCode(200)\nrefresh(@Body() dto: RefreshDto) {",
+    }),
   (s, cwd) => tool(s, cwd, 'TodoWrite', {}),
   (s, cwd) => tool(s, cwd, 'Bash', { command: 'npm test', description: 'Run unit tests' }),
   (s, cwd) => tool(s, cwd, 'WebSearch', { query: 'jwt refresh token rotation' }),
-  (s, cwd) => tool(s, cwd, 'Write', { file_path: `${cwd}/src/auth/token.spec.ts` }),
+  (s, cwd) =>
+    tool(s, cwd, 'Write', { file_path: `${cwd}/src/auth/token.spec.ts`, content: DEMO_SPEC }),
   (s, cwd) => ({
     session_id: s,
     cwd,

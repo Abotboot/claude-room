@@ -1,3 +1,4 @@
+import type { ToolDetail } from './detail';
 import type { Activity } from './labels';
 
 export type AgentStatus = 'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving';
@@ -17,6 +18,8 @@ export interface Agent {
   readonly updatedAt: number;
   readonly waitingSince: number | null;
   readonly toolCount: number;
+  /** Last code or command this agent touched, for the monitor zoom. */
+  readonly detail: ToolDetail | null;
 }
 
 export interface RoomState {

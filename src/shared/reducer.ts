@@ -51,6 +51,7 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     updatedAt: e.at,
     waitingSince: null,
     toolCount: 0,
+    detail: null,
   };
 }
 
@@ -81,7 +82,12 @@ function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
     case 'prompt':
       return back({ status: 'working', activity: THINKING });
     case 'tool_start':
-      return back({ status: 'working', activity: e.activity, toolCount: a.toolCount + 1 });
+      return back({
+        status: 'working',
+        activity: e.activity,
+        toolCount: a.toolCount + 1,
+        detail: e.detail ?? a.detail,
+      });
     case 'tool_end':
       return back({ status: 'working' });
     case 'tool_fail':
@@ -89,7 +95,12 @@ function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
     case 'needs_boss':
       return a.status === 'asking'
         ? {}
-        : { status: 'asking', question: e.message, waitingSince: e.at };
+        : {
+            status: 'asking',
+            question: e.message,
+            waitingSince: e.at,
+            detail: e.detail ?? a.detail,
+          };
     case 'idle_prompt':
       return a.status === 'asking' ? {} : { activity: READY };
     case 'subagent_start':

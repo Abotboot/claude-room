@@ -1,4 +1,4 @@
-import { Container, Sprite, Text, type Texture } from 'pixi.js';
+import { Container, Rectangle, Sprite, Text, type Texture } from 'pixi.js';
 import type { Agent } from '../../../src/shared/state';
 import { Bubble, type BubbleStyle } from './Bubble';
 import { LAYOUT, type Point } from './layout';
@@ -82,6 +82,10 @@ export class Character extends Container {
     this.addChild(this.body, this.shirt, this.nameTag);
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
+    // Clickable body (opens the monitor zoom); a little wider than the sprite for easy taps.
+    this.eventMode = 'static';
+    this.cursor = 'pointer';
+    this.hitArea = new Rectangle(-22, junior ? -80 : -96, 44, junior ? 80 : 96);
     this.setAnim('idle');
   }
 

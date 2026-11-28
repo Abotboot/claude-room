@@ -26,6 +26,8 @@ export class Director {
     private readonly bubbles: Container,
     private readonly office: Office,
     private readonly sprites: SpriteSet,
+    /** Called with the agent id when a character is clicked. */
+    private readonly onPick: (agentId: string) => void = () => {},
   ) {
     for (const front of office.deskFronts) actors.addChild(front);
   }
@@ -43,6 +45,8 @@ export class Director {
           char.pose = target.pose;
           char.seated = target.seated;
         }
+        const id = agent.id;
+        char.on('pointertap', () => this.onPick(id));
         this.chars.set(agent.id, char);
         this.actors.addChild(char);
         this.bubbles.addChild(char.bubble);

@@ -33,6 +33,9 @@ npx claude-room uninstall   # remove only Claude Room's hooks
 - Runs only on your machine and listens on `127.0.0.1`.
 - No telemetry, no accounts, no network calls besides your own browser to localhost.
 - The hook never prints anything and always exits 0, so it can't change what Claude does.
+- Click a character to zoom into its monitor and see the code it last edited, wrote or ran.
+  Only a short, capped snippet is kept, secret-looking values are masked, and privacy mode
+  hides it completely.
 
 ## Develop
 

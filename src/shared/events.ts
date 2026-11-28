@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { extractDetail, type ToolDetail } from './detail';
 import { baseName, describeTool, truncate, type Activity } from './labels';
 
 /** Loose schema: Claude Code adds fields over time, so we only require what we use. */
@@ -44,6 +45,8 @@ export interface RoomEvent {
   readonly project: string;
   readonly activity: Activity | null;
   readonly message: string | null;
+  /** Capped, redacted code/command for the monitor zoom (tool starts and permission asks). */
+  readonly detail: ToolDetail | null;
   readonly at: number;
 }
 
@@ -96,6 +99,8 @@ export function toRoomEvent(raw: unknown, now: number): RoomEvent | null {
   const kind = kindOf(p);
   const activity = p.tool_name ? describeTool(p.tool_name, p.tool_input) : null;
   const cwd = p.cwd ?? '';
+  const wantsDetail = kind === 'tool_start' || kind === 'needs_boss';
+  const detail = wantsDetail && p.tool_name ? extractDetail(p.tool_name, p.tool_input) : null;
   return {
     kind,
     hook: p.hook_event_name ?? 'unknown',
@@ -106,6 +111,7 @@ export function toRoomEvent(raw: unknown, now: number): RoomEvent | null {
     project: cwd ? baseName(cwd) : 'unknown',
     activity,
     message: messageOf(kind, p, activity),
+    detail,
     at: now,
   };
 }
