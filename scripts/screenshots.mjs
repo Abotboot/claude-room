@@ -55,12 +55,20 @@ async function waitForHealth(timeoutMs = 15_000) {
   throw new Error(`server on ${PORT} did not come up`);
 }
 
-/** Page coordinates of a character, using the same fit as web/src/main.ts. */
-async function charPoint(page, pick) {
-  return page.evaluate((pickSrc) => {
-    const chars = globalThis.__claudeRoom.chars();
-    const choose = new Function('chars', `return (${pickSrc})(chars)`);
-    const c = choose(chars);
+/**
+ * Page coordinates of a standing-still character, using the same fit as web/src/main.ts.
+ * `want` is a plain descriptor: `{ id, pose }` to pick one agent, or `{}` for any main agent.
+ */
+async function charPoint(page, want) {
+  return page.evaluate(({ id, pose }) => {
+    const c = globalThis.__claudeRoom
+      .chars()
+      .find(
+        (ch) =>
+          !ch.walking &&
+          (id ? ch.id === id : !ch.id.endsWith('-r')) &&
+          (pose ? ch.pose === pose : true),
+      );
     if (!c) return null;
     const canvas = globalThis.document.querySelector('#canvas canvas');
     const r = canvas.getBoundingClientRect();
@@ -70,7 +78,7 @@ async function charPoint(page, pick) {
     const oy = Math.round((r.height - 810 * scale) / 2);
     // Sprite anchor is at the feet; click the body.
     return { x: r.left + ox + c.x * scale, y: r.top + oy + (c.y - 20) * scale };
-  }, pick.toString());
+  }, want);
 }
 
 async function demoPage(browser, query = '', viewport = VIEWPORT) {
@@ -108,12 +116,10 @@ async function capture(browser) {
   // 4. Monitor zoom: click the first demo agent while it types at its desk (it edits code).
   let point = null;
   for (let i = 0; i < 40 && !point; i++) {
-    point = await charPoint(page, (chars) =>
-      chars.find((c) => c.id === 'demo-0' && c.pose === 'sit-type' && !c.walking),
-    );
+    point = await charPoint(page, { id: 'demo-0', pose: 'sit-type' });
     if (!point) await page.waitForTimeout(500);
   }
-  point ??= await charPoint(page, (chars) => chars.find((c) => !c.walking && !c.id.endsWith('-r')));
+  point ??= await charPoint(page, {});
   if (point) {
     await page.mouse.click(point.x, point.y);
     await page.waitForTimeout(2500);

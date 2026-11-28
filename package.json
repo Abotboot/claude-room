@@ -4,6 +4,10 @@
   "private": true,
   "description": "Watch your Claude Code agents work as tiny pixel office workers.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/harpreetkbadhan/claude-room.git"
+  },
   "type": "module",
   "bin": {
     "claude-room": "dist/cli.js"

@@ -155,21 +155,6 @@ reaches the boss, a bell and an error buzz, each rate-limited so a busy office s
 volume slider and an optional ambient **Lo-fi** loop appear once sound is on. Everything is
 synthesized in the browser; nothing is downloaded.
 
-### Approve from the screen (opt-in)
-
-Off by default. Turn it on to get **Allow / Deny** buttons on the boss queue card and in the
-agent's speech bubble:
-
-```bash
-npx claude-room install --approve-from-screen      # turn on (asks first, backup made)
-npx claude-room install --no-approve-from-screen   # turn off
-```
-
-It adds one extra `PermissionRequest` hook that waits up to 55 seconds for your click. With no
-click, the server down or any error it prints nothing, and Claude asks in the terminal as usual.
-Nothing is ever approved automatically. Read the
-[security notes](#approve-from-the-screen-security) before turning it on.
-
 ### Phone view (opt-in)
 
 Off by default. See who is waiting at the boss desk from your phone on the same Wi-Fi:
@@ -201,8 +186,7 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
   opt-in `--lan` phone view.
 - **No telemetry**, no accounts, no network calls besides your own browser to localhost.
 - **The hooks can't change what Claude does.** The hook prints nothing, gives up after one
-  second and always exits 0, so Claude Code works normally with the office closed. (The opt-in
-  approve hook only ever answers with your explicit click.)
+  second and always exits 0, so Claude Code works normally with the office closed.
 - **Your existing hooks are kept.** Install and uninstall only add or remove Claude Room's own
   entries, and back up `settings.json` first.
 - **Untrusted input is validated.** Hook events are checked against a schema and size-capped on
@@ -221,26 +205,10 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
 
 - Only with `--lan`. The link works **once** and gives that phone a session cookie; every other
   device on the network is turned away.
-- Phones are read-only and always private: they cannot approve, post events, edit settings or
+- Phones are read-only and always private: they cannot post events, edit settings or
   read the replay history, and the server redacts their feed too.
 - Anyone who scans the QR code first gets in, so only show it to your own phone, and use it on
   networks you trust.
-
-### Approve from the screen security
-
-- What you see is what you approve: the full Bash command, or every field of other tools (for
-  example the path and the new text of an Edit). Hidden characters (controls, bidi overrides,
-  zero-width) are shown as `[U+XXXX]`. Anything too long to show in full can only be denied on
-  the screen; allow it in the terminal.
-- Web pages and other sites cannot answer: a fresh random secret every time the server starts,
-  handed only to a same-origin browser request, plus `Host` and `Origin` checks. Each answer
-  works once and only for a request that is still waiting.
-- **Threat model:** other programs running as **your user** on this machine are trusted, just
-  like they are for your `~/.claude` settings. Such a program could answer for you. If that is
-  not acceptable, leave this feature off.
-- Every click is logged as one JSON line in `~/.claude-room/approvals.log` (mode 0600, rotated
-  at 5 MB). It holds full commands, which can contain secrets.
-- Phones on `--lan` can never approve.
 
 ## Uninstall
 
