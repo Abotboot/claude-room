@@ -172,6 +172,11 @@ export class Director {
     still.forEach((b, i) => b.lift(lifts[i] ?? 0));
   }
 
+  /** Paper planes in the air right now (for the end-to-end tests). */
+  get planesInFlight(): number {
+    return this.team.planeCount;
+  }
+
   /** A paper plane from sender to recipient, or to the door when the recipient isn't here. */
   sendNote(note: Note): void {
     const from = this.chars.get(note.fromId);

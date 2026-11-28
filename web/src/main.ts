@@ -219,7 +219,11 @@ async function boot(): Promise<void> {
     let frames = 0;
     app.ticker.add(() => void frames++);
     Object.assign(window, {
-      __claudeRoom: { chars: () => director.snapshot(), frames: () => frames },
+      __claudeRoom: {
+        chars: () => director.snapshot(),
+        frames: () => frames,
+        planes: () => director.planesInFlight,
+      },
     });
   }
   if (demo) startDemo(handlers);
