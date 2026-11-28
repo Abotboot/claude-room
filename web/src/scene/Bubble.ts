@@ -4,6 +4,7 @@ import { C } from './palette';
 export type BubbleStyle = 'normal' | 'ask' | 'error' | 'done';
 
 const FONT = "'Pixelify Sans', 'JetBrains Mono', monospace";
+const EDGE = 6;
 const ACCENT: Record<BubbleStyle, number> = {
   normal: C.ink,
   ask: C.ask,
@@ -11,9 +12,14 @@ const ACCENT: Record<BubbleStyle, number> = {
   done: C.ok,
 };
 
-/** Speech bubble in the design's style: cream card, dark 2px border, hard shadow, name + text. */
+/**
+ * Speech bubble in the design's style: cream card, dark 2px border, hard shadow, name + text.
+ * The card slides sideways to stay inside the room while the tail keeps pointing at the head.
+ */
 export class Bubble extends Container {
+  private readonly card = new Container();
   private readonly bg = new Graphics();
+  private readonly tail = new Graphics();
   private readonly nameText = new Text({
     text: '',
     resolution: 3,
@@ -26,6 +32,7 @@ export class Bubble extends Container {
   });
   private readonly badge = new Container();
   private key = '';
+  private cardW = 0;
   private t = 0;
 
   constructor() {
@@ -36,6 +43,7 @@ export class Bubble extends Container {
       style: { fontFamily: FONT, fontSize: 20, fill: C.cream },
     });
     mark.anchor.set(0.5);
+    mark.position.set(-1, -1);
     const box = new Graphics()
       .rect(-13, -13, 30, 30)
       .fill({ color: C.ink, alpha: 0.35 })
@@ -43,9 +51,9 @@ export class Bubble extends Container {
       .fill(C.ink)
       .rect(-14, -14, 26, 26)
       .fill(C.ask);
-    mark.position.set(-1, -1);
     this.badge.addChild(box, mark);
-    this.addChild(this.bg, this.nameText, this.bodyText, this.badge);
+    this.card.addChild(this.bg, this.nameText, this.bodyText);
+    this.addChild(this.card, this.tail, this.badge);
   }
 
   show(name: string, text: string | null, style: BubbleStyle): void {
@@ -53,41 +61,50 @@ export class Bubble extends Container {
     if (key === this.key) return;
     this.key = key;
     this.badge.visible = style === 'ask';
-    const caption = style === 'ask' ? `${name} asks` : name;
-    this.nameText.text = caption;
+    this.nameText.text = style === 'ask' ? `${name} asks` : name;
     this.bodyText.text = text ?? '';
     this.bodyText.visible = !!text;
     const padX = 8;
     const w = Math.ceil(Math.max(this.nameText.width, text ? this.bodyText.width : 0)) + padX * 2;
     const h = text ? 38 : 22;
     const top = -h - 12;
-    const left = -Math.round(w / 2);
-    this.nameText.position.set(left + padX, top + 4);
-    this.bodyText.position.set(left + padX, top + 18);
-    const border = ACCENT[style];
+    this.cardW = w;
+    this.nameText.position.set(padX, top + 4);
+    this.bodyText.position.set(padX, top + 18);
+    const border = style === 'normal' ? C.ink : ACCENT[style];
     this.bg
       .clear()
-      .rect(left + 3, top + 3, w, h)
+      .rect(3, top + 3, w, h)
       .fill({ color: C.ink, alpha: 0.35 })
-      .rect(left - 2, top - 2, w + 4, h + 4)
-      .fill(style === 'normal' ? C.ink : border)
-      .rect(left, top, w, h)
-      .fill(C.cream)
-      // pixel tail
+      .rect(-2, top - 2, w + 4, h + 4)
+      .fill(border)
+      .rect(0, top, w, h)
+      .fill(C.cream);
+    this.tail
+      .clear()
       .rect(-5, top + h, 10, 4)
-      .fill(style === 'normal' ? C.ink : border)
+      .fill(border)
       .rect(-3, top + h, 6, 2)
       .fill(C.cream)
       .rect(-2, top + h + 4, 4, 4)
-      .fill(style === 'normal' ? C.ink : border);
+      .fill(border);
+    this.card.x = -Math.round(w / 2);
     if (style === 'ask') this.badge.position.set(0, top - 26);
+  }
+
+  /** Place the bubble over a head at worldX, keeping the card inside [0, roomWidth]. */
+  placeAt(worldX: number, worldY: number, roomWidth: number): void {
+    this.position.set(Math.round(worldX), Math.round(worldY));
+    const half = Math.round(this.cardW / 2);
+    const min = EDGE - worldX;
+    const max = roomWidth - EDGE - worldX - this.cardW;
+    this.card.x = Math.round(Math.min(Math.max(-half, min), max));
   }
 
   tick(dtMs: number): void {
     this.t += dtMs;
     if (!this.badge.visible) return;
-    const phase = (this.t % 1200) / 1200;
-    const s = Math.sin(phase * Math.PI);
+    const s = Math.sin(((this.t % 1200) / 1200) * Math.PI);
     this.badge.scale.set(1 + 0.12 * s);
     this.badge.pivot.y = 4 * s;
   }

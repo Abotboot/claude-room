@@ -53,7 +53,11 @@ const hostOf = (url: string | null): string | null => {
 const mcpLabel = (tool: string): string => {
   // mcp__<server>__<tool>; server may carry a "claude_ai_" connector prefix.
   const [, server = 'mcp', ...rest] = tool.split('__');
-  const name = server.replace(/^claude_ai_/, '').replace(/_/g, ' ');
+  // Strip connector prefixes: claude_ai_<Name> and plugin_<plugin>_<server>.
+  const name = server
+    .replace(/^claude_ai_/, '')
+    .replace(/^plugin_[^_]+_/, '')
+    .replace(/_/g, ' ');
   const action = rest.join(' ').replace(/[_-]/g, ' ');
   return `${name}: ${action}`;
 };

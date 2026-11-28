@@ -55,7 +55,7 @@ export class Director {
         continue;
       }
       const head = char.headPoint;
-      char.bubble.position.set(Math.round(head.x), Math.round(head.y));
+      char.bubble.placeAt(head.x, head.y, LAYOUT.width);
       char.bubble.alpha = char.alpha;
     }
     this.updateMonitors();
