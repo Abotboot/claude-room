@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { extractDetail, type ToolDetail } from './detail';
 import { effectFor, type RoomEffect, type ToolPhase } from './celebrations';
 import { baseName, describeTool, noteRecipient, truncate, type Activity } from './labels';
+import { safeModelId } from './models';
 import { todoChangeFor, type TodoChange } from './todos';
 
 /** Loose schema: Claude Code adds fields over time, so we only require what we use. */
@@ -58,6 +59,8 @@ export interface RoomEvent {
   readonly effect: RoomEffect | null;
   /** Who a note (SendMessage, Task/Agent delegation) is addressed to; '*' for everyone. */
   readonly recipient: string | null;
+  /** Model id from SessionStart (null otherwise): the hat before the transcript is read. */
+  readonly model: string | null;
   readonly at: number;
 }
 
@@ -155,6 +158,7 @@ export function toRoomEvent(raw: unknown, now: number): RoomEvent | null {
     effect: effectOf(kind, p),
     recipient:
       kind === 'tool_start' && p.tool_name ? noteRecipient(p.tool_name, p.tool_input) : null,
+    model: kind === 'session_start' ? safeModelId(p.model) : null,
     at: now,
   };
 }

@@ -55,7 +55,7 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     waitingSince: null,
     toolCount: 0,
     detail: null,
-    model: null,
+    model: isSub ? null : e.model,
     usage: null,
     todos: [],
     effect: null,
@@ -85,7 +85,7 @@ const back = (patch: Partial<Agent>): Partial<Agent> => ({
 function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
   switch (e.kind) {
     case 'session_start':
-      return back({ status: 'idle', activity: null });
+      return back({ status: 'idle', activity: null, model: a.model ?? e.model });
     case 'prompt':
       return back({ status: 'working', activity: e.activity ?? THINKING });
     case 'tool_start':
@@ -166,7 +166,7 @@ export function applyMeta(state: RoomState, sessionId: string, meta: AgentMeta):
   if (!agent || agent.status === 'leaving') return state;
   // Hook events keep the list live; an empty transcript list (not yet flushed) never wipes it.
   const todos = meta.todos.length > 0 ? todosFromMeta(meta.todos) : agent.todos;
-  const next: Agent = { ...agent, model: meta.model, usage: meta.usage, todos };
+  const next: Agent = { ...agent, model: meta.model ?? agent.model, usage: meta.usage, todos };
   const same =
     agent.model === next.model &&
     sameJson(agent.usage, next.usage) &&

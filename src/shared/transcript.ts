@@ -4,12 +4,11 @@
  * and the parser never throws: unknown shapes simply yield null.
  */
 import { truncate } from './labels';
+import { safeModelId } from './models';
 
 export const MAX_TODOS = 50;
 export const MAX_TODO_TEXT = 200;
-const MAX_MODEL = 100;
 /** Allows an optional context suffix such as "[1m]". */
-const MODEL_RE = /^[A-Za-z0-9][\w.:@/-]*(\[\w{1,8}\])?$/;
 
 export type TodoStatus = 'pending' | 'in_progress' | 'completed';
 
@@ -57,10 +56,7 @@ const toStatus = (v: unknown): TodoStatus =>
   typeof v === 'string' && TODO_STATUSES.includes(v) ? (v as TodoStatus) : 'pending';
 const text = (v: string): string => truncate(v, MAX_TODO_TEXT);
 
-function modelOf(m: Obj): string | null {
-  const model = str(m.model);
-  return model && model.length <= MAX_MODEL && MODEL_RE.test(model) ? model : null;
-}
+const modelOf = (m: Obj): string | null => safeModelId(m.model);
 
 function usageOf(m: Obj): TokenCounts | null {
   if (!isObj(m.usage)) return null;

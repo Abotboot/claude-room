@@ -27,6 +27,16 @@ export const HAT_BY_FAMILY: Readonly<Record<ModelFamily, HatName>> = {
 export const ENERGY_OK_ABOVE = 0.5;
 export const ENERGY_LOW_BELOW = 0.2;
 
+const MAX_MODEL_ID = 100;
+const MODEL_ID_RE = /^[A-Za-z0-9][\w.:@/-]*(\[\w{1,8}\])?$/;
+
+/** A model id safe to show and store, or null. Model ids come from untrusted input. */
+export function safeModelId(v: unknown): string | null {
+  return typeof v === 'string' && v.length > 0 && v.length <= MAX_MODEL_ID && MODEL_ID_RE.test(v)
+    ? v
+    : null;
+}
+
 const FAMILIES: readonly ModelFamily[] = ['opus', 'sonnet', 'haiku'];
 const LONG_RE = /\[1m\]/i;
 const NAME_MAX = 24;

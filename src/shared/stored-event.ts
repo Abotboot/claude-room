@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EFFECT_KINDS } from './celebrations';
 import type { RoomEvent } from './events';
+import { safeModelId } from './models';
 import { MAX_TODOS, MAX_TODO_TEXT, type TodoChange } from './todos';
 
 /**
@@ -92,6 +93,13 @@ export const StoredEventSchema = z.object({
     .nullable()
     .optional()
     .transform((v) => v ?? null),
+  // Events stored before the SessionStart model existed have none.
+  model: z
+    .string()
+    .max(100)
+    .nullable()
+    .optional()
+    .transform((v) => safeModelId(v ?? null)),
   at: z.number().int().nonnegative(),
 });
 
