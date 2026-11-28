@@ -36,6 +36,7 @@ const STILL_ANIM: Record<Pose, AnimName> = {
   coffee: 'coffee',
   error: 'error',
   leave: 'idle',
+  handoff: 'idle',
 };
 
 /** One agent: sprite-sheet body + project-colored shirt (+ optional hat), walking a path. */
@@ -78,6 +79,10 @@ export class Character extends Container {
   /** Last look drawn, so per-sync calls with an unchanged look are free. */
   private applied: Look | null = null;
   private fading = false;
+  /** Removed from the room while walking: fade once the walk (usually out the door) ends. */
+  private fadeWhenStill = false;
+  /** Walking with a document (subagent hand-off): uses the carry animations. */
+  carrying = false;
   /** Guests from another room (only here for the boss queue) are drawn see-through. */
   private ghost = false;
   private agent: Agent;
@@ -124,7 +129,15 @@ export class Character extends Container {
     this.energyTip.anchor.set(0.5, 1);
     this.energyTip.visible = false;
     this.ring.visible = false;
-    this.addChild(this.ring, this.body, this.shirt, this.hat, this.nameTag, this.energy, this.energyTip);
+    this.addChild(
+      this.ring,
+      this.body,
+      this.shirt,
+      this.hat,
+      this.nameTag,
+      this.energy,
+      this.energyTip,
+    );
     this.applyMeta(agent);
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
@@ -231,7 +244,13 @@ export class Character extends Container {
   }
 
   fadeOut(): void {
-    this.fading = true;
+    if (this.path.length > 0) this.fadeWhenStill = true;
+    else this.fading = true;
+  }
+
+  /** Fade at the end of the next walk (a junior heading out after handing over its report). */
+  fadeAfterNextWalk(): void {
+    this.fadeWhenStill = true;
   }
 
   get holding(): boolean {
@@ -245,7 +264,12 @@ export class Character extends Container {
       ? Math.max(0, this.alpha - dtMs / 400)
       : Math.min(this.ghost ? GHOST_ALPHA : 1, this.alpha + dtMs / 300);
     if (this.fading && this.alpha === 0) return false;
+    const wasWalking = this.path.length > 0;
     if (!this.holding) this.move(dtMs);
+    if (wasWalking && this.path.length === 0) {
+      this.carrying = false;
+      if (this.fadeWhenStill) this.fading = true;
+    }
     const targetDrop = !this.walking && this.seated ? LAYOUT.sitDrop : 0;
     this.drop +=
       Math.sign(targetDrop - this.drop) * Math.min(Math.abs(targetDrop - this.drop), dtMs / 4);
@@ -269,8 +293,9 @@ export class Character extends Container {
     if (next) {
       const dx = next.x - this.x;
       const dy = next.y - this.y;
-      if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'walk_right' : 'walk_left';
-      return dy > 0 ? 'walk_down' : 'walk_up';
+      const kind = this.carrying ? 'carry' : 'walk';
+      if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? `${kind}_right` : `${kind}_left`;
+      return dy > 0 ? `${kind}_down` : `${kind}_up`;
     }
     const tired = tiredAnim(this.energyLeft, this.pose, this.seated, this.t);
     if (tired) return tired;
