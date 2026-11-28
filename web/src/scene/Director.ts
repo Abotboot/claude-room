@@ -20,6 +20,8 @@ import { TeamLayer } from './TeamLayer';
 
 /** Minimum time at a spot before a non-urgent move, so quick tool calls don't cause jitter. */
 const DWELL_MS = 1_500;
+/** How often idle breaks are re-planned between events. */
+const REPLAN_MS = 5_000;
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 
 /** Keeps one Character per agent and moves them toward where the state says they belong. */
@@ -46,6 +48,8 @@ export class Director {
   private readonly actions = new Map<string, (c: BubbleChoice) => void>();
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
+  private wander = true;
+  private sinceReplan = 0;
   private energyVisible = true;
   private selected: string | null = null;
   /** Celebrations and couriers; add `fx.layer` to the scene above the actors. */
@@ -77,7 +81,7 @@ export class Director {
    */
   sync(state: RoomState, guests: ReadonlySet<string> = new Set()): void {
     this.state = state;
-    this.desired = assignTargets(state, LAYOUT);
+    this.desired = assignTargets(state, LAYOUT, Date.now(), this.wander);
     const fresh = new Set<string>();
     for (const agent of Object.values(state.agents)) {
       let char = this.chars.get(agent.id);
@@ -204,7 +208,19 @@ export class Director {
     return action;
   }
 
+  /** Idle breaks on or off (focus mode turns them off). */
+  setWander(on: boolean): void {
+    this.wander = on;
+    if (this.state) this.desired = assignTargets(this.state, LAYOUT, Date.now(), on);
+  }
+
   update(dtMs: number): void {
+    // Idle breaks change with time, not only with events: re-plan every few seconds.
+    this.sinceReplan += dtMs;
+    if (this.state && this.sinceReplan >= REPLAN_MS) {
+      this.sinceReplan = 0;
+      this.desired = assignTargets(this.state, LAYOUT, Date.now(), this.wander);
+    }
     this.fx.update(dtMs, (id) => this.desired.get(id)?.point);
     const at = (id: string) => this.chars.get(id)?.point;
     for (const [id, char] of this.chars) {
