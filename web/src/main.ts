@@ -1,4 +1,6 @@
 import { Application, Container } from 'pixi.js';
+import type { RoomConfig } from '../../src/shared/config';
+import { putConfig } from './net/config';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
@@ -6,6 +8,7 @@ import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
 import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
+import { SettingsPanel } from './ui/settings';
 import { Sidebar } from './ui/sidebar';
 import { bindThemeButtons } from './ui/theme';
 
@@ -50,16 +53,29 @@ async function boot(): Promise<void> {
   const director = new Director(actors, bubbles, office, sprites);
   const sidebar = new Sidebar();
   bindThemeButtons((theme) => office.setTheme(theme));
+  const params = new URLSearchParams(location.search);
+  const demo = params.has('demo');
+  const applyConfig = (config: RoomConfig) => {
+    director.setConfig(config);
+    sidebar.setConfig(config);
+    settings.setConfig(config);
+  };
+  // The demo has no server to save to: changes only apply to this tab.
+  const save = demo
+    ? (config: RoomConfig) => Promise.resolve(config).then((c) => (applyConfig(c), c))
+    : putConfig;
+  const settings = new SettingsPanel(save);
   const handlers: FeedHandlers = {
     onState: (s) => {
       director.sync(s);
       sidebar.setState(s);
+      settings.setState(s);
     },
+    onConfig: applyConfig,
     onLog: (entries) => sidebar.addLog(entries),
     onStatus: (s) => sidebar.setStatus(s),
   };
 
-  const params = new URLSearchParams(location.search);
   if (params.has('test')) {
     // Read-only hook for the end-to-end tests; exposes positions and frame timing only.
     let frames = 0;
@@ -68,7 +84,7 @@ async function boot(): Promise<void> {
       __claudeRoom: { chars: () => director.snapshot(), frames: () => frames },
     });
   }
-  if (params.has('demo')) startDemo(handlers);
+  if (demo) startDemo(handlers);
   else connectLive(handlers);
 
   app.ticker.add((t) => {

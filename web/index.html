@@ -27,7 +27,49 @@
             <button type="button" data-theme="evening">Evening</button>
             <button type="button" data-theme="night">Night</button>
           </div>
+          <div class="seg">
+            <button
+              type="button"
+              id="settings-toggle"
+              class="gear"
+              aria-label="Character editor"
+              title="Character editor"
+              aria-controls="settings"
+              aria-expanded="false"
+            >
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M7 1h2v2h2v1h1v1h1v2h2v2h-2v2h-1v1h-1v1H9v2H7v-2H5v-1H4v-1H3V9H1V7h2V5h1V4h1V3h2zm0 4v1H6v1H5v2h1v1h1v1h2v-1h1V9h1V7h-1V6H9V5z"
+                />
+              </svg>
+            </button>
+          </div>
         </div>
+        <section id="settings" class="settings" role="dialog" aria-label="Character editor" hidden>
+          <header>
+            <h2>Characters</h2>
+            <button type="button" id="settings-close" class="close" aria-label="Close">×</button>
+          </header>
+          <p id="settings-empty" class="settings-empty">
+            No projects yet. Settings appear once an agent walks in.
+          </p>
+          <div id="settings-form">
+            <label for="settings-project">Project</label>
+            <select id="settings-project"></select>
+            <label for="settings-name">Display name</label>
+            <input id="settings-name" type="text" autocomplete="off" spellcheck="false" />
+            <span class="label">Shirt</span>
+            <div id="settings-shirts" class="swatches" role="group" aria-label="Shirt color"></div>
+            <span class="label">Hat</span>
+            <div id="settings-hats" class="seg hats" role="group" aria-label="Hat"></div>
+            <div class="settings-actions">
+              <button type="button" id="settings-save" class="primary">Save</button>
+              <button type="button" id="settings-reset">Reset</button>
+              <span id="settings-status" class="settings-status" role="status"></span>
+            </div>
+          </div>
+        </section>
       </section>
       <aside class="sidebar">
         <header>

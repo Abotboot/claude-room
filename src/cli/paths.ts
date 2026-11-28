@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 export const roomDir = () => process.env.CLAUDE_ROOM_HOME ?? join(homedir(), '.claude-room');
 export const emitterPath = () => join(roomDir(), 'emit.mjs');
+export const configPath = () => join(roomDir(), 'config.json');
 export const claudeDir = () => process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude');
 export const globalSettingsPath = () => join(claudeDir(), 'settings.json');
 export const projectSettingsPath = (cwd = process.cwd()) =>

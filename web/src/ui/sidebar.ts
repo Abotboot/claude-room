@@ -1,10 +1,16 @@
+import {
+  displayName,
+  emptyConfig,
+  resolveLook,
+  shirtHex,
+  type RoomConfig,
+} from '../../../src/shared/config';
 import type { LogEntry } from '../../../src/shared/log';
 import type { Agent, RoomState } from '../../../src/shared/state';
 import { SHIRTS, pickBy } from '../scene/palette';
 import { wantFor } from '../scene/targets';
 
 const LOG_LIMIT = 200;
-const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
 /** Build an element with text content only: event data must never become HTML. */
@@ -56,6 +62,7 @@ const DOT: Record<Agent['status'], string> = {
 
 export class Sidebar {
   private state: RoomState | null = null;
+  private config: RoomConfig = emptyConfig();
 
   constructor() {
     const tick = () => {
@@ -70,6 +77,16 @@ export class Sidebar {
     };
     tick();
     setInterval(tick, 1000);
+  }
+
+  setConfig(config: RoomConfig): void {
+    this.config = config;
+    if (this.state) this.setState(this.state);
+  }
+
+  /** Helpers keep their own type name; main agents get the project's display name. */
+  private nameOf(a: Agent): string {
+    return a.parentId ? a.name : displayName(this.config, a.project, a.name);
   }
 
   setStatus(status: 'live' | 'connecting' | 'offline'): void {
@@ -93,7 +110,10 @@ export class Sidebar {
         const li = el('li', '');
         const dot = el('i', `dot ${DOT[a.status]}`);
         const text = el('div', '');
-        text.append(el('span', 'name', a.name), el('span', 'where', whereText(a, state.bossQueue)));
+        text.append(
+          el('span', 'name', this.nameOf(a)),
+          el('span', 'where', whereText(a, state.bossQueue)),
+        );
         li.append(dot, text);
         return li;
       }),
@@ -108,8 +128,12 @@ export class Sidebar {
       const time = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const head = el('div', '');
       const tag = el('span', 'tag', e.project);
-      tag.style.setProperty('--c', hex(pickBy(SHIRTS, e.project)));
-      head.append(el('span', 'who', e.agentName), tag);
+      const shirt = resolveLook(this.config, e.project, {
+        shirt: pickBy(SHIRTS, e.project),
+        hat: null,
+      }).shirt;
+      tag.style.setProperty('--c', shirtHex(shirt));
+      head.append(el('span', 'who', displayName(this.config, e.project, e.agentName)), tag);
       row.append(el('span', 'time', time), head, el('span', 'what', e.text));
       log.prepend(row);
     }
@@ -126,12 +150,12 @@ export class Sidebar {
     if (!first) return;
     $('queue-pos').textContent = `1 of ${s.bossQueue.length}`;
     $('queue-wait').textContent = clock(Date.now() - (first.waitingSince ?? Date.now()));
-    $('queue-who').textContent = `${first.name} · ${first.project}`;
+    $('queue-who').textContent = `${this.nameOf(first)} · ${first.project}`;
     $('queue-question').textContent = first.question ?? '';
     $('queue-rest').replaceChildren(
       ...s.bossQueue.slice(1).flatMap((id) => {
         const a = s.agents[id];
-        return a ? [el('li', '', `${a.name}: ${a.question ?? ''}`)] : [];
+        return a ? [el('li', '', `${this.nameOf(a)}: ${a.question ?? ''}`)] : [];
       }),
     );
   }

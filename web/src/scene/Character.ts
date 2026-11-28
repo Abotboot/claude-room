@@ -1,8 +1,9 @@
 import { Container, Sprite, Text, type Texture } from 'pixi.js';
+import { renameAgent, type Look } from '../../../src/shared/config';
 import type { Agent } from '../../../src/shared/state';
 import { Bubble, type BubbleStyle } from './Bubble';
 import { LAYOUT, type Point } from './layout';
-import { C, SHIRTS, pickBy } from './palette';
+import { C } from './palette';
 import { ANIMS, type AnimName, type Frames, type SpriteSet } from './sprites';
 import type { Pose } from './targets';
 
@@ -28,7 +29,7 @@ const STILL_ANIM: Record<Pose, AnimName> = {
   leave: 'idle',
 };
 
-/** One agent: sprite-sheet body + project-colored shirt, walking along a path of points. */
+/** One agent: sprite-sheet body + project-colored shirt (+ optional hat), walking a path. */
 export class Character extends Container {
   readonly agentId: string;
   /** Position on the walk grid (world px, without the seated drop). */
@@ -45,30 +46,35 @@ export class Character extends Container {
   private holdAnim: { name: AnimName; until: number } | null = null;
   private readonly body = new Sprite();
   private readonly shirt = new Sprite();
+  private readonly hat = new Sprite();
   private readonly nameTag: Text;
   private readonly frames: Frames;
   private readonly maskFrames: Frames | null;
+  private readonly sprites: SpriteSet;
+  private hatFrames: Frames | null = null;
+  private look: Look;
   private fading = false;
   private agent: Agent;
   private drop = 0;
 
-  constructor(agent: Agent, spawn: Point, sprites: SpriteSet) {
+  constructor(agent: Agent, spawn: Point, sprites: SpriteSet, look: Look) {
     super();
     this.agent = agent;
+    this.sprites = sprites;
+    this.look = look;
     this.agentId = agent.id;
     this.point = spawn;
     const junior = agent.parentId !== null;
     this.frames = junior ? sprites.junior : sprites.agent;
     this.maskFrames = junior ? null : sprites.agentMask;
-    for (const s of [this.body, this.shirt]) {
+    for (const s of [this.body, this.shirt, this.hat]) {
       s.anchor.set(0.5, 1);
       s.scale.set(SCALE);
       s.roundPixels = true;
     }
-    this.shirt.tint = pickBy(SHIRTS, agent.project);
     this.shirt.visible = !junior;
     this.nameTag = new Text({
-      text: agent.name,
+      text: this.shownName,
       resolution: 3,
       style: {
         fontFamily: "'Pixelify Sans', monospace",
@@ -79,10 +85,28 @@ export class Character extends Container {
     });
     this.nameTag.anchor.set(0.5, 0);
     this.nameTag.position.set(0, 2);
-    this.addChild(this.body, this.shirt, this.nameTag);
+    this.addChild(this.body, this.shirt, this.hat, this.nameTag);
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
+    this.setLook(look);
     this.setAnim('idle');
+  }
+
+  /** Main agents show the project's display name; helpers keep their own type name. */
+  private get shownName(): string {
+    const { name, project, parentId } = this.agent;
+    return parentId === null ? renameAgent(name, project, this.look.name) : name;
+  }
+
+  /** Shirt color, hat and display name from the character editor (applied live). */
+  setLook(look: Look): void {
+    this.look = look;
+    this.shirt.tint = look.shirt;
+    // Hats are drawn on the full-size agent grid, so helpers (smaller sheet) go without.
+    this.hatFrames = look.hat && this.maskFrames ? this.sprites.hats[look.hat] : null;
+    this.hat.visible = this.hatFrames !== null;
+    this.applyFrame();
+    this.refreshText();
   }
 
   get walking(): boolean {
@@ -110,7 +134,13 @@ export class Character extends Container {
     const wasWorking = this.agent.status === 'working';
     if (agent.status === 'done' && wasWorking) this.play('celebrate', CELEBRATE_MS);
     this.agent = agent;
-    if (this.nameTag.text !== agent.name) this.nameTag.text = agent.name;
+    this.refreshText();
+  }
+
+  private refreshText(): void {
+    const agent = this.agent;
+    const name = this.shownName;
+    if (this.nameTag.text !== name) this.nameTag.text = name;
     const style: BubbleStyle =
       agent.status === 'asking'
         ? 'ask'
@@ -120,7 +150,7 @@ export class Character extends Container {
             ? 'done'
             : 'normal';
     const text = agent.status === 'asking' ? agent.question : (agent.activity?.label ?? null);
-    this.bubble.show(agent.name, text, style);
+    this.bubble.show(name, text, style);
     this.nameTag.visible = false;
   }
 
@@ -145,6 +175,7 @@ export class Character extends Container {
       Math.sign(targetDrop - this.drop) * Math.min(Math.abs(targetDrop - this.drop), dtMs / 4);
     this.body.y = this.drop;
     this.shirt.y = this.drop;
+    this.hat.y = this.drop;
     this.nameTag.y = this.drop + 2;
     this.zIndex = this.y + this.drop;
     this.setAnim(this.chooseAnim());
@@ -198,6 +229,7 @@ export class Character extends Container {
     const tex = this.frames[this.anim][this.frame] as Texture;
     this.body.texture = tex;
     if (this.maskFrames) this.shirt.texture = this.maskFrames[this.anim][this.frame] as Texture;
+    if (this.hatFrames) this.hat.texture = this.hatFrames[this.anim][this.frame] as Texture;
   }
 
   private move(dtMs: number): void {

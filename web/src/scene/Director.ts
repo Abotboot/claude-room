@@ -1,8 +1,10 @@
 import { Container } from 'pixi.js';
-import type { RoomState } from '../../../src/shared/state';
+import { emptyConfig, resolveLook, type Look, type RoomConfig } from '../../../src/shared/config';
+import type { Agent, RoomState } from '../../../src/shared/state';
 import { Character } from './Character';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
 import type { Office } from './Office';
+import { SHIRTS, pickBy } from './palette';
 import { findPath } from './pathfinding';
 import type { SpriteSet } from './sprites';
 import { assignTargets, type Target } from './targets';
@@ -18,6 +20,7 @@ export class Director {
   private desired = new Map<string, Target>();
   private readonly grid = walkableGrid(LAYOUT);
   private state: RoomState | null = null;
+  private config: RoomConfig = emptyConfig();
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
 
@@ -37,7 +40,12 @@ export class Director {
       let char = this.chars.get(agent.id);
       if (!char) {
         const target = this.firstSync ? this.desired.get(agent.id) : undefined;
-        char = new Character(agent, target?.point ?? LAYOUT.door, this.sprites);
+        char = new Character(
+          agent,
+          target?.point ?? LAYOUT.door,
+          this.sprites,
+          this.lookFor(agent),
+        );
         if (target) {
           this.committed.set(agent.id, target);
           char.pose = target.pose;
@@ -51,6 +59,24 @@ export class Director {
     }
     for (const [id, char] of this.chars) if (!(id in state.agents)) char.fadeOut();
     this.firstSync = false;
+  }
+
+  /** Character editor settings changed: restyle everyone in place. */
+  setConfig(config: RoomConfig): void {
+    this.config = config;
+    const agents = this.state?.agents ?? {};
+    for (const [id, char] of this.chars) {
+      const agent = agents[id];
+      if (agent) char.setLook(this.lookFor(agent));
+    }
+  }
+
+  private lookFor(agent: Agent): Look {
+    // No model hat yet: the editor's hat override is the only source of hats for now.
+    return resolveLook(this.config, agent.project, {
+      shirt: pickBy(SHIRTS, agent.project),
+      hat: null,
+    });
   }
 
   update(dtMs: number): void {

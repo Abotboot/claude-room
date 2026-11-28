@@ -28,6 +28,12 @@ npx claude-room doctor      # check the setup
 npx claude-room uninstall   # remove only Claude Room's hooks
 ```
 
+## Character editor
+
+Click the gear under the office to give each project a display name, a shirt color and a
+hat. Settings are saved in `~/.claude-room/config.json` (or `$CLAUDE_ROOM_HOME`), so every
+browser tab shows the same office and updates live.
+
 ## Privacy
 
 - Runs only on your machine and listens on `127.0.0.1`.
