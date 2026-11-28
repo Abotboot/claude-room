@@ -8,7 +8,8 @@ import { truncate } from './labels';
 export const MAX_TODOS = 50;
 export const MAX_TODO_TEXT = 200;
 const MAX_MODEL = 100;
-const MODEL_RE = /^[A-Za-z0-9][\w.:@/-]*$/;
+/** Allows an optional context suffix such as "[1m]". */
+const MODEL_RE = /^[A-Za-z0-9][\w.:@/-]*(\[\w{1,8}\])?$/;
 
 export type TodoStatus = 'pending' | 'in_progress' | 'completed';
 

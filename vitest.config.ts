@@ -14,6 +14,8 @@ export default defineConfig({
         'web/src/monitor/highlight.ts',
         'web/src/monitor/screen.ts',
         'web/src/monitor/view.ts',
+        'web/src/scene/energy.ts',
+        'web/src/ui/sidebar-meta.ts',
         'web/src/audio/cues.ts',
         'web/src/audio/lofi.ts',
         'web/src/audio/prefs.ts',

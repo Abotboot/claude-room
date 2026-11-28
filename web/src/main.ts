@@ -13,7 +13,9 @@ import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
 import { WaitNotifier } from './ui/bell';
+import { CostToday } from './ui/costToday';
 import { applyViewMode } from './ui/kiosk';
+import { bindMetersToggle } from './ui/meters';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Sidebar } from './ui/sidebar';
 import { bindSoundControls } from './ui/soundControls';
@@ -78,6 +80,8 @@ async function boot(): Promise<void> {
   const sidebar = new Sidebar();
   const notifier = new WaitNotifier();
   bindThemeButtons((theme) => office.setTheme(theme));
+  bindMetersToggle((on) => director.setEnergyVisible(on));
+  const costToday = new CostToday();
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
   // Replay owns the scene while active; the live feed is remembered and restored on exit.
@@ -123,6 +127,7 @@ async function boot(): Promise<void> {
   const handlers: FeedHandlers = {
     onState: (s) => {
       liveState = s;
+      sidebar.setCostToday(costToday.update(s));
       sound?.onState(s);
       notifier.setState(s);
       if (!replay.active) showState(s);

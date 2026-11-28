@@ -1,4 +1,5 @@
 import { Assets, Rectangle, Texture, type TextureSource } from 'pixi.js';
+import type { HatName } from '../../../src/shared/models';
 
 /** Row order of every character sheet (see design: "one row per animation"). */
 export const ANIMS = {
@@ -25,7 +26,7 @@ export const ANIMS = {
 
 export type AnimName = keyof typeof ANIMS;
 export type Frames = Readonly<Record<AnimName, readonly Texture[]>>;
-export type HatName = 'crown' | 'cap' | 'headband';
+export type { HatName };
 
 export interface SpriteSet {
   readonly agent: Frames;

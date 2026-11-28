@@ -422,6 +422,16 @@ ul {
   font-size: 12px;
   margin-left: 6px;
 }
+.room .meta {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.chip.cost .est {
+  color: var(--muted);
+  font-size: 10px;
+  margin-left: 6px;
+}
 .room .dot {
   align-self: center;
 }

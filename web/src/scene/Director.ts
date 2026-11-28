@@ -20,6 +20,7 @@ export class Director {
   private state: RoomState | null = null;
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
+  private energyVisible = true;
 
   constructor(
     private readonly actors: Container,
@@ -45,6 +46,7 @@ export class Director {
           char.pose = target.pose;
           char.seated = target.seated;
         }
+        char.setEnergyVisible(this.energyVisible);
         const id = agent.id;
         char.on('pointertap', () => this.onPick(id));
         this.chars.set(agent.id, char);
@@ -55,6 +57,12 @@ export class Director {
     }
     for (const [id, char] of this.chars) if (!(id in state.agents)) char.fadeOut();
     this.firstSync = false;
+  }
+
+  /** Energy bars over every character on or off (the Meters toggle). */
+  setEnergyVisible(on: boolean): void {
+    this.energyVisible = on;
+    for (const char of this.chars.values()) char.setEnergyVisible(on);
   }
 
   update(dtMs: number): void {

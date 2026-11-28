@@ -1,7 +1,9 @@
 import type { LogEntry } from '../../../src/shared/log';
+import { PRICE_NOTE, formatUsd } from '../../../src/shared/pricing';
 import type { Agent, RoomState } from '../../../src/shared/state';
 import { SHIRTS, pickBy } from '../scene/palette';
 import { wantFor } from '../scene/targets';
+import { metaText } from './sidebar-meta';
 
 const LOG_LIMIT = 200;
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
@@ -96,11 +98,23 @@ export class Sidebar {
         const dot = el('i', `dot ${DOT[a.status]}`);
         const text = el('div', '');
         text.append(el('span', 'name', a.name), el('span', 'where', whereText(a, state.bossQueue)));
+        const meta = metaText(a);
+        if (meta) {
+          const m = el('span', 'meta', meta);
+          m.title = PRICE_NOTE;
+          text.append(m);
+        }
         li.append(dot, text);
         return li;
       }),
     );
     this.renderQueue();
+  }
+
+  /** "$X.XX today" chip in the header (estimated, see PRICE_NOTE). */
+  setCostToday(usd: number): void {
+    $('cost-today').textContent = formatUsd(usd);
+    $('chip-cost').title = PRICE_NOTE;
   }
 
   setNow(now: () => number): void {
