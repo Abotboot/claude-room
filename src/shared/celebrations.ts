@@ -11,6 +11,7 @@ export const EFFECT_KINDS = [
   'push',
   'build_ok',
   'courier',
+  'party',
 ] as const;
 export type EffectKind = (typeof EFFECT_KINDS)[number];
 
@@ -23,7 +24,7 @@ export interface RoomEffect {
 /** Which hook a tool event came from: PreToolUse, PostToolUse or PostToolUseFailure. */
 export type ToolPhase = 'start' | 'end' | 'fail';
 
-export type CommandKind = 'push' | 'commit' | 'tests' | 'build' | 'install' | 'pull';
+export type CommandKind = 'push' | 'commit' | 'merge' | 'tests' | 'build' | 'install' | 'pull';
 
 export interface CommandRule {
   readonly kind: CommandKind;
@@ -54,6 +55,13 @@ export const COMMAND_RULES: readonly CommandRule[] = [
     patterns: [new RegExp(`^${GIT}push\\b`)],
     unless: /\s(?:--dry-run|-n)\b/,
     onEnd: 'push',
+    onFail: null,
+  },
+  {
+    kind: 'merge',
+    patterns: [/^gh\s+pr\s+merge\b/, new RegExp(`^${GIT}merge(?!\\S)`)],
+    unless: /\s--abort\b/,
+    onEnd: 'party',
     onFail: null,
   },
   {

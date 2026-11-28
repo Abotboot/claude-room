@@ -30,6 +30,7 @@ export class Rain extends Container {
   );
   private sinceCheck = CHECK_MS;
   private readonly calm = reducedMotion();
+  private enabled = true;
 
   /** `always` (the ?rain URL switch) keeps it raining, for demos and screenshots. */
   constructor(private readonly always = false) {
@@ -40,11 +41,17 @@ export class Rain extends Container {
     this.visible = false;
   }
 
+  /** Focus mode turns the rain off. */
+  setEnabled(on: boolean): void {
+    this.enabled = on;
+    this.sinceCheck = CHECK_MS; // re-check on the next frame
+  }
+
   update(dtMs: number): void {
     this.sinceCheck += dtMs;
     if (this.sinceCheck >= CHECK_MS) {
       this.sinceCheck = 0;
-      this.visible = !this.calm && (this.always || isRaining(new Date()));
+      this.visible = this.enabled && !this.calm && (this.always || isRaining(new Date()));
     }
     if (!this.visible) return;
     this.drops = this.drops.map((d, i) => stepDrops(d, PANES[i] as Box, dtMs));

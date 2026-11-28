@@ -208,6 +208,11 @@ export class Director {
     return action;
   }
 
+  /** An office party for everyone in the room (the secret code). */
+  party(): void {
+    this.fx.party(this.chars);
+  }
+
   /** Idle breaks on or off (focus mode turns them off). */
   setWander(on: boolean): void {
     this.wander = on;

@@ -36,6 +36,7 @@ import { bindPrivacyToggle } from './ui/privacy';
 import { Toasts } from './ui/Toasts';
 import { RoomDecor } from './scene/RoomDecor';
 import { Rain } from './scene/Rain';
+import { konamiStep } from './scene/rare';
 import { cameraFor, deskRect, stepCamera, type Camera } from './scene/camera';
 import { deskCard } from './ui/desk-card';
 import { DeskView } from './ui/DeskView';
@@ -135,7 +136,35 @@ async function boot(): Promise<void> {
   };
   const director = new Director(actors, bubbles, office, sprites, pick);
   world.addChildAt(director.fx.layer, world.getChildIndex(bubbles));
-  bindFxToggle((on) => director.fx.setEnabled(on));
+  world.addChildAt(director.fx.flicker, world.getChildIndex(bubbles));
+  // Focus mode: no effects, rare moments, idle breaks or rain (the Effects choice is kept).
+  let fxOn = true;
+  let focus = loadFocus();
+  const applyExtras = () => {
+    director.fx.setEnabled(fxOn && !focus);
+    director.setWander(!focus);
+    rain.setEnabled(!focus);
+    const sw = document.getElementById('settings-focus');
+    sw?.setAttribute('aria-pressed', String(focus));
+    if (sw) sw.textContent = focus ? 'On' : 'Off';
+  };
+  bindFxToggle((on) => {
+    fxOn = on;
+    applyExtras();
+  });
+  document.getElementById('settings-focus')?.addEventListener('click', () => {
+    focus = !focus;
+    saveFocus(focus);
+    applyExtras();
+  });
+  // The secret: ↑ ↑ ↓ ↓ ← → ← → B A throws an office party.
+  let konami = 0;
+  document.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    const r = konamiStep(konami, e.key);
+    konami = r.pos;
+    if (r.done) director.party();
+  });
   office.setBackdrop(!view.overlay);
   // Phones are read-only: they never get an approver (the server refuses them anyway).
   const approver = phone.phone ? null : createApprover((url, init) => fetch(url, init));
@@ -411,6 +440,22 @@ function createRooms(
     if (last) show(last);
   });
   return { show };
+}
+
+const FOCUS_KEY = 'claude-room.focus';
+function loadFocus(): boolean {
+  try {
+    return localStorage.getItem(FOCUS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function saveFocus(on: boolean): void {
+  try {
+    localStorage.setItem(FOCUS_KEY, on ? '1' : '0');
+  } catch {
+    // Not remembered in a private window.
+  }
 }
 
 boot().catch((err: unknown) => {

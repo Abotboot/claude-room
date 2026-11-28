@@ -97,6 +97,7 @@ describe('commandKind', () => {
   it('is one table ordered by priority', () => {
     expect(COMMAND_RULES.map((r) => r.kind)).toEqual([
       'push',
+      'merge',
       'commit',
       'tests',
       'build',
@@ -195,5 +196,22 @@ describe('package installs and pulls bring a courier', () => {
     expect(end('git pull-request')).toBeNull();
     expect(commandKind('git pull')).toBe('pull');
     expect(commandKind('pnpm add -D vitest')).toBe('install');
+  });
+});
+
+describe('merge party', () => {
+  const end = (command: string) => effectFor('end', 'Bash', { command });
+  it.each(['gh pr merge 42 --squash', 'git merge feature/login', 'cd app && gh pr merge'])(
+    '%s throws an office party',
+    (command) => {
+      expect(end(command)).toEqual({ kind: 'party', label: null });
+    },
+  );
+
+  it('not for an aborted merge, a failed one, or look-alikes', () => {
+    expect(end('git merge --abort')).toBeNull();
+    expect(effectFor('fail', 'Bash', { command: 'git merge x' })).toBeNull();
+    expect(end('git mergetool')).toBeNull();
+    expect(commandKind('gh pr merge 1')).toBe('merge');
   });
 });
