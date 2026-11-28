@@ -99,8 +99,8 @@ describe('transcript accumulator', () => {
       }),
     ]);
     expect(metaOf(acc).todos).toEqual([
-      { content: 'first', status: 'completed' },
-      { content: 'second!', status: 'in_progress' },
+      { id: '1', content: 'first', status: 'completed' },
+      { id: '2', content: 'second!', status: 'in_progress' },
     ]);
   });
 

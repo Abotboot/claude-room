@@ -60,8 +60,9 @@ export class Sidebar {
   private state: RoomState | null = null;
   /** Time used for the boss-queue wait clock (replay shows its own time). */
   private now: () => number = Date.now;
+  private selected: string | null = null;
 
-  constructor() {
+  constructor(private readonly onPick: (agentId: string) => void = () => undefined) {
     const tick = () => {
       $('clock').textContent = new Date().toLocaleString([], {
         weekday: 'short',
@@ -105,6 +106,16 @@ export class Sidebar {
           text.append(m);
         }
         li.append(dot, text);
+        li.tabIndex = 0;
+        li.setAttribute('role', 'button');
+        li.setAttribute('aria-pressed', String(a.id === this.selected));
+        li.title = "Show this agent's tasks";
+        li.addEventListener('click', () => this.onPick(a.id));
+        li.addEventListener('keydown', (ev) => {
+          if (ev.key !== 'Enter' && ev.key !== ' ') return;
+          ev.preventDefault();
+          this.onPick(a.id);
+        });
         return li;
       }),
     );
@@ -126,6 +137,11 @@ export class Sidebar {
   setLog(entries: readonly LogEntry[]): void {
     $('log').replaceChildren();
     this.addLog(entries);
+  }
+
+  setSelected(agentId: string | null): void {
+    this.selected = agentId;
+    if (this.state) this.setState(this.state);
   }
 
   addLog(entries: readonly LogEntry[]): void {

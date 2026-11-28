@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RoomEvent } from './events';
+import { MAX_TODOS, MAX_TODO_TEXT, type TodoChange } from './todos';
 
 /**
  * Schema for RoomEvents read back from disk or from /api/events. Stored data is
@@ -41,6 +42,26 @@ const ActivitySchema = z.object({
   tool: z.string().max(300).optional(),
 });
 
+const TODO_STATUS = z.enum(['pending', 'in_progress', 'completed']);
+const TodoText = z
+  .string()
+  .min(1)
+  .max(MAX_TODO_TEXT * 2);
+
+const TodoChangeSchema = z.discriminatedUnion('op', [
+  z.object({
+    op: z.literal('replace'),
+    todos: z.array(z.object({ id: TodoText, text: TodoText, status: TODO_STATUS })).max(MAX_TODOS),
+  }),
+  z.object({ op: z.literal('create'), text: TodoText }),
+  z.object({
+    op: z.literal('update'),
+    id: TodoText,
+    status: z.union([TODO_STATUS, z.literal('deleted')]).optional(),
+    text: TodoText.optional(),
+  }),
+]);
+
 export const StoredEventSchema = z.object({
   kind: z.enum(KINDS),
   hook: z.string().max(100),
@@ -51,13 +72,16 @@ export const StoredEventSchema = z.object({
   project: z.string().max(4096),
   activity: ActivitySchema.nullable(),
   message: z.string().max(10_000).nullable(),
+  /** Absent in events stored before the todo whiteboard existed. */
+  todos: TodoChangeSchema.nullable().optional(),
   at: z.number().int().nonnegative(),
 });
 
 export function parseStoredEvent(raw: unknown): RoomEvent | null {
   const r = StoredEventSchema.safeParse(raw);
   if (!r.success) return null;
-  const { activity, ...rest } = r.data;
+  const { activity, todos, ...fields } = r.data;
+  const rest = { ...fields, todos: (todos ?? null) as TodoChange | null };
   if (!activity) return { ...rest, activity: null };
   const { tool, ...act } = activity;
   return { ...rest, activity: tool === undefined ? act : { ...act, tool } };

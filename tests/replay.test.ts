@@ -127,4 +127,39 @@ describe('parseStoredEvent', () => {
     expect(parseStoredEvent({ ...story[0], message: 'x'.repeat(20_000) })).toBeNull();
     expect(parseStoredEvent({ ...story[2], activity: { kind: 'typing', label: 5 } })).toBeNull();
   });
+
+  it('round-trips todo changes so replay redraws the whiteboard', () => {
+    const write = ev(
+      {
+        ...hooks.bashStart,
+        tool_name: 'TodoWrite',
+        tool_input: { todos: [{ content: 'Ship', status: 'pending' }] },
+      },
+      9_000,
+    );
+    expect(write.todos).not.toBeNull();
+    expect(parseStoredEvent(write)).toEqual(write);
+    const update = ev(
+      {
+        ...hooks.bashStart,
+        tool_name: 'TaskUpdate',
+        tool_input: { taskId: '1', status: 'completed' },
+      },
+      9_100,
+    );
+    expect(parseStoredEvent(update)).toEqual(update);
+  });
+
+  it('reads older stored events without todos as no todo change', () => {
+    const { todos: _drop, ...old } = story[2]!;
+    expect(parseStoredEvent(old)).toEqual({ ...story[2], todos: null });
+  });
+
+  it('rejects oversized todo lists', () => {
+    const todos = {
+      op: 'replace',
+      todos: Array.from({ length: 500 }, (_, i) => ({ id: `${i}`, text: 'x', status: 'pending' })),
+    };
+    expect(parseStoredEvent({ ...story[2], todos })).toBeNull();
+  });
 });

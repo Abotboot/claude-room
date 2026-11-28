@@ -1,0 +1,114 @@
+import { Container, Graphics, Text } from 'pixi.js';
+import { columnMoves, toColumns, type Column, type Todo } from '../../../src/shared/todos';
+import {
+  BOARD,
+  COLUMNS,
+  COLUMN_TITLE,
+  COLUMN_W,
+  boardNotes,
+  columnX,
+  headerY,
+  stepToward,
+  type BoardNote,
+} from './board';
+import type { Point } from './layout';
+import { C } from './palette';
+
+const FONT = "'Pixelify Sans', monospace";
+/** Card slide speed when it changes column. */
+const SLIDE_PX_PER_MS = 0.12;
+const FLASH_MS = 700;
+
+const reducedMotion = (): boolean =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const label = (text: string, size: number): Text =>
+  new Text({ text, resolution: 4, style: { fontFamily: FONT, fontSize: size, fill: C.inkSoft } });
+
+/**
+ * Small kanban drawn over the painted whiteboard: one sticky note per todo, in
+ * To do / Doing / Done columns. Hidden while nobody has a todo list.
+ */
+export class Whiteboard extends Container {
+  private readonly surface = new Graphics();
+  private readonly cards = new Graphics();
+  private readonly overflow: Record<Column, Text>;
+  private ownerId: string | null = null;
+  private todos: readonly Todo[] = [];
+  private notes: BoardNote[] = [];
+  private pos = new Map<string, Point>();
+  private flash = new Map<string, number>();
+  private t = 0;
+  private readonly calm = reducedMotion();
+
+  constructor() {
+    super();
+    this.visible = false;
+    this.drawSurface();
+    this.addChild(this.surface, this.cards);
+    COLUMNS.forEach((col, i) => {
+      const title = label(COLUMN_TITLE[col], 7);
+      title.anchor.set(0.5, 0);
+      title.position.set(columnX(i) + COLUMN_W / 2, headerY);
+      this.addChild(title);
+    });
+    const more = (i: number) => {
+      const text = label('', 7);
+      text.anchor.set(1, 1);
+      text.position.set(columnX(i) + COLUMN_W - 2, BOARD.y + BOARD.h - 1);
+      this.addChild(text);
+      return text;
+    };
+    this.overflow = { todo: more(0), doing: more(1), done: more(2) };
+  }
+
+  /** Show this agent's list (or hide the board when there is none). */
+  show(ownerId: string | null, todos: readonly Todo[]): void {
+    const sameOwner = ownerId === this.ownerId;
+    if (sameOwner && todos === this.todos) return;
+    const moved = sameOwner ? columnMoves(this.todos, todos) : [];
+    this.ownerId = ownerId;
+    this.todos = todos;
+    this.visible = ownerId !== null && todos.length > 0;
+    const { notes, hidden } = boardNotes(toColumns(todos));
+    this.notes = notes;
+    const animate = sameOwner && !this.calm;
+    this.pos = new Map(
+      notes.map((n) => [n.id, (animate && this.pos.get(n.id)) || { x: n.x, y: n.y }]),
+    );
+    this.flash = new Map([
+      ...[...this.flash].filter(([id]) => this.pos.has(id)),
+      ...moved.map((id): [string, number] => [id, this.t + FLASH_MS]),
+    ]);
+    for (const col of COLUMNS) this.overflow[col].text = hidden[col] > 0 ? `+${hidden[col]}` : '';
+  }
+
+  update(dtMs: number): void {
+    this.t += dtMs;
+    if (!this.visible) return;
+    const g = this.cards.clear();
+    for (const n of this.notes) {
+      const from = this.pos.get(n.id) ?? n;
+      const at = stepToward(from, n, SLIDE_PX_PER_MS * dtMs);
+      if (at !== from) this.pos.set(n.id, at);
+      const x = Math.round(at.x);
+      const y = Math.round(at.y);
+      g.rect(x + 1, y + 1, n.w, n.h).fill({ color: C.ink, alpha: 0.35 });
+      g.rect(x, y, n.w, n.h).fill(C.notes[n.column]);
+      g.rect(x, y, n.w, 2).fill({ color: C.ink, alpha: 0.18 });
+      if ((this.flash.get(n.id) ?? 0) > this.t)
+        g.rect(x - 1, y - 1, n.w + 2, n.h + 2).stroke({ width: 1, color: C.cream });
+    }
+  }
+
+  private drawSurface(): void {
+    const g = this.surface;
+    g.rect(BOARD.x, BOARD.y, BOARD.w, BOARD.h).fill(C.board);
+    for (let i = 1; i < COLUMNS.length; i++) {
+      const x = columnX(i) - 1;
+      for (let y = BOARD.y + 3; y < BOARD.y + BOARD.h - 3; y += 4) g.rect(x, y, 1, 2);
+    }
+    g.fill(C.boardLine);
+    g.rect(BOARD.x + 3, headerY + 9, BOARD.w - 6, 1).fill(C.boardLine);
+  }
+}

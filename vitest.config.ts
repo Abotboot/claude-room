@@ -18,6 +18,8 @@ export default defineConfig({
         'web/src/replay/clock.ts',
         'web/src/replay/history.ts',
         'web/src/ui/notify.ts',
+        'web/src/scene/board.ts',
+        'web/src/ui/selection.ts',
       ],
       exclude: ['src/cli/index.ts', 'src/cli/ui.ts'],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },

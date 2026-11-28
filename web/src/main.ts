@@ -8,6 +8,7 @@ import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
 import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
+import { Whiteboard } from './scene/Whiteboard';
 import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
@@ -17,7 +18,9 @@ import { applyViewMode } from './ui/kiosk';
 import { bindMetersToggle } from './ui/meters';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Sidebar } from './ui/sidebar';
+import { Selection, taskAgent, wallAgent } from './ui/selection';
 import { bindSoundControls } from './ui/soundControls';
+import { TasksPanel } from './ui/tasks';
 import { bindThemeButtons } from './ui/theme';
 import { parseViewMode } from './ui/viewMode';
 
@@ -46,10 +49,11 @@ async function boot(): Promise<void> {
 
   const world = new Container();
   const office = new Office(sprites);
+  const whiteboard = new Whiteboard();
   const actors = new Container();
   actors.sortableChildren = true;
   const bubbles = new Container();
-  world.addChild(office, actors, bubbles);
+  world.addChild(office, whiteboard, actors, bubbles);
   app.stage.addChild(world);
 
   const fit = () => {
@@ -65,10 +69,27 @@ async function boot(): Promise<void> {
   app.renderer.on('resize', fit);
   fit();
 
-  const director = new Director(actors, bubbles, office, sprites);
+  const selection = new Selection();
+  const pick = (id: string) => selection.toggle(id);
+  const director = new Director(actors, bubbles, office, sprites, pick);
   office.setBackdrop(!view.overlay);
-  const sidebar = new Sidebar();
+  const sidebar = new Sidebar(pick);
   const notifier = new WaitNotifier();
+  const tasks = new TasksPanel();
+  let latest: RoomState | null = null;
+  const showTasks = () => {
+    if (!latest) return;
+    if (selection.id && !(selection.id in latest.agents)) selection.set(null);
+    const owner = taskAgent(latest, selection.id);
+    const wall = wallAgent(latest, selection.id);
+    whiteboard.show(wall?.id ?? null, wall?.todos ?? []);
+    tasks.render(owner, owner !== null && owner.id === selection.id);
+  };
+  selection.subscribe((id) => {
+    director.select(id);
+    sidebar.setSelected(id);
+    showTasks();
+  });
   bindThemeButtons((theme) => office.setTheme(theme));
   bindMetersToggle((on) => director.setEnergyVisible(on));
   const costToday = new CostToday();
@@ -85,8 +106,10 @@ async function boot(): Promise<void> {
     shownState = s;
     if (!s) return;
     const v = privacy ? privateState(s) : s;
+    latest = v;
     director.sync(v);
     sidebar.setState(v);
+    showTasks();
   };
   const showLog = (entries: readonly LogEntry[]) => {
     shownLog = entries;
@@ -144,6 +167,7 @@ async function boot(): Promise<void> {
 
   app.ticker.add((t) => {
     office.update(t.deltaMS);
+    whiteboard.update(t.deltaMS);
     director.update(t.deltaMS);
     sound?.tick(() => director.snapshot());
     replay.frame(t.deltaMS);

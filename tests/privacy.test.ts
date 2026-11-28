@@ -54,6 +54,29 @@ describe('privateState', () => {
     expect(p.bossQueue).toEqual(['sess-1']);
   });
 
+  it('hides todo text but keeps ids and statuses', () => {
+    const s = play(hooks.sessionStart);
+    const agent = s.agents['sess-1']!;
+    const withTodos: RoomState = {
+      ...s,
+      agents: {
+        'sess-1': {
+          ...agent,
+          todos: [
+            { id: '1', text: 'Rotate prod secret', status: 'in_progress' },
+            { id: '2', text: 'Email the client', status: 'pending' },
+          ],
+        },
+      },
+    };
+    const p = privateState(withTodos).agents['sess-1']!;
+    expect(p.todos).toEqual([
+      { id: '1', text: 'Task 1', status: 'in_progress' },
+      { id: '2', text: 'Task 2', status: 'pending' },
+    ]);
+    expect(withTodos.agents['sess-1']!.todos[0]?.text).toBe('Rotate prod secret');
+  });
+
   it('leaves agents without activity or question alone', () => {
     const s = play(hooks.sessionStart);
     expect(privateState(s).agents['sess-1']).toEqual(s.agents['sess-1']);

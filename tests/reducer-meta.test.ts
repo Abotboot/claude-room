@@ -26,7 +26,17 @@ describe('applyMeta', () => {
 
   it('stores model, usage and todos on the main agent of the session', () => {
     const s = applyMeta(room(), 'sess-1', meta);
-    expect(s.agents['sess-1']).toMatchObject(meta);
+    expect(s.agents['sess-1']).toMatchObject({
+      model: meta.model,
+      usage: meta.usage,
+      todos: [{ id: 'Write tests', text: 'Write tests', status: 'in_progress' }],
+    });
+  });
+
+  it('keeps hook-reported todos while the transcript has none yet', () => {
+    const hooked = applyMeta(room(), 'sess-1', meta);
+    const s = applyMeta(hooked, 'sess-1', { ...meta, todos: [] });
+    expect(s.agents['sess-1']?.todos).toEqual(hooked.agents['sess-1']?.todos);
   });
 
   it('does not change updatedAt or status', () => {

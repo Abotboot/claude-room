@@ -2,6 +2,7 @@ import type { RoomEvent } from './events';
 import type { Activity } from './labels';
 import type { Agent, RoomState } from './state';
 import type { AgentMeta } from './transcript-meta';
+import { applyTodoChange, todosFromMeta } from './todos';
 
 export const DEFAULT_DESKS = 6;
 /** How long a leaving agent stays so the client can animate the exit. */
@@ -83,9 +84,14 @@ function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
     case 'session_start':
       return back({ status: 'idle', activity: null });
     case 'prompt':
-      return back({ status: 'working', activity: THINKING });
+      return back({ status: 'working', activity: e.activity ?? THINKING });
     case 'tool_start':
-      return back({ status: 'working', activity: e.activity, toolCount: a.toolCount + 1 });
+      return back({
+        status: 'working',
+        activity: e.activity,
+        toolCount: a.toolCount + 1,
+        todos: e.todos ? applyTodoChange(a.todos, e.todos) : a.todos,
+      });
     case 'tool_end':
       return back({ status: 'working' });
     case 'tool_fail':
@@ -146,7 +152,9 @@ const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON
 export function applyMeta(state: RoomState, sessionId: string, meta: AgentMeta): RoomState {
   const agent = state.agents[sessionId];
   if (!agent || agent.status === 'leaving') return state;
-  const next: Agent = { ...agent, model: meta.model, usage: meta.usage, todos: meta.todos };
+  // Hook events keep the list live; an empty transcript list (not yet flushed) never wipes it.
+  const todos = meta.todos.length > 0 ? todosFromMeta(meta.todos) : agent.todos;
+  const next: Agent = { ...agent, model: meta.model, usage: meta.usage, todos };
   const same =
     agent.model === next.model &&
     sameJson(agent.usage, next.usage) &&

@@ -8,6 +8,7 @@
     <link rel="icon" href="./logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./logo-192.png" />
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/tasks.css" />
   </head>
   <body>
     <main class="app">
@@ -140,6 +141,12 @@
           <div id="queue-question" class="queue-q"></div>
           <div class="queue-tip">Answer it in that agent's Claude Code terminal.</div>
           <ul id="queue-rest" class="queue-rest"></ul>
+        </section>
+        <section id="tasks" class="tasks" hidden>
+          <h2>TASKS · <span id="tasks-who"></span></h2>
+          <div id="tasks-hint" class="tasks-hint"></div>
+          <div id="tasks-empty" class="tasks-empty" hidden>No todo list yet.</div>
+          <div id="tasks-board" class="kanban"></div>
         </section>
         <section class="room">
           <h2>IN THE ROOM · <span id="room-count">0</span></h2>

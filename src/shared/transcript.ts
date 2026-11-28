@@ -14,6 +14,8 @@ const MODEL_RE = /^[A-Za-z0-9][\w.:@/-]*(\[\w{1,8}\])?$/;
 export type TodoStatus = 'pending' | 'in_progress' | 'completed';
 
 export interface TodoItem {
+  /** Set for Task tool items (their task id); TodoWrite items have none. */
+  readonly id?: string;
   readonly content: string;
   readonly status: TodoStatus;
 }

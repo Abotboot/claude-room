@@ -56,6 +56,13 @@ export class Character extends Container {
   private energyLeft: number | null = null;
   private showEnergy = true;
   private readonly nameTag: Text;
+  /** Pixel ring at the feet of the selected character. */
+  private readonly ring = new Graphics()
+    .rect(-14, -3, 28, 2)
+    .rect(-14, 3, 28, 2)
+    .rect(-18, -1, 4, 4)
+    .rect(14, -1, 4, 4)
+    .fill(C.ask);
   private readonly frames: Frames;
   private readonly maskFrames: Frames | null;
   private fading = false;
@@ -93,8 +100,11 @@ export class Character extends Container {
     });
     this.nameTag.anchor.set(0.5, 0);
     this.nameTag.position.set(0, 2);
-    this.addChild(this.body, this.shirt, this.hat, this.nameTag, this.energy);
+    this.ring.visible = false;
+    this.addChild(this.ring, this.body, this.shirt, this.hat, this.nameTag, this.energy);
     this.applyMeta(agent);
+    this.eventMode = 'static';
+    this.cursor = 'pointer';
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
     this.setAnim('idle');
@@ -152,6 +162,10 @@ export class Character extends Container {
     this.drawEnergy();
   }
 
+  setSelected(selected: boolean): void {
+    this.ring.visible = selected;
+  }
+
   fadeOut(): void {
     this.fading = true;
   }
@@ -175,6 +189,7 @@ export class Character extends Container {
     this.shirt.y = this.drop;
     this.hat.y = this.drop;
     this.energy.y = this.top - this.y - BAR_GAP;
+    this.ring.y = this.drop;
     this.nameTag.y = this.drop + 2;
     this.zIndex = this.y + this.drop;
     this.setAnim(this.chooseAnim());

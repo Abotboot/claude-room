@@ -104,7 +104,7 @@ export function metaOf(acc: TranscriptAcc): AgentMeta {
     : null;
   const todos =
     acc.source === 'tasks'
-      ? acc.tasks.map(({ content, status }) => ({ content, status }))
+      ? acc.tasks.map(({ id, content, status }) => ({ id, content, status }))
       : acc.todos;
   return { model: acc.model, usage, todos };
 }

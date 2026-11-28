@@ -183,7 +183,10 @@ describe('server', () => {
     server = await startServer({ port: 0, transcripts: { root, debounceMs: 0 } });
     await post(server.port, { ...hooks.sessionStart, transcript_path: file });
     await waitFor(() => server?.getState().agents['sess-1']?.model === 'claude-opus-4-5');
-    expect(server.getState().agents['sess-1']).toMatchObject({ usage: { input: 5 }, todos });
+    expect(server.getState().agents['sess-1']).toMatchObject({
+      usage: { input: 5 },
+      todos: [{ id: 'Ship it', text: 'Ship it', status: 'in_progress' }],
+    });
   });
 
   it('never reads transcripts when no projects root is configured', async () => {
