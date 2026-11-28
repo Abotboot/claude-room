@@ -95,7 +95,12 @@ export class Office extends Container {
     const plate = new Text({
       text: 'BOSS (you)',
       resolution: 4,
-      style: { fontFamily: 'Menlo, Consolas, monospace', fontSize: 7, fill: 0xfffaf2, fontWeight: '700' },
+      style: {
+        fontFamily: 'Menlo, Consolas, monospace',
+        fontSize: 7,
+        fill: 0xfffaf2,
+        fontWeight: '700',
+      },
     });
     plate.anchor.set(0.5, 0);
     plate.position.set(d.x + d.w / 2, d.y + d.h - 6);

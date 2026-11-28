@@ -1,0 +1,114 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { mkdtempSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { doctor, ensureEmitter, install, start, uninstall, type Flags } from '../src/cli/commands';
+import { HOOK_EVENTS } from '../src/cli/hooks-config';
+import { startServer, type RoomServer } from '../src/server/server';
+
+const flags = (patch: Partial<Flags> = {}): Flags => ({
+  yes: true,
+  project: false,
+  open: false,
+  port: 1,
+  ...patch,
+});
+let home = '';
+let logs: string[] = [];
+const env = { home: process.env.CLAUDE_ROOM_HOME, config: process.env.CLAUDE_CONFIG_DIR };
+const settingsFile = () => join(home, '.claude', 'settings.json');
+const read = () => JSON.parse(readFileSync(settingsFile(), 'utf8'));
+
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'claude-room-home-'));
+  process.env.CLAUDE_ROOM_HOME = join(home, '.claude-room');
+  process.env.CLAUDE_CONFIG_DIR = join(home, '.claude');
+  logs = [];
+  vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => void logs.push(a.join(' ')));
+});
+afterEach(() => {
+  if (env.home === undefined) delete process.env.CLAUDE_ROOM_HOME;
+  else process.env.CLAUDE_ROOM_HOME = env.home;
+  if (env.config === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+  else process.env.CLAUDE_CONFIG_DIR = env.config;
+  vi.restoreAllMocks();
+});
+
+describe('cli commands', () => {
+  it('ensureEmitter copies the hook script into ~/.claude-room', () => {
+    const path = ensureEmitter();
+    expect(path).toBe(join(home, '.claude-room', 'emit.mjs'));
+    expect(existsSync(path)).toBe(true);
+  });
+
+  it('install keeps existing hooks, backs up, and is idempotent', async () => {
+    mkdirSync(join(home, '.claude'));
+    const mine = {
+      hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say hi' }] }] },
+      model: 'x',
+    };
+    writeFileSync(settingsFile(), JSON.stringify(mine));
+    expect(await install(flags())).toBe(true);
+    const s = read();
+    expect(s.model).toBe('x');
+    expect(s.hooks.Stop[0]).toEqual(mine.hooks.Stop[0]);
+    expect(Object.keys(s.hooks)).toEqual(expect.arrayContaining([...HOOK_EVENTS]));
+    expect(logs.join('\n')).toMatch(/Backup:/);
+    expect(await install(flags())).toBe(true);
+    expect(logs.join('\n')).toMatch(/already installed/);
+  });
+
+  it('install does nothing without consent', async () => {
+    expect(await install(flags({ yes: false }))).toBe(false);
+    expect(existsSync(settingsFile())).toBe(false);
+  });
+
+  it('refuses to touch broken settings', async () => {
+    mkdirSync(join(home, '.claude'));
+    writeFileSync(settingsFile(), '{ nope');
+    await expect(install(flags())).rejects.toThrow(/not valid JSON/);
+    expect(readFileSync(settingsFile(), 'utf8')).toBe('{ nope');
+  });
+
+  it('uninstall removes only our hooks', async () => {
+    await uninstall(flags());
+    expect(logs.join('\n')).toMatch(/No Claude Room hooks/);
+    await install(flags());
+    await uninstall(flags());
+    expect(read()).toEqual({});
+    expect(logs.join('\n')).toMatch(/Removed 12/);
+  });
+
+  it('doctor reports the setup', async () => {
+    await doctor(flags());
+    expect(logs.join('\n')).toMatch(/Hooks installed \(none\)/);
+    await install(flags());
+    const server: RoomServer = await startServer({ port: 0 });
+    logs = [];
+    await doctor(flags({ port: server.port }));
+    await server.close();
+    const out = logs.join('\n');
+    expect(out).toMatch(/Hooks installed \(global\)/);
+    expect(out).toMatch(/Server reachable/);
+    expect(out).not.toMatch(/✗/);
+  });
+
+  it('start reports when another Claude Room already runs on the port', async () => {
+    await install(flags());
+    const server = await startServer({ port: 0 });
+    await start(flags({ port: server.port }), 'test');
+    await server.close();
+    expect(logs.join('\n')).toMatch(/already running/);
+  });
+
+  it('start explains a busy port used by something else', async () => {
+    await install(flags());
+    const other: Server = createServer((_q, r) => r.end());
+    await new Promise<void>((r) => other.listen(0, '127.0.0.1', r));
+    const port = (other.address() as AddressInfo).port;
+    await expect(start(flags({ port }), 'test')).rejects.toThrow(/busy/);
+    other.close();
+  });
+});

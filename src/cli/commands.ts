@@ -19,8 +19,9 @@ const settingsPath = (f: Flags) => (f.project ? projectSettingsPath() : globalSe
 
 /** Copy the bundled emitter to a stable place so hooks survive npx cache cleanups. */
 export function ensureEmitter(): string {
-  const src = here('./emit.mjs');
-  if (!existsSync(src)) throw new Error(`Bundled emitter missing at ${src}. Run "pnpm build".`);
+  // dist/cli.js → dist/emit.mjs when published; src/cli → dist/emit.mjs when running from source.
+  const src = [here('./emit.mjs'), here('../../dist/emit.mjs')].find((p) => existsSync(p));
+  if (!src) throw new Error('Bundled hook emitter is missing. Run "pnpm build".');
   mkdirSync(roomDir(), { recursive: true });
   copyFileSync(src, emitterPath());
   return emitterPath();

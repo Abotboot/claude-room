@@ -7,7 +7,7 @@ import { findPath } from './pathfinding';
 import { assignTargets, type Target } from './targets';
 
 /** Minimum time at a spot before a non-urgent move, so quick tool calls don't cause jitter. */
-const DWELL_MS = 2_500;
+const DWELL_MS = 1_500;
 const same = (a: Tile, b: Tile) => a.x === b.x && a.y === b.y;
 
 /** Keeps one Character per agent and moves them toward where the state says they belong. */
