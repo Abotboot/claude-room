@@ -1,6 +1,6 @@
 import { Container, Graphics, Rectangle, Sprite, Text, type Texture } from 'pixi.js';
 import { renameAgent, type Look } from '../../../src/shared/config';
-import { contextLeft } from '../../../src/shared/models';
+import { contextLabel, contextLeft } from '../../../src/shared/models';
 import type { Agent } from '../../../src/shared/state';
 import { Bubble, type BubbleStyle } from './Bubble';
 import { ENERGY_BAR, barFill, energyColor, tiredAnim } from './energy';
@@ -60,6 +60,9 @@ export class Character extends Container {
   private energyLeft: number | null = null;
   private showEnergy = true;
   private readonly nameTag: Text;
+  /** "62% context left", shown above the energy bar while the pointer is on the character. */
+  private readonly energyTip: Text;
+  private hovering = false;
   /** Pixel ring at the feet of the selected character. */
   private readonly ring = new Graphics()
     .rect(-14, -3, 28, 2)
@@ -108,8 +111,20 @@ export class Character extends Container {
     });
     this.nameTag.anchor.set(0.5, 0);
     this.nameTag.position.set(0, 2);
+    this.energyTip = new Text({
+      text: '',
+      resolution: 3,
+      style: {
+        fontFamily: "'Pixelify Sans', monospace",
+        fontSize: 11,
+        fill: C.cream,
+        stroke: { color: C.ink, width: 3 },
+      },
+    });
+    this.energyTip.anchor.set(0.5, 1);
+    this.energyTip.visible = false;
     this.ring.visible = false;
-    this.addChild(this.ring, this.body, this.shirt, this.hat, this.nameTag, this.energy);
+    this.addChild(this.ring, this.body, this.shirt, this.hat, this.nameTag, this.energy, this.energyTip);
     this.applyMeta(agent);
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
@@ -117,6 +132,8 @@ export class Character extends Container {
     this.eventMode = 'static';
     this.cursor = 'pointer';
     this.hitArea = new Rectangle(-22, junior ? -80 : -96, 44, junior ? 80 : 96);
+    this.on('pointerover', () => this.setHovering(true));
+    this.on('pointerout', () => this.setHovering(false));
     this.setLook(look);
     this.setAnim('idle');
   }
@@ -236,6 +253,7 @@ export class Character extends Container {
     this.shirt.y = this.drop;
     this.hat.y = this.drop;
     this.energy.y = this.top - this.y - BAR_GAP;
+    this.energyTip.y = this.energy.y - ENERGY_BAR.h - ENERGY_BAR.pad * 2 - 2;
     this.ring.y = this.drop;
     this.nameTag.y = this.drop + 2;
     this.zIndex = this.y + this.drop;
@@ -305,8 +323,16 @@ export class Character extends Container {
     }
   }
 
+  private setHovering(on: boolean): void {
+    this.hovering = on;
+    this.drawEnergy();
+  }
+
   private drawEnergy(): void {
     const left = this.energyLeft;
+    const tip = contextLabel(left);
+    if (tip && this.energyTip.text !== tip) this.energyTip.text = tip;
+    this.energyTip.visible = this.hovering && this.showEnergy && tip !== null;
     const g = this.energy.clear();
     g.visible = this.showEnergy && left !== null;
     if (!g.visible || left === null) return;

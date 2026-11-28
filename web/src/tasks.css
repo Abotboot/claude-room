@@ -91,3 +91,21 @@
     animation: none;
   }
 }
+
+/* Brief highlight when the wall whiteboard is clicked. */
+.tasks.flash {
+  animation: tasks-flash 0.9s ease-out;
+}
+@keyframes tasks-flash {
+  from {
+    background: rgba(240, 160, 90, 0.22);
+  }
+  to {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tasks.flash {
+    animation: none;
+  }
+}

@@ -762,3 +762,83 @@ body.overlay .stage {
     scroll-behavior: auto;
   }
 }
+
+/* Hats key: the first frame of each hat sheet, cropped to the hat and shown at 2x. */
+.hat-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.hat-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hat-ico {
+  display: inline-block;
+  width: 40px;
+  height: 26px;
+  background-repeat: no-repeat;
+  background-size: 384px 1824px;
+  background-position: -12px 0;
+  image-rendering: pixelated;
+}
+.hat-crown {
+  background-image: url('/assets/sprites/hat-crown.png');
+}
+.hat-cap {
+  background-image: url('/assets/sprites/hat-cap.png');
+}
+.hat-headband {
+  background-image: url('/assets/sprites/hat-headband.png');
+  background-position: -12px -10px;
+}
+
+/* Toasts when an agent starts waiting for you (top right of the office). */
+.toasts {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(360px, calc(100% - 32px));
+  pointer-events: none;
+  z-index: 5;
+}
+.toast {
+  pointer-events: auto;
+  font-family: var(--pixel);
+  font-size: 13px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  border-left: 6px solid var(--accent);
+  padding: 6px 10px;
+  cursor: pointer;
+  animation: toast-in 0.2s ease-out;
+}
+.toast:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+body.overlay .toasts {
+  display: none;
+}

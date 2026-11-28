@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Rectangle, Text } from 'pixi.js';
 import { columnMoves, toColumns, type Column, type Todo } from '../../../src/shared/todos';
 import {
   BOARD,
@@ -41,9 +41,18 @@ export class Whiteboard extends Container {
   private t = 0;
   private readonly calm = reducedMotion();
 
+  /** Called with the board owner's id when someone clicks the board. */
+  onOpen: (ownerId: string) => void = () => {};
+
   constructor() {
     super();
     this.visible = false;
+    this.eventMode = 'static';
+    this.cursor = 'pointer';
+    this.hitArea = new Rectangle(BOARD.x, BOARD.y, BOARD.w, BOARD.h);
+    this.on('pointertap', () => {
+      if (this.ownerId) this.onOpen(this.ownerId);
+    });
     this.drawSurface();
     this.addChild(this.surface, this.cards);
     COLUMNS.forEach((col, i) => {

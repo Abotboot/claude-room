@@ -32,6 +32,7 @@ import { bindMetersToggle } from './ui/meters';
 import { bindFxToggle } from './ui/fxToggle';
 import { phoneView } from './ui/phone';
 import { bindPrivacyToggle } from './ui/privacy';
+import { Toasts } from './ui/Toasts';
 import { loadRoom, saveRoom } from './ui/room-choice';
 import { RoomPicker } from './ui/rooms';
 import { SettingsPanel } from './ui/settings';
@@ -111,6 +112,9 @@ async function boot(): Promise<void> {
   office.setBackdrop(!view.overlay);
   const sidebar = new Sidebar(select);
   const notifier = new WaitNotifier();
+  const toasts = new Toasts(document.getElementById('toasts') as HTMLElement, (id) =>
+    selection.set(id),
+  );
   const tasks = new TasksPanel();
   const showTasks = () => {
     if (!latest || !roomState) return;
@@ -119,6 +123,16 @@ async function boot(): Promise<void> {
     const wall = wallAgent(roomState, selection.id);
     whiteboard.show(wall?.id ?? null, wall?.todos ?? []);
     tasks.render(owner, owner !== null && owner.id === selection.id);
+  };
+  // Clicking the wall whiteboard picks its owner and brings the Tasks panel into view.
+  whiteboard.onOpen = (ownerId) => {
+    selection.set(ownerId);
+    const panel = document.getElementById('tasks');
+    if (!panel || panel.hidden) return;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    panel.classList.remove('flash');
+    void panel.offsetWidth; // restart the animation
+    panel.classList.add('flash');
   };
   selection.subscribe((id) => {
     director.select(id);
@@ -200,6 +214,7 @@ async function boot(): Promise<void> {
       sidebar.setCostToday(costTodayUsd);
       sound?.onState(s);
       notifier.setState(s);
+      toasts.update(s, privacy || phone.forcePrivacy);
       settings.setState(s);
       if (!replay.active) showState(s);
     },

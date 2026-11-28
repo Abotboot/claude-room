@@ -88,3 +88,11 @@ export function energyLevel(left: number): EnergyLevel {
   if (left > ENERGY_OK_ABOVE) return 'ok';
   return left >= ENERGY_LOW_BELOW ? 'warn' : 'low';
 }
+
+/** "62% context left" for the sidebar and the hover label; null when usage is unknown. */
+export function contextLabel(left: number | null): string | null {
+  if (left === null) return null;
+  const pct = Math.round(Math.min(1, Math.max(0, left)) * 100);
+  const soon = left < ENERGY_LOW_BELOW && left > 0 ? ', compacting soon' : '';
+  return `${pct}% context left${soon}`;
+}
