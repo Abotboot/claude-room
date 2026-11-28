@@ -3,6 +3,7 @@ import { request } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { startServer, DEFAULT_PORT } from '../server/server';
 import { addHooks, buildCommand, hasHooks, HOOK_EVENTS, removeHooks } from './hooks-config';
+import { pluginEnabled } from './plugin';
 import { emitterPath, globalSettingsPath, projectSettingsPath, roomDir } from './paths';
 import { readSettings, writeSettingsWithBackup } from './settings-file';
 import { bold, confirm, dim, green, openBrowser, orange, red } from './ui';
@@ -16,6 +17,7 @@ export interface Flags {
 
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 const settingsPath = (f: Flags) => (f.project ? projectSettingsPath() : globalSettingsPath());
+const ownCommand = () => buildCommand(emitterPath());
 
 /** Copy the bundled emitter to a stable place so hooks survive npx cache cleanups. */
 export function ensureEmitter(): string {
@@ -32,7 +34,7 @@ export async function install(f: Flags): Promise<boolean> {
   const command = buildCommand(ensureEmitter());
   const { settings } = readSettings(file);
   const { settings: next, added } = addHooks(settings, command);
-  if (added.length === 0 && hasHooks(settings)) {
+  if (added.length === 0 && hasHooks(settings, command)) {
     console.log(green('✓ Hooks already installed in ') + file);
     if (JSON.stringify(next) !== JSON.stringify(settings)) writeSettingsWithBackup(file, next);
     return true;
@@ -54,7 +56,7 @@ export async function install(f: Flags): Promise<boolean> {
 export async function uninstall(f: Flags): Promise<void> {
   const file = settingsPath(f);
   const { exists, settings } = readSettings(file);
-  const { settings: next, removed } = removeHooks(settings);
+  const { settings: next, removed } = removeHooks(settings, ownCommand());
   if (!exists || removed === 0) {
     console.log(`No Claude Room hooks found in ${file}`);
     return;
@@ -87,9 +89,11 @@ const health = (port: number): Promise<boolean> =>
 
 export async function start(f: Flags, version: string): Promise<void> {
   ensureEmitter();
+  const global = readSettings(globalSettingsPath()).settings;
   const installed =
-    hasHooks(readSettings(globalSettingsPath()).settings) ||
-    hasHooks(readSettings(projectSettingsPath()).settings);
+    pluginEnabled(global) ||
+    hasHooks(global, ownCommand()) ||
+    hasHooks(readSettings(projectSettingsPath()).settings, ownCommand());
   if (!installed) await install(f);
 
   const url = `http://localhost:${f.port}`;
@@ -128,19 +132,30 @@ export async function doctor(f: Flags): Promise<void> {
     `Node ${process.versions.node}`,
     'Install Node 18.18+',
   );
-  ok(existsSync(emitterPath()), `Hook emitter at ${emitterPath()}`, 'Run: npx claude-room install');
   let globalOk = false;
+  let pluginOk = false;
   try {
-    globalOk = hasHooks(readSettings(globalSettingsPath()).settings);
+    const global = readSettings(globalSettingsPath()).settings;
+    globalOk = hasHooks(global, ownCommand());
+    pluginOk = pluginEnabled(global);
   } catch (err) {
     ok(false, (err as Error).message);
   }
-  const projectOk = hasHooks(readSettings(projectSettingsPath()).settings);
+  const projectOk = hasHooks(readSettings(projectSettingsPath()).settings, ownCommand());
+  if (globalOk || projectOk || !pluginOk)
+    ok(
+      existsSync(emitterPath()),
+      `Hook emitter at ${emitterPath()}`,
+      'Run: npx claude-room install',
+    );
+  const where = globalOk ? 'global' : pluginOk ? 'plugin' : projectOk ? 'this project' : 'none';
   ok(
-    globalOk || projectOk,
-    `Hooks installed (${globalOk ? 'global' : projectOk ? 'this project' : 'none'})`,
+    globalOk || pluginOk || projectOk,
+    `Hooks installed (${where})`,
     'Run: npx claude-room install',
   );
+  if (globalOk && pluginOk)
+    ok(false, 'Hooks installed twice (settings and plugin)', 'Run: npx claude-room uninstall');
   ok(await health(f.port), `Server reachable on port ${f.port}`, 'Run: npx claude-room');
   console.log(dim(`\nEvents watched: ${HOOK_EVENTS.join(', ')}`));
 }

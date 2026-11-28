@@ -88,6 +88,15 @@ describe('removeHooks / hasHooks', () => {
     expect(settings).toEqual({ a: 1 });
   });
 
+  it('recognises our emitter in a custom CLAUDE_ROOM_HOME when given the command', () => {
+    const custom = buildCommand('/tmp/isolated-room/emit.mjs');
+    const installed = addHooks(existing, custom).settings;
+    expect(hasHooks(installed)).toBe(false); // unknown path is not assumed to be ours
+    expect(hasHooks(installed, custom)).toBe(true);
+    expect(addHooks(installed, custom).added).toEqual([]);
+    expect(removeHooks(installed, custom).settings).toEqual(existing);
+  });
+
   it('handles settings without hooks', () => {
     expect(removeHooks({}).removed).toBe(0);
     expect(hasHooks(null)).toBe(false);
