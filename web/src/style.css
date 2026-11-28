@@ -523,6 +523,10 @@ body.overlay .stage {
     border-left: 0;
     border-top: 4px solid var(--ink);
   }
+  .controls {
+    right: 16px;
+    flex-wrap: wrap;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {

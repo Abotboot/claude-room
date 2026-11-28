@@ -26,6 +26,7 @@ export default defineConfig({
         'web/src/ui/notify.ts',
         'web/src/scene/board.ts',
         'web/src/ui/selection.ts',
+        'web/src/stats/record.ts',
       ],
       exclude: ['src/cli/index.ts', 'src/cli/ui.ts'],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },
