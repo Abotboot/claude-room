@@ -27,9 +27,22 @@ export function createRoom(deskCount = DEFAULT_DESKS): RoomState {
 export const agentKey = (e: RoomEvent): string =>
   e.agentId ? `${e.sessionId}:${e.agentId}` : e.sessionId;
 
-function freeDesk(state: RoomState): number {
+/** A project's own desk: the same one every session, so its worker feels like "theirs". */
+export function homeDesk(project: string, deskCount: number): number {
+  if (deskCount <= 0) return 0;
+  let h = 0x811c9dc5; // FNV-1a
+  for (let i = 0; i < project.length; i++) h = Math.imul(h ^ project.charCodeAt(i), 0x01000193);
+  return (h >>> 0) % deskCount;
+}
+
+/** The project's home desk if free, else the next free one after it, else -1 (the lounge). */
+function freeDesk(state: RoomState, project: string): number {
   const used = new Set(Object.values(state.agents).map((a) => a.deskIndex));
-  for (let i = 0; i < state.deskCount; i++) if (!used.has(i)) return i;
+  const home = homeDesk(project, state.deskCount);
+  for (let k = 0; k < state.deskCount; k++) {
+    const i = (home + k) % state.deskCount;
+    if (!used.has(i)) return i;
+  }
   return -1;
 }
 
@@ -50,7 +63,7 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     status: 'idle',
     activity: null,
     question: null,
-    deskIndex: freeDesk(state),
+    deskIndex: freeDesk(state, e.project),
     createdAt: e.at,
     updatedAt: e.at,
     waitingSince: null,

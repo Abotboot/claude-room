@@ -111,7 +111,7 @@ describe('assignTargets', () => {
   it('puts working agents at their own desk', () => {
     const s = build([hooks.editStart]);
     expect(assignTargets(s, LAYOUT).get('sess-1')).toEqual({
-      point: LAYOUT.desks[0]?.chair,
+      point: LAYOUT.desks[s.agents['sess-1']?.deskIndex ?? -1]?.chair,
       pose: 'sit-type',
       seated: true,
       urgent: false,

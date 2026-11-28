@@ -3,6 +3,7 @@ import { toRoomEvent, type RoomEvent } from '../src/shared/events';
 import {
   agentKey,
   createRoom,
+  homeDesk,
   reduce,
   resolveAsk,
   tick,
@@ -31,14 +32,14 @@ const deepFreeze = <T>(o: T): T => {
 };
 
 describe('reduce', () => {
-  it('creates an agent on session start at the first desk', () => {
+  it("creates an agent on session start at the project's home desk", () => {
     const s = run([hooks.sessionStart]);
     expect(s.agents['sess-1']).toMatchObject({
       id: 'sess-1',
       name: 'shop',
       project: 'shop',
       status: 'idle',
-      deskIndex: 0,
+      deskIndex: homeDesk('shop', 6),
       parentId: null,
     });
   });
@@ -61,7 +62,7 @@ describe('reduce', () => {
   it('numbers agents in the same project', () => {
     const s = run([hooks.sessionStart, withSession(hooks.sessionStart, 'sess-2')]);
     expect(s.agents['sess-2']?.name).toBe('shop #2');
-    expect(s.agents['sess-2']?.deskIndex).toBe(1);
+    expect(s.agents['sess-2']?.deskIndex).toBe((homeDesk('shop', 6) + 1) % 6);
   });
 
   it('prompt sets thinking', () => {
@@ -131,7 +132,7 @@ describe('reduce', () => {
       name: 'code-reviewer',
       status: 'working',
       activity: { kind: 'reading' },
-      deskIndex: 1,
+      deskIndex: (homeDesk('shop', 6) + 1) % 6,
     });
     const after = reduce(s, ev(hooks.subStop, 2_000));
     expect(after.agents['sess-1:agent-a1']?.status).toBe('leaving');
@@ -184,7 +185,7 @@ describe('reduce', () => {
     let s = run([hooks.sessionStart, withSession(hooks.sessionStart, 'sess-2'), hooks.sessionEnd]);
     s = tick(s, 1_000 + LEAVE_MS + 100);
     s = reduce(s, ev(withSession(hooks.sessionStart, 'sess-3'), 9_000));
-    expect(s.agents['sess-3']?.deskIndex).toBe(0);
+    expect(s.agents['sess-3']?.deskIndex).toBe(homeDesk('shop', 6));
   });
 });
 
