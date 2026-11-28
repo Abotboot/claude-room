@@ -156,9 +156,15 @@ describe('redactMeta', () => {
       ],
     };
     const out = redactMeta(meta);
-    expect(out.todos[0]?.content).toBe(`rotate ${MASK}`);
-    expect(out.todos[1]?.content).toBe('write tests');
+    expect(out.todos?.[0]?.content).toBe(`rotate ${MASK}`);
+    expect(out.todos?.[1]?.content).toBe('write tests');
     expect(out.model).toBe('claude-opus');
     expect(meta.todos[0]?.content).toContain(GITHUB);
+  });
+});
+
+describe('redactMeta with no transcript list yet', () => {
+  it('keeps null todos as null', () => {
+    expect(redactMeta({ model: null, usage: null, todos: null }).todos).toBeNull();
   });
 });

@@ -35,8 +35,14 @@ describe('applyMeta', () => {
 
   it('keeps hook-reported todos while the transcript has none yet', () => {
     const hooked = applyMeta(room(), 'sess-1', meta);
-    const s = applyMeta(hooked, 'sess-1', { ...meta, todos: [] });
+    const s = applyMeta(hooked, 'sess-1', { ...meta, todos: null });
     expect(s.agents['sess-1']?.todos).toEqual(hooked.agents['sess-1']?.todos);
+  });
+
+  it('clears the board when the transcript clears its list', () => {
+    const hooked = applyMeta(room(), 'sess-1', meta);
+    const s = applyMeta(hooked, 'sess-1', { ...meta, todos: [] });
+    expect(s.agents['sess-1']?.todos).toEqual([]);
   });
 
   it('does not change updatedAt or status', () => {
@@ -62,7 +68,7 @@ describe('applyMeta', () => {
 
   it('returns the same state when nothing changed', () => {
     const s = applyMeta(room(), 'sess-1', meta);
-    expect(applyMeta(s, 'sess-1', { ...meta, todos: [...meta.todos] })).toBe(s);
+    expect(applyMeta(s, 'sess-1', { ...meta, todos: [...(meta.todos ?? [])] })).toBe(s);
   });
 
   it('does not mutate the input', () => {

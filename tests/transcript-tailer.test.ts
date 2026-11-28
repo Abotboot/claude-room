@@ -130,7 +130,7 @@ describe('transcript tailer', () => {
     await tailer.flush();
     const usage = calls.at(-1)?.[1].usage;
     expect(usage?.input).toBeLessThan(3 + 1000 * 20);
-    expect(calls.at(-1)?.[1].todos).toEqual([]);
+    expect(calls.at(-1)?.[1].todos).toBeNull();
   });
 
   it('picks up todos', async () => {

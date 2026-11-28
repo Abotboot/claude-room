@@ -164,8 +164,9 @@ const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON
 export function applyMeta(state: RoomState, sessionId: string, meta: AgentMeta): RoomState {
   const agent = state.agents[sessionId];
   if (!agent || agent.status === 'leaving') return state;
-  // Hook events keep the list live; an empty transcript list (not yet flushed) never wipes it.
-  const todos = meta.todos.length > 0 ? todosFromMeta(meta.todos) : agent.todos;
+  // Hook events keep the list live; a transcript with no list yet (null) never wipes it,
+  // but a list the agent really emptied clears the board.
+  const todos = meta.todos === null ? agent.todos : todosFromMeta(meta.todos);
   const next: Agent = { ...agent, model: meta.model ?? agent.model, usage: meta.usage, todos };
   const same =
     agent.model === next.model &&
