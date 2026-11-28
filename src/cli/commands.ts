@@ -2,8 +2,16 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { request } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { startServer, DEFAULT_PORT } from '../server/server';
+import { openEventStore } from '../server/store/open';
+import type { EventStore } from '../server/store/types';
 import { addHooks, buildCommand, hasHooks, HOOK_EVENTS, removeHooks } from './hooks-config';
-import { emitterPath, globalSettingsPath, projectSettingsPath, roomDir } from './paths';
+import {
+  emitterPath,
+  globalSettingsPath,
+  projectSettingsPath,
+  projectsDir,
+  roomDir,
+} from './paths';
 import { readSettings, writeSettingsWithBackup } from './settings-file';
 import { bold, confirm, dim, green, openBrowser, orange, red } from './ui';
 
@@ -85,6 +93,16 @@ const health = (port: number): Promise<boolean> =>
     req.end();
   });
 
+/** History is optional: if the store cannot open, the live office still runs. */
+function openStoreSafely(): EventStore | null {
+  try {
+    return openEventStore();
+  } catch (err) {
+    console.log(dim(`  Replay history is off: ${(err as Error).message}`));
+    return null;
+  }
+}
+
 export async function start(f: Flags, version: string): Promise<void> {
   ensureEmitter();
   const installed =
@@ -93,17 +111,29 @@ export async function start(f: Flags, version: string): Promise<void> {
   if (!installed) await install(f);
 
   const url = `http://localhost:${f.port}`;
+  const store = openStoreSafely();
   try {
-    const server = await startServer({ port: f.port, webDir: here('./web'), version });
+    const server = await startServer({
+      port: f.port,
+      webDir: here('./web'),
+      version,
+      transcripts: { root: projectsDir() },
+      store,
+    });
     console.log(`\n  ${bold('Claude Room')} is open at ${green(url)}`);
     console.log(
       dim('  Start or keep using Claude Code; your agents will walk in. Ctrl+C to stop.\n'),
     );
     if (f.open) openBrowser(url);
-    const stop = () => void server.close().then(() => process.exit(0));
+    const stop = () =>
+      void server.close().then(() => {
+        store?.close();
+        process.exit(0);
+      });
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);
   } catch (err) {
+    store?.close();
     if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && (await health(f.port))) {
       console.log(`Claude Room is already running at ${green(url)}`);
       if (f.open) openBrowser(url);

@@ -1,4 +1,5 @@
 import type { RoomEvent } from './events';
+import type { AgentMeta } from './transcript-meta';
 
 /** What a hidden secret looks like on screen. */
 export const MASK = '***';
@@ -64,4 +65,9 @@ export function redactEvent(e: RoomEvent): RoomEvent {
     activity: e.activity ? { ...e.activity, label: redactSecrets(e.activity.label) } : null,
     message: opt(e.message),
   };
+}
+
+/** Return a copy of transcript meta with todo text redacted (todos come straight from transcripts). */
+export function redactMeta(meta: AgentMeta): AgentMeta {
+  return { ...meta, todos: meta.todos.map((t) => ({ ...t, content: redactSecrets(t.content) })) };
 }

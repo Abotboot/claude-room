@@ -165,6 +165,39 @@ describe('reduce', () => {
   });
 });
 
+describe('reduce: monitor detail', () => {
+  const grep = {
+    ...hooks.editStart,
+    tool_name: 'Grep',
+    tool_input: { pattern: 'login' },
+  };
+
+  it('starts empty and is set by a tool_start that carries detail', () => {
+    expect(run([hooks.sessionStart]).agents['sess-1']!.detail).toBeNull();
+    const s = run([hooks.sessionStart, hooks.editStart]);
+    expect(s.agents['sess-1']!.detail).toMatchObject({ kind: 'edit' });
+  });
+
+  it('keeps the last detail when a later tool has none (read, grep, tool_end)', () => {
+    const s = run([hooks.sessionStart, hooks.bashStart, grep, hooks.editEnd]);
+    expect(s.agents['sess-1']!.detail).toMatchObject({ kind: 'bash', command: 'npm test' });
+  });
+
+  it('replaces the detail with the newest one', () => {
+    const s = run([hooks.sessionStart, hooks.editStart, hooks.bashStart]);
+    expect(s.agents['sess-1']!.detail).toMatchObject({ kind: 'bash' });
+  });
+
+  it('sets the detail of a command waiting for the boss', () => {
+    const s = run([hooks.sessionStart, hooks.editStart, hooks.permission]);
+    expect(s.agents['sess-1']!.status).toBe('asking');
+    expect(s.agents['sess-1']!.detail).toMatchObject({
+      kind: 'bash',
+      command: 'npm install left-pad',
+    });
+  });
+});
+
 describe('tick', () => {
   it('removes agents that finished leaving', () => {
     const s = run([hooks.sessionStart, hooks.sessionEnd]);

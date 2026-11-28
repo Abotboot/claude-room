@@ -1,5 +1,7 @@
 import type { ToolDetail } from './detail';
 import type { Activity } from './labels';
+import type { TodoItem } from './transcript';
+import type { AgentUsage } from './transcript-meta';
 
 export type AgentStatus = 'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving';
 
@@ -20,6 +22,10 @@ export interface Agent {
   readonly toolCount: number;
   /** Last code or command this agent touched, for the monitor zoom. */
   readonly detail: ToolDetail | null;
+  /** From the session transcript (main agents only); null until known. */
+  readonly model: string | null;
+  readonly usage: AgentUsage | null;
+  readonly todos: readonly TodoItem[];
 }
 
 export interface RoomState {

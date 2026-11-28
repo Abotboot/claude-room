@@ -1,4 +1,7 @@
 import { Application, Container } from 'pixi.js';
+import { SoundBoard } from './audio/SoundBoard';
+import type { LogEntry } from '../../src/shared/log';
+import { privateLog, privateState } from '../../src/shared/privacy';
 import type { RoomState } from '../../src/shared/state';
 import { MonitorModal } from './monitor/MonitorModal';
 import { startDemo } from './net/demo';
@@ -8,17 +11,29 @@ import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
 import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
+import { ReplayMode } from './replay/ReplayMode';
+import { WaitNotifier } from './ui/bell';
+import { applyViewMode } from './ui/kiosk';
+import { bindPrivacyToggle } from './ui/privacy';
 import { Sidebar } from './ui/sidebar';
+import { bindSoundControls } from './ui/soundControls';
 import { bindThemeButtons } from './ui/theme';
+import { parseViewMode } from './ui/viewMode';
+
+const LOG_KEEP = 200;
 
 async function boot(): Promise<void> {
   const host = document.getElementById('canvas') as HTMLElement;
+  const params = new URLSearchParams(location.search);
+  const view = parseViewMode(location.search);
+  applyViewMode(view);
   const app = new Application();
   const [sprites] = await Promise.all([
     loadSprites(),
     document.fonts.load("14px 'Pixelify Sans'").catch(() => []),
     app.init({
       background: C.bg,
+      backgroundAlpha: view.overlay ? 0 : 1,
       resizeTo: host,
       antialias: false,
       roundPixels: true,
@@ -49,27 +64,78 @@ async function boot(): Promise<void> {
   app.renderer.on('resize', fit);
   fit();
 
-  // Monitor zoom: click a character to see its real code. Privacy mode (body.privacy) hides it.
-  let latest: RoomState | null = null;
-  const monitor = new MonitorModal(() => document.body.classList.contains('privacy'));
+  // Monitor zoom: click a character to see its real code. It reads the state on screen
+  // (privacy-filtered, or the replayed moment), and checks privacy again as a second guard.
+  let privacy = false;
+  let viewed: RoomState | null = null;
+  const monitor = new MonitorModal(() => privacy);
   const pick = (id: string) => {
-    const agent = latest?.agents[id];
+    const agent = viewed?.agents[id];
     if (agent) monitor.open(agent);
   };
   const director = new Director(actors, bubbles, office, sprites, pick);
+  office.setBackdrop(!view.overlay);
   const sidebar = new Sidebar();
+  const notifier = new WaitNotifier();
   bindThemeButtons((theme) => office.setTheme(theme));
+
+  // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
+  // Replay owns the scene while active; the live feed is remembered and restored on exit.
+  let liveState: RoomState | null = null;
+  let liveLog: readonly LogEntry[] = [];
+  let shownState: RoomState | null = null;
+  let shownLog: readonly LogEntry[] = [];
+  const viewLog = (entries: readonly LogEntry[]) => (privacy ? privateLog(entries) : entries);
+  const showState = (s: RoomState | null) => {
+    shownState = s;
+    if (!s) return;
+    const v = privacy ? privateState(s) : s;
+    viewed = v;
+    director.sync(v);
+    sidebar.setState(v);
+  };
+  const showLog = (entries: readonly LogEntry[]) => {
+    shownLog = entries;
+    sidebar.setLog(viewLog(entries));
+  };
+  let sound: SoundBoard | null = null;
+  const prefs = bindSoundControls((p) => sound?.setPrefs(p));
+  sound = new SoundBoard(prefs);
+  bindPrivacyToggle((on) => {
+    privacy = on;
+    monitor.refresh();
+    showState(shownState);
+    sidebar.setLog(viewLog(shownLog));
+  });
+  const replay = new ReplayMode({
+    showState: (s, at) => {
+      sidebar.setNow(() => at);
+      showState(s);
+    },
+    showLog,
+    restoreLive: () => {
+      sidebar.setNow(Date.now);
+      showLog(liveLog);
+      showState(liveState);
+    },
+  });
+
   const handlers: FeedHandlers = {
     onState: (s) => {
-      latest = s;
-      director.sync(s);
-      sidebar.setState(s);
+      liveState = s;
+      sound?.onState(s);
+      notifier.setState(s);
+      if (!replay.active) showState(s);
     },
-    onLog: (entries) => sidebar.addLog(entries),
+    onLog: (entries) => {
+      liveLog = [...liveLog, ...entries].slice(-LOG_KEEP);
+      if (replay.active) return;
+      shownLog = liveLog;
+      sidebar.addLog(viewLog(entries));
+    },
     onStatus: (s) => sidebar.setStatus(s),
   };
 
-  const params = new URLSearchParams(location.search);
   if (params.has('test')) {
     // Read-only hook for the end-to-end tests; exposes positions and frame timing only.
     let frames = 0;
@@ -80,10 +146,13 @@ async function boot(): Promise<void> {
   }
   if (params.has('demo')) startDemo(handlers);
   else connectLive(handlers);
+  if (params.has('replay')) void replay.enter();
 
   app.ticker.add((t) => {
     office.update(t.deltaMS);
     director.update(t.deltaMS);
+    sound?.tick(() => director.snapshot());
+    replay.frame(t.deltaMS);
   });
 }
 

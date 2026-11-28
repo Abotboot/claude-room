@@ -1,18 +1,8 @@
 import type { Agent } from '../../../src/shared/state';
 import { tokenizeLine } from './highlight';
-import { screenLines, type Screen, type ScreenLine } from './screen';
+import type { ScreenLine } from './screen';
 import { typingSchedule, visibleAt, type TypingPlan } from './typing';
-
-const PRIVATE: Screen = {
-  title: 'Privacy mode',
-  subtitle: 'code is hidden',
-  lines: [{ op: 'note', text: 'Privacy mode is on, so code and commands stay hidden.' }],
-};
-const EMPTY: Screen = {
-  title: 'Nothing on screen yet',
-  subtitle: 'no code so far',
-  lines: [{ op: 'note', text: 'This agent has not edited a file or run a command yet.' }],
-};
+import { focusStep, monitorKey, monitorScreen } from './view';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag);
@@ -47,7 +37,7 @@ export class MonitorModal {
   private root: HTMLElement | null = null;
   private frame = 0;
   private returnFocus: Element | null = null;
-  private observer: MutationObserver | null = null;
+  private shown: { readonly dialog: HTMLElement; readonly agent: Agent } | null = null;
 
   constructor(private readonly isPrivate: () => boolean) {}
 
@@ -70,19 +60,19 @@ export class MonitorModal {
     document.addEventListener('keydown', this.onKey);
     document.body.append(root);
     this.root = root;
+    this.shown = { dialog, agent };
     this.render(dialog, agent);
-    // Privacy can be switched on while the monitor is open: hide the code right away.
-    this.observer = new MutationObserver(() => {
-      if (this.isPrivate()) this.render(dialog, agent);
-    });
-    this.observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  /** Re-render after privacy changes, so switching it on while open hides the code at once. */
+  refresh(): void {
+    if (this.shown) this.render(this.shown.dialog, this.shown.agent);
   }
 
   close(): void {
     if (!this.root) return;
     cancelAnimationFrame(this.frame);
-    this.observer?.disconnect();
-    this.observer = null;
+    this.shown = null;
     document.removeEventListener('keydown', this.onKey);
     this.root.remove();
     this.root = null;
@@ -92,7 +82,7 @@ export class MonitorModal {
 
   private render(dialog: HTMLElement, agent: Agent): void {
     cancelAnimationFrame(this.frame);
-    const screen = this.isPrivate() ? PRIVATE : agent.detail ? screenLines(agent.detail) : EMPTY;
+    const screen = monitorScreen(agent, this.isPrivate());
     const head = el('div', 'monitor-head');
     const title = el('h2', 'monitor-title', screen.title);
     title.id = 'monitor-title';
@@ -108,6 +98,8 @@ export class MonitorModal {
     glass.tabIndex = 0;
     glass.setAttribute('aria-label', 'Code on screen');
     const pre = el('pre', 'monitor-code');
+    pre.setAttribute('role', 'document');
+    pre.setAttribute('aria-live', 'off');
     glass.append(pre);
     const stand = el('div', 'monitor-stand');
     dialog.replaceChildren(head, glass, stand);
@@ -138,23 +130,19 @@ export class MonitorModal {
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') {
+    const key = monitorKey(e.key);
+    if (key === 'close') {
       e.preventDefault();
       this.close();
       return;
     }
-    if (e.key !== 'Tab' || !this.root) return;
+    if (key !== 'tab' || !this.root) return;
     // Focus trap: cycle between the close button and the scrollable screen.
     const items = [...this.root.querySelectorAll<HTMLElement>('button, [tabindex="0"]')];
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (!first || !last) return;
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
+    const active = items.findIndex((i) => i === document.activeElement);
+    const next = focusStep(active, items.length, e.shiftKey);
+    if (next === null) return;
+    e.preventDefault();
+    items[next]?.focus();
   };
 }

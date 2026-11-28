@@ -92,6 +92,13 @@ function messageOf(kind: RoomEventKind, p: HookPayload, activity: Activity | nul
   return `Can I ${verb}: ${activity.label}?`;
 }
 
+/** Which transcript a hook payload points at. The path is untrusted: the reader must guard it. */
+export function transcriptRef(raw: unknown): { sessionId: string; path: string } | null {
+  const parsed = HookPayloadSchema.safeParse(raw);
+  if (!parsed.success || !parsed.data.transcript_path) return null;
+  return { sessionId: parsed.data.session_id, path: parsed.data.transcript_path };
+}
+
 export function toRoomEvent(raw: unknown, now: number): RoomEvent | null {
   const parsed = HookPayloadSchema.safeParse(raw);
   if (!parsed.success) return null;

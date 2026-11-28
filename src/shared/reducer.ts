@@ -1,6 +1,7 @@
 import type { RoomEvent } from './events';
 import type { Activity } from './labels';
 import type { Agent, RoomState } from './state';
+import type { AgentMeta } from './transcript-meta';
 
 export const DEFAULT_DESKS = 6;
 /** How long a leaving agent stays so the client can animate the exit. */
@@ -52,6 +53,9 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     waitingSince: null,
     toolCount: 0,
     detail: null,
+    model: null,
+    usage: null,
+    todos: [],
   };
 }
 
@@ -145,6 +149,20 @@ export function reduce(state: RoomState, e: RoomEvent): RoomState {
   const next: Agent = { ...agent, ...patch, updatedAt: e.at };
   const placed = withAgent(state, next);
   return next.status === 'asking' ? joinQueue(placed, id) : leaveQueue(placed, id);
+}
+
+const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Transcript meta (model, usage, todos) for a session's main agent. Never creates agents. */
+export function applyMeta(state: RoomState, sessionId: string, meta: AgentMeta): RoomState {
+  const agent = state.agents[sessionId];
+  if (!agent || agent.status === 'leaving') return state;
+  const next: Agent = { ...agent, model: meta.model, usage: meta.usage, todos: meta.todos };
+  const same =
+    agent.model === next.model &&
+    sameJson(agent.usage, next.usage) &&
+    sameJson(agent.todos, next.todos);
+  return same ? state : withAgent(state, next);
 }
 
 /** Time-based cleanup: finish exits, idle quiet agents, drop dead sessions. */

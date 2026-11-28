@@ -57,6 +57,12 @@ export class Office extends Container {
     });
   }
 
+  /** Show or hide the painted room (hidden in the OBS overlay, where only people are drawn). */
+  setBackdrop(visible: boolean): void {
+    this.visible = visible;
+    this.deskFronts.forEach((f) => (f.visible = visible));
+  }
+
   setMonitor(deskIndex: number, mode: MonitorMode): void {
     this.modes[deskIndex] = mode;
   }
