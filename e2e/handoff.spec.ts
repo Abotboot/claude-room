@@ -32,6 +32,8 @@ test('a junior fetches its brief from the senior and brings the report back', as
     request.post('/event', { data: { session_id: 'h1', cwd: '/work/shop', ...data } });
   await page.goto('/?test');
   await expect(page.locator('#status')).toHaveText('live');
+  // Earlier specs' agents leave a few seconds after their sessions end; wait for free desks.
+  await waitFor(page, (c) => c.length === 0, 20_000);
   await post({ hook_event_name: 'SessionStart' });
   await post({ hook_event_name: 'UserPromptSubmit', prompt: 'go' });
   // Seated at its desk, not just standing at the door where it appears.
@@ -56,4 +58,5 @@ test('a junior fetches its brief from the senior and brings the report back', as
 
   // Then it leaves and is gone.
   await waitFor(page, (c) => !c.some((x) => x.id.includes('jr1')), 20_000);
+  await post({ hook_event_name: 'SessionEnd' });
 });

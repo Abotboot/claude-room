@@ -12,8 +12,11 @@ const home = process.env.CLAUDE_ROOM_E2E_HOME;
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
-  // All specs share one server and its boss queue. The office specs run side by side as
-  // before; approve from the screen runs after them, so no other agent is in the queue then.
+  // All specs share one server and its boss queue, so they run one file at a time, in name
+  // order: boss-walk needs the empty office it starts with. Approve from the screen runs
+  // last, so no other agent is in the queue then.
+  workers: 1,
+  fullyParallel: false,
   projects: [
     { name: 'office', testIgnore: /approve\.spec\.ts/ },
     { name: 'approve', testMatch: /approve\.spec\.ts/, dependencies: ['office'] },
