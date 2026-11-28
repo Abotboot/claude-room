@@ -33,6 +33,9 @@ const agent = (id: string, status: AgentStatus): Agent => ({
   updatedAt: 0,
   waitingSince: null,
   toolCount: 0,
+  model: null,
+  usage: null,
+  todos: [],
 });
 
 const room = (agents: Agent[], bossQueue: string[] = []): RoomState => ({
