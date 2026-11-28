@@ -1,4 +1,6 @@
 import type { Activity } from './labels';
+import type { TodoItem } from './transcript';
+import type { AgentUsage } from './transcript-meta';
 
 export type AgentStatus = 'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving';
 
@@ -17,6 +19,10 @@ export interface Agent {
   readonly updatedAt: number;
   readonly waitingSince: number | null;
   readonly toolCount: number;
+  /** From the session transcript (main agents only); null until known. */
+  readonly model: string | null;
+  readonly usage: AgentUsage | null;
+  readonly todos: readonly TodoItem[];
 }
 
 export interface RoomState {

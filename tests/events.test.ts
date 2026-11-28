@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toRoomEvent } from '../src/shared/events';
+import { toRoomEvent, transcriptRef } from '../src/shared/events';
 import { hooks } from './fixtures/hooks';
 
 const NOW = 1_000;
@@ -90,5 +90,22 @@ describe('toRoomEvent', () => {
   it('defaults a missing cwd', () => {
     const ev = toRoomEvent({ session_id: 's', hook_event_name: 'Stop' }, NOW);
     expect(ev?.project).toBe('unknown');
+  });
+});
+
+describe('transcriptRef', () => {
+  it('returns session id and transcript path', () => {
+    expect(transcriptRef(hooks.sessionStart)).toEqual({
+      sessionId: 'sess-1',
+      path: '/home/dev/.claude/projects/-home-dev-shop/sess-1.jsonl',
+    });
+  });
+
+  it('returns null without a path or for invalid payloads', () => {
+    const { transcript_path: _drop, ...noPath } = hooks.sessionStart;
+    expect(transcriptRef(noPath)).toBeNull();
+    expect(transcriptRef({ ...hooks.sessionStart, transcript_path: '' })).toBeNull();
+    expect(transcriptRef(null)).toBeNull();
+    expect(transcriptRef({ transcript_path: '/x.jsonl' })).toBeNull();
   });
 });
