@@ -364,6 +364,31 @@ ul {
   color: var(--ok);
 }
 
+/* ?kiosk=1: canvas only. ?overlay=1: transparent canvas for OBS. */
+body.kiosk .app,
+body.overlay .app {
+  grid-template-columns: 1fr;
+  grid-template-rows: 100vh;
+  height: 100vh;
+}
+body.kiosk .sidebar,
+body.overlay .sidebar,
+body.kiosk .controls,
+body.overlay .controls,
+body.kiosk .empty,
+body.overlay .empty {
+  display: none;
+}
+body.kiosk.cursor-hidden,
+body.kiosk.cursor-hidden * {
+  cursor: none;
+}
+html.overlay,
+body.overlay,
+body.overlay .stage {
+  background: transparent;
+}
+
 @media (max-width: 900px) {
   .app {
     grid-template-columns: 1fr;

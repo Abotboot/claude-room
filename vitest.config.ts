@@ -12,6 +12,7 @@ export default defineConfig({
         'web/src/audio/cues.ts',
         'web/src/audio/lofi.ts',
         'web/src/audio/prefs.ts',
+        'web/src/ui/viewMode.ts',
       ],
       exclude: ['src/cli/index.ts', 'src/cli/ui.ts'],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },

@@ -1,0 +1,62 @@
+import type { ActivityKind } from './labels';
+import type { LogEntry } from './log';
+import type { Agent, RoomState } from './state';
+
+/** Shown instead of a permission question while privacy mode is on. */
+export const PRIVATE_QUESTION = 'Needs your OK';
+
+const KIND_LABEL: Record<ActivityKind, string> = {
+  typing: 'Editing a file',
+  reading: 'Reading a file',
+  searching: 'Searching the code',
+  terminal: 'Running a command',
+  browsing: 'Browsing the web',
+  mcp: 'Using a tool',
+  delegating: 'Handing off work',
+  planning: 'Planning',
+  thinking: 'Thinking…',
+  resting: 'Taking a break',
+  other: 'Working',
+};
+
+/** Activity kind only: no file names, commands, queries or hosts. */
+export const privateActivityLabel = (kind: ActivityKind): string => KIND_LABEL[kind];
+
+function privateAgent(a: Agent): Agent {
+  if (!a.activity && a.question === null) return a;
+  return {
+    ...a,
+    activity: a.activity ? { ...a.activity, label: privateActivityLabel(a.activity.kind) } : null,
+    question: a.question === null ? null : PRIVATE_QUESTION,
+  };
+}
+
+/** A copy of the room that is safe to show while screen sharing. */
+export function privateState(state: RoomState): RoomState {
+  const agents = Object.fromEntries(
+    Object.entries(state.agents).map(([id, a]) => [id, privateAgent(a)]),
+  );
+  return { ...state, agents };
+}
+
+const activityText = (e: LogEntry): string =>
+  e.activityKind ? privateActivityLabel(e.activityKind) : 'Working';
+
+/** Log text without details; event kinds with fixed text keep it. */
+export function privateLogText(e: LogEntry): string {
+  switch (e.kind) {
+    case 'tool_start':
+      return activityText(e);
+    case 'tool_fail':
+      return `Failed: ${activityText(e)}`;
+    case 'needs_boss':
+      return PRIVATE_QUESTION;
+    case 'subagent_start':
+      return 'A helper joined';
+    default:
+      return e.text;
+  }
+}
+
+export const privateLog = (entries: readonly LogEntry[]): LogEntry[] =>
+  entries.map((e) => ({ ...e, text: privateLogText(e) }));

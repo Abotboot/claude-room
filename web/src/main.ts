@@ -1,5 +1,8 @@
 import { Application, Container } from 'pixi.js';
 import { SoundBoard } from './audio/SoundBoard';
+import type { LogEntry } from '../../src/shared/log';
+import { privateLog, privateState } from '../../src/shared/privacy';
+import type { RoomState } from '../../src/shared/state';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
@@ -7,18 +10,27 @@ import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
 import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
+import { applyViewMode } from './ui/kiosk';
+import { bindPrivacyToggle } from './ui/privacy';
 import { Sidebar } from './ui/sidebar';
 import { bindSoundControls } from './ui/soundControls';
 import { bindThemeButtons } from './ui/theme';
+import { parseViewMode } from './ui/viewMode';
+
+const LOG_KEEP = 200;
 
 async function boot(): Promise<void> {
   const host = document.getElementById('canvas') as HTMLElement;
+  const params = new URLSearchParams(location.search);
+  const view = parseViewMode(location.search);
+  applyViewMode(view);
   const app = new Application();
   const [sprites] = await Promise.all([
     loadSprites(),
     document.fonts.load("14px 'Pixelify Sans'").catch(() => []),
     app.init({
       background: C.bg,
+      backgroundAlpha: view.overlay ? 0 : 1,
       resizeTo: host,
       antialias: false,
       roundPixels: true,
@@ -50,22 +62,43 @@ async function boot(): Promise<void> {
   fit();
 
   const director = new Director(actors, bubbles, office, sprites);
+  office.setBackdrop(!view.overlay);
   const sidebar = new Sidebar();
   bindThemeButtons((theme) => office.setTheme(theme));
+
+  // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
+  let privacy = false;
+  let lastState: RoomState | null = null;
+  let log: LogEntry[] = [];
+  const showState = () => {
+    if (!lastState) return;
+    const s = privacy ? privateState(lastState) : lastState;
+    director.sync(s);
+    sidebar.setState(s);
+  };
+  const shownLog = (entries: readonly LogEntry[]) => (privacy ? privateLog(entries) : entries);
   let sound: SoundBoard | null = null;
   const prefs = bindSoundControls((p) => sound?.setPrefs(p));
   sound = new SoundBoard(prefs);
+  bindPrivacyToggle((on) => {
+    privacy = on;
+    showState();
+    sidebar.setLog(shownLog(log));
+  });
+
   const handlers: FeedHandlers = {
     onState: (s) => {
-      director.sync(s);
-      sidebar.setState(s);
+      lastState = s;
+      showState();
       sound?.onState(s);
     },
-    onLog: (entries) => sidebar.addLog(entries),
+    onLog: (entries) => {
+      log = [...log, ...entries].slice(-LOG_KEEP);
+      sidebar.addLog(shownLog(entries));
+    },
     onStatus: (s) => sidebar.setStatus(s),
   };
 
-  const params = new URLSearchParams(location.search);
   if (params.has('test')) {
     // Read-only hook for the end-to-end tests; exposes positions and frame timing only.
     let frames = 0;

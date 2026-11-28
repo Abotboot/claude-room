@@ -21,7 +21,7 @@
             Just looking? <a href="?demo">Open the demo</a>
           </p>
         </div>
-        <div class="controls">
+        <div class="controls" role="group" aria-label="View controls">
           <div class="seg" role="group" aria-label="Sound">
             <button type="button" id="sound-toggle" aria-pressed="false">
               <svg class="spk" viewBox="0 0 8 8" width="12" height="12" aria-hidden="true">
@@ -47,6 +47,16 @@
             <button type="button" data-theme="auto">Auto</button>
             <button type="button" data-theme="evening">Evening</button>
             <button type="button" data-theme="night">Night</button>
+          </div>
+          <div class="seg">
+            <button
+              type="button"
+              id="privacy-toggle"
+              aria-pressed="false"
+              title="Hide file names, commands and questions (P)"
+            >
+              Privacy
+            </button>
           </div>
         </div>
       </section>

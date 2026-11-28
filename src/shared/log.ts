@@ -1,4 +1,5 @@
 import type { RoomEvent, RoomEventKind } from './events';
+import type { ActivityKind } from './labels';
 import type { RoomState } from './state';
 
 export interface LogEntry {
@@ -8,6 +9,8 @@ export interface LogEntry {
   readonly project: string;
   readonly kind: RoomEventKind;
   readonly text: string;
+  /** Lets the client show the entry without details (privacy mode). */
+  readonly activityKind: ActivityKind | null;
 }
 
 const TEXT: Partial<Record<RoomEventKind, (e: RoomEvent) => string>> = {
@@ -36,5 +39,6 @@ export function toLogEntry(e: RoomEvent, state: RoomState): LogEntry | null {
     project: e.project,
     kind: e.kind,
     text,
+    activityKind: e.activity?.kind ?? null,
   };
 }

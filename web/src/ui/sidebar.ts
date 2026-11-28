@@ -101,7 +101,13 @@ export class Sidebar {
     this.renderQueue();
   }
 
-  addLog(entries: LogEntry[]): void {
+  /** Replace the whole log, e.g. when privacy mode changes how entries read. */
+  setLog(entries: readonly LogEntry[]): void {
+    $('log').replaceChildren();
+    this.addLog(entries);
+  }
+
+  addLog(entries: readonly LogEntry[]): void {
     const log = $('log');
     for (const e of entries) {
       const row = el('li', `log-row kind-${e.kind}`);

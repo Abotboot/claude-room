@@ -1,3 +1,5 @@
+import { redactSecrets } from './redact';
+
 export type ActivityKind =
   | 'thinking'
   | 'typing'
@@ -19,8 +21,9 @@ export interface Activity {
 
 export const MAX_LABEL = 40;
 
+/** Redacts secrets first so a cut can never leave half a token on screen. */
 export function truncate(text: string, max = MAX_LABEL): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
+  const flat = redactSecrets(text).replace(/\s+/g, ' ').trim();
   return flat.length <= max ? flat : `${flat.slice(0, max - 1)}…`;
 }
 
