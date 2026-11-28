@@ -1,0 +1,9 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+export const roomDir = () => join(homedir(), '.claude-room');
+export const emitterPath = () => join(roomDir(), 'emit.mjs');
+export const claudeDir = () => process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude');
+export const globalSettingsPath = () => join(claudeDir(), 'settings.json');
+export const projectSettingsPath = (cwd = process.cwd()) =>
+  join(cwd, '.claude', 'settings.local.json');

@@ -1,0 +1,231 @@
+:root {
+  --bg: #1f1a17;
+  --panel: #2a2320;
+  --panel-2: #332a26;
+  --line: #463a33;
+  --text: #f3e9dc;
+  --muted: #b5a493;
+  --accent: #d97757;
+  --ok: #3ddc84;
+  --warn: #e8b93c;
+  --bad: #e5534b;
+  --mono: Menlo, Consolas, 'Liberation Mono', monospace;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    14px/1.4 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+.app {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  height: 100vh;
+}
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+#canvas {
+  position: absolute;
+  inset: 0;
+}
+.empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(31, 26, 23, 0.88);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px 24px;
+  text-align: center;
+  max-width: 420px;
+}
+.empty h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.empty p {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.empty .hint {
+  font-size: 13px;
+}
+.empty code {
+  font-family: var(--mono);
+  color: var(--text);
+  background: var(--panel-2);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.empty a {
+  color: var(--accent);
+}
+.sidebar {
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sidebar header {
+  padding: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 16px;
+}
+.logo {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow:
+    inset 5px 4px 0 -1px var(--accent),
+    inset -5px -3px 0 -1px var(--accent),
+    inset 0 0 0 20px #fffaf2;
+  display: inline-block;
+}
+.status {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--panel-2);
+  color: var(--muted);
+}
+.status.live {
+  color: var(--ok);
+}
+.status.live::before {
+  content: '● ';
+}
+.status.offline {
+  color: var(--bad);
+}
+.counters {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+h3 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.queue-box {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(217, 119, 87, 0.1);
+}
+.queue-box h3 {
+  color: var(--accent);
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.queue-row {
+  padding: 8px 0;
+  border-top: 1px dashed var(--line);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+}
+.queue-row:first-child {
+  border-top: 0;
+}
+.queue-row .wait {
+  font-family: var(--mono);
+  color: var(--warn);
+  font-size: 12px;
+}
+.queue-row .question {
+  grid-column: 1 / -1;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.tip {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.who {
+  font-weight: 600;
+  color: var(--text);
+}
+.who::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--c, var(--accent));
+  margin-right: 6px;
+}
+.activity {
+  padding: 14px 16px;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.log-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 8px;
+  padding: 6px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+  font-size: 12.5px;
+}
+.log-row .time {
+  font-family: var(--mono);
+  color: var(--muted);
+  font-size: 11px;
+}
+.log-row .what {
+  grid-column: 2;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.log-row.kind-needs_boss .what {
+  color: var(--accent);
+}
+.log-row.kind-tool_fail .what {
+  color: var(--bad);
+}
+.log-row.kind-stop .what {
+  color: var(--ok);
+}
+@media (max-width: 860px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: 60vh 40vh;
+  }
+  .sidebar {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}

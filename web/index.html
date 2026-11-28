@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Claude Room</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23d97757'/><rect x='5' y='4' width='6' height='9' fill='%23fffaf2'/><circle cx='9.5' cy='9' r='.8' fill='%23d97757'/></svg>"
+    />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="stage" aria-label="Animated office">
+        <div id="canvas"></div>
+        <div id="empty" class="empty">
+          <h2>The office is empty</h2>
+          <p>Start or use <b>Claude Code</b> in any project. Your agents will walk in here.</p>
+          <p class="hint">
+            Hooks not installed? Run <code>npx claude-room install</code><br />
+            Just looking? <a href="?demo">Open the demo</a>
+          </p>
+        </div>
+      </section>
+      <aside class="sidebar">
+        <header>
+          <div class="brand">
+            <span class="logo"></span>Claude Room <span id="status" class="status">…</span>
+          </div>
+          <div id="counters" class="counters">Connecting…</div>
+        </header>
+        <section id="queue-box" class="queue-box" hidden>
+          <h3>Waiting for you</h3>
+          <ul id="queue"></ul>
+          <p class="tip">Answer them in their Claude Code terminal.</p>
+        </section>
+        <section class="activity">
+          <h3>Activity</h3>
+          <ul id="log"></ul>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

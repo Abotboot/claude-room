@@ -1,0 +1,139 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import { startServer, type RoomServer } from '../src/server/server';
+import { hooks } from './fixtures/hooks';
+
+let server: RoomServer | null = null;
+afterEach(async () => {
+  await server?.close();
+  server = null;
+});
+
+const webDir = () => {
+  const d = mkdtempSync(join(tmpdir(), 'claude-room-web-'));
+  writeFileSync(join(d, 'index.html'), '<h1>room</h1>');
+  writeFileSync(join(d, 'app.js'), 'console.log(1)');
+  return d;
+};
+
+interface Res {
+  status: number;
+  body: string;
+  type: string | undefined;
+}
+
+const http = (
+  port: number,
+  method: string,
+  path: string,
+  body?: string,
+  headers: Record<string, string> = {},
+): Promise<Res> =>
+  new Promise((resolve, reject) => {
+    const req = request(
+      { host: '127.0.0.1', port, method, path, headers: { host: `127.0.0.1:${port}`, ...headers } },
+      (res) => {
+        let data = '';
+        res.on('data', (c) => (data += c));
+        res.on('end', () =>
+          resolve({ status: res.statusCode ?? 0, body: data, type: res.headers['content-type'] }),
+        );
+      },
+    );
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+
+const post = (port: number, payload: unknown) =>
+  http(port, 'POST', '/event', JSON.stringify(payload), { 'content-type': 'application/json' });
+
+describe('server', () => {
+  it('reports health', async () => {
+    server = await startServer({ port: 0 });
+    const res = await http(server.port, 'GET', '/health');
+    expect(JSON.parse(res.body)).toMatchObject({ ok: true, name: 'claude-room' });
+  });
+
+  it('accepts hook events and updates state', async () => {
+    server = await startServer({ port: 0 });
+    expect((await post(server.port, hooks.sessionStart)).status).toBe(204);
+    expect((await post(server.port, hooks.permission)).status).toBe(204);
+    const state = JSON.parse((await http(server.port, 'GET', '/api/state')).body);
+    expect(state.bossQueue).toEqual(['sess-1']);
+  });
+
+  it('rejects bad JSON and invalid payloads', async () => {
+    server = await startServer({ port: 0 });
+    expect((await http(server.port, 'POST', '/event', '{nope')).status).toBe(400);
+    expect((await post(server.port, { hello: 1 })).status).toBe(400);
+  });
+
+  it('rejects oversized bodies', async () => {
+    server = await startServer({ port: 0, maxBodyBytes: 100 });
+    const res = await post(server.port, { ...hooks.prompt, prompt: 'x'.repeat(500) });
+    expect(res.status).toBe(413);
+  });
+
+  it('blocks non-local Host headers (DNS rebinding)', async () => {
+    server = await startServer({ port: 0 });
+    const res = await http(server.port, 'GET', '/api/state', undefined, { host: 'evil.com' });
+    expect(res.status).toBe(403);
+  });
+
+  it('streams state and events over WebSocket', async () => {
+    server = await startServer({ port: 0 });
+    const port = server.port;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const messages: Array<{ type: string }> = [];
+    await new Promise<void>((resolve) => {
+      ws.on('message', (m) => {
+        messages.push(JSON.parse(String(m)));
+        if (messages.some((x) => x.type === 'event')) resolve();
+      });
+      ws.on('open', () => void post(port, hooks.editStart));
+    });
+    ws.close();
+    expect(messages[0]?.type).toBe('hello');
+    const event = messages.find((m) => m.type === 'event') as unknown as {
+      entry: { text: string; agentName: string };
+    };
+    expect(event.entry).toMatchObject({ text: 'Editing auth.service.ts', agentName: 'shop' });
+  });
+
+  it('rejects WebSocket connections from other websites', async () => {
+    server = await startServer({ port: 0 });
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`, {
+      headers: { origin: 'https://evil.com' },
+    });
+    const code = await new Promise<number>((resolve) => {
+      ws.on('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
+      ws.on('open', () => resolve(101));
+    });
+    expect(code).toBe(403);
+  });
+
+  it('serves the web app and blocks path traversal', async () => {
+    server = await startServer({ port: 0, webDir: webDir() });
+    const index = await http(server.port, 'GET', '/');
+    expect(index.body).toBe('<h1>room</h1>');
+    expect(index.type).toMatch(/text\/html/);
+    expect((await http(server.port, 'GET', '/app.js')).type).toMatch(/javascript/);
+    expect((await http(server.port, 'GET', '/../../etc/passwd')).body).not.toContain('root:');
+    expect((await http(server.port, 'GET', '/missing')).status).toBe(404);
+  });
+
+  it('cleans up with tick', async () => {
+    let now = 1_000;
+    server = await startServer({ port: 0, now: () => now, tickMs: 10 });
+    await post(server.port, hooks.sessionStart);
+    await post(server.port, hooks.sessionEnd);
+    now += 60_000;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(Object.keys(server.getState().agents)).toEqual([]);
+  });
+});

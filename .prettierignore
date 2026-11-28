@@ -1,0 +1,4 @@
+.claude
+dist
+coverage
+pnpm-lock.yaml

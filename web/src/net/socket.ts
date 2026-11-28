@@ -1,0 +1,56 @@
+import type { LogEntry } from '../../../src/shared/log';
+import type { RoomState } from '../../../src/shared/state';
+
+export interface FeedHandlers {
+  onState(state: RoomState): void;
+  onLog(entries: LogEntry[]): void;
+  onStatus(status: 'live' | 'connecting' | 'offline'): void;
+}
+
+type Message =
+  | { type: 'hello'; state: RoomState; log: LogEntry[] }
+  | { type: 'state'; state: RoomState }
+  | { type: 'event'; entry: LogEntry };
+
+/** WebSocket feed with automatic reconnect (backoff up to 5s). */
+export function connectLive(handlers: FeedHandlers): () => void {
+  let ws: WebSocket | null = null;
+  let retry = 500;
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const open = () => {
+    handlers.onStatus('connecting');
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
+    ws.onopen = () => {
+      retry = 500;
+      handlers.onStatus('live');
+    };
+    ws.onmessage = (m) => {
+      let msg: Message;
+      try {
+        msg = JSON.parse(String(m.data)) as Message;
+      } catch {
+        return;
+      }
+      if (msg.type === 'hello') {
+        handlers.onState(msg.state);
+        handlers.onLog(msg.log);
+      } else if (msg.type === 'state') handlers.onState(msg.state);
+      else if (msg.type === 'event') handlers.onLog([msg.entry]);
+    };
+    ws.onclose = () => {
+      handlers.onStatus('offline');
+      if (stopped) return;
+      timer = setTimeout(open, retry);
+      retry = Math.min(retry * 2, 5_000);
+    };
+  };
+  open();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    ws?.close();
+  };
+}

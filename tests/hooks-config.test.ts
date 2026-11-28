@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addHooks,
+  buildCommand,
+  HOOK_EVENTS,
+  hasHooks,
+  removeHooks,
+} from '../src/cli/hooks-config';
+
+const CMD = buildCommand('/home/dev/.claude-room/emit.mjs');
+
+// Shaped like a real settings file that already has other tools' hooks.
+const existing = {
+  model: 'opus',
+  hooks: {
+    PreToolUse: [
+      { matcher: 'Bash', hooks: [{ type: 'command', command: 'node ~/other/guard.js' }] },
+    ],
+    Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }],
+  },
+  permissions: { allow: ['Bash(ls:*)'] },
+};
+
+describe('buildCommand', () => {
+  it('quotes the path and uses forward slashes', () => {
+    expect(buildCommand('C:\\Users\\Dev\\.claude-room\\emit.mjs')).toBe(
+      'node "C:/Users/Dev/.claude-room/emit.mjs"',
+    );
+  });
+});
+
+describe('addHooks', () => {
+  it('adds our hook to every event and keeps existing hooks untouched', () => {
+    const before = JSON.stringify(existing);
+    const { settings, added } = addHooks(existing, CMD);
+    expect(JSON.stringify(existing)).toBe(before); // input not mutated
+    expect(added).toEqual([...HOOK_EVENTS]);
+    const s = settings as typeof existing & { hooks: Record<string, unknown[]> };
+    expect(s.model).toBe('opus');
+    expect(s.permissions).toEqual(existing.permissions);
+    expect(s.hooks.PreToolUse?.[0]).toEqual(existing.hooks.PreToolUse[0]);
+    expect(s.hooks.PreToolUse).toHaveLength(2);
+    expect(s.hooks.Stop?.[0]).toEqual(existing.hooks.Stop[0]);
+    for (const ev of HOOK_EVENTS) expect(s.hooks[ev]?.length).toBeGreaterThan(0);
+  });
+
+  it('uses a catch-all matcher only for tool events', () => {
+    const { settings } = addHooks({}, CMD);
+    const hooks = (settings as { hooks: Record<string, Array<Record<string, unknown>>> }).hooks;
+    expect(hooks.PreToolUse?.[0]?.matcher).toBe('*');
+    expect(hooks.Stop?.[0]?.matcher).toBeUndefined();
+    expect(hooks.Stop?.[0]?.hooks).toEqual([{ type: 'command', command: CMD, timeout: 5 }]);
+  });
+
+  it('is idempotent', () => {
+    const once = addHooks(existing, CMD).settings;
+    const twice = addHooks(once, CMD);
+    expect(twice.added).toEqual([]);
+    expect(JSON.stringify(twice.settings)).toBe(JSON.stringify(once));
+  });
+
+  it('updates an old command path instead of duplicating', () => {
+    const old = addHooks({}, buildCommand('/old/.claude-room/emit.mjs')).settings;
+    const { settings } = addHooks(old, CMD);
+    const stop = (settings as { hooks: Record<string, unknown[]> }).hooks.Stop;
+    expect(stop).toHaveLength(1);
+    expect(JSON.stringify(stop)).toContain('/home/dev/.claude-room/emit.mjs');
+  });
+
+  it('rejects settings that are not an object', () => {
+    expect(() => addHooks([], CMD)).toThrow(/object/);
+    expect(() => addHooks({ hooks: 'nope' }, CMD)).toThrow(/hooks/);
+  });
+});
+
+describe('removeHooks / hasHooks', () => {
+  it('removes only our entries and restores the original', () => {
+    const installed = addHooks(existing, CMD).settings;
+    expect(hasHooks(installed)).toBe(true);
+    const { settings, removed } = removeHooks(installed);
+    expect(removed).toBe(HOOK_EVENTS.length);
+    expect(settings).toEqual(existing);
+    expect(hasHooks(settings)).toBe(false);
+  });
+
+  it('drops the hooks key if it becomes empty', () => {
+    const { settings } = removeHooks(addHooks({ a: 1 }, CMD).settings);
+    expect(settings).toEqual({ a: 1 });
+  });
+
+  it('handles settings without hooks', () => {
+    expect(removeHooks({}).removed).toBe(0);
+    expect(hasHooks(null)).toBe(false);
+  });
+});

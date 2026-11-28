@@ -1,0 +1,158 @@
+import type { RoomEvent } from './events';
+import type { Activity } from './labels';
+import type { Agent, RoomState } from './state';
+
+export const DEFAULT_DESKS = 8;
+/** How long a leaving agent stays so the client can animate the exit. */
+export const LEAVE_MS = 5_000;
+/** No events for this long → agent is shown as idle. */
+export const STALE_MS = 30 * 60_000;
+/** No events for this long → agent is removed (session probably killed). */
+export const GONE_MS = 2 * 60 * 60_000;
+
+const THINKING: Activity = { kind: 'thinking', label: 'Thinking…' };
+const READY: Activity = { kind: 'resting', label: 'Ready for the next task' };
+const DONE: Activity = { kind: 'resting', label: 'Done! Coffee time' };
+const COMPACTING: Activity = { kind: 'resting', label: 'Compacting memory…' };
+const STARTING: Activity = { kind: 'thinking', label: 'Starting a task' };
+
+export function createRoom(deskCount = DEFAULT_DESKS): RoomState {
+  return { agents: {}, bossQueue: [], deskCount };
+}
+
+const agentKey = (e: RoomEvent): string =>
+  e.agentId ? `${e.sessionId}:${e.agentId}` : e.sessionId;
+
+function freeDesk(state: RoomState): number {
+  const used = new Set(Object.values(state.agents).map((a) => a.deskIndex));
+  for (let i = 0; i < state.deskCount; i++) if (!used.has(i)) return i;
+  return -1;
+}
+
+function mainName(state: RoomState, project: string): string {
+  const same = Object.values(state.agents).filter((a) => !a.parentId && a.project === project);
+  return same.length === 0 ? project : `${project} #${same.length + 1}`;
+}
+
+function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
+  const isSub = e.agentId !== null;
+  return {
+    id,
+    sessionId: e.sessionId,
+    parentId: isSub ? e.sessionId : null,
+    name: isSub ? (e.agentType ?? 'helper') : mainName(state, e.project),
+    project: e.project,
+    cwd: e.cwd,
+    status: 'idle',
+    activity: null,
+    question: null,
+    deskIndex: freeDesk(state),
+    createdAt: e.at,
+    updatedAt: e.at,
+    waitingSince: null,
+    toolCount: 0,
+  };
+}
+
+const withAgent = (state: RoomState, agent: Agent): RoomState => ({
+  ...state,
+  agents: { ...state.agents, [agent.id]: agent },
+});
+
+const leaveQueue = (state: RoomState, id: string): RoomState =>
+  state.bossQueue.includes(id)
+    ? { ...state, bossQueue: state.bossQueue.filter((q) => q !== id) }
+    : state;
+
+const joinQueue = (state: RoomState, id: string): RoomState =>
+  state.bossQueue.includes(id) ? state : { ...state, bossQueue: [...state.bossQueue, id] };
+
+/** Patch for an agent going back to work (clears any boss question). */
+const back = (patch: Partial<Agent>): Partial<Agent> => ({
+  question: null,
+  waitingSince: null,
+  ...patch,
+});
+
+function patchFor(e: RoomEvent, a: Agent): Partial<Agent> | null {
+  switch (e.kind) {
+    case 'session_start':
+      return back({ status: 'idle', activity: null });
+    case 'prompt':
+      return back({ status: 'working', activity: THINKING });
+    case 'tool_start':
+      return back({ status: 'working', activity: e.activity, toolCount: a.toolCount + 1 });
+    case 'tool_end':
+      return back({ status: 'working' });
+    case 'tool_fail':
+      return back({ status: 'error' });
+    case 'needs_boss':
+      return a.status === 'asking'
+        ? {}
+        : { status: 'asking', question: e.message, waitingSince: e.at };
+    case 'idle_prompt':
+      return a.status === 'asking' ? {} : { activity: READY };
+    case 'subagent_start':
+      return back({ status: 'working', activity: STARTING });
+    case 'subagent_stop':
+    case 'session_end':
+      return back({ status: 'leaving' });
+    case 'stop':
+      return back({ status: 'done', activity: DONE });
+    case 'compact':
+      return back({ status: 'break', activity: COMPACTING });
+    default:
+      return null;
+  }
+}
+
+function leaveWithChildren(state: RoomState, sessionId: string, at: number): RoomState {
+  const agents = Object.fromEntries(
+    Object.entries(state.agents).map(([id, a]) => [
+      id,
+      a.sessionId === sessionId && a.status !== 'leaving'
+        ? { ...a, status: 'leaving' as const, question: null, waitingSince: null, updatedAt: at }
+        : a,
+    ]),
+  );
+  const bossQueue = state.bossQueue.filter((id) => agents[id]?.sessionId !== sessionId);
+  return { ...state, agents, bossQueue };
+}
+
+export function reduce(state: RoomState, e: RoomEvent): RoomState {
+  if (e.kind === 'unknown') return state;
+  const id = agentKey(e);
+  const existing = state.agents[id];
+  if (existing?.status === 'leaving') return state;
+
+  if (e.kind === 'session_end' && !e.agentId) return leaveWithChildren(state, e.sessionId, e.at);
+
+  const agent = existing ?? newAgent(state, e, id);
+  const patch = patchFor(e, agent);
+  if (!patch) return state;
+
+  const next: Agent = { ...agent, ...patch, updatedAt: e.at };
+  const placed = withAgent(state, next);
+  return next.status === 'asking' ? joinQueue(placed, id) : leaveQueue(placed, id);
+}
+
+/** Time-based cleanup: finish exits, idle quiet agents, drop dead sessions. */
+export function tick(state: RoomState, now: number): RoomState {
+  let changed = false;
+  const agents: Record<string, Agent> = {};
+  for (const [id, a] of Object.entries(state.agents)) {
+    const quiet = now - a.updatedAt;
+    if ((a.status === 'leaving' && quiet > LEAVE_MS) || quiet > GONE_MS) {
+      changed = true;
+      continue;
+    }
+    if (quiet > STALE_MS && a.status !== 'idle' && a.status !== 'asking') {
+      agents[id] = { ...a, status: 'idle', activity: null };
+      changed = true;
+      continue;
+    }
+    agents[id] = a;
+  }
+  if (!changed) return state;
+  return { ...state, agents, bossQueue: state.bossQueue.filter((id) => id in agents) };
+}
