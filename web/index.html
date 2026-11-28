@@ -21,8 +21,29 @@
             Just looking? <a href="?demo">Open the demo</a>
           </p>
         </div>
-        <div class="controls" role="group" aria-label="Lighting">
-          <div class="seg">
+        <div class="controls">
+          <div class="seg" role="group" aria-label="Sound">
+            <button type="button" id="sound-toggle" aria-pressed="false">
+              <svg class="spk" viewBox="0 0 8 8" width="12" height="12" aria-hidden="true">
+                <path d="M0 3h2l2-2h1v6H4L2 5H0z" fill="currentColor" />
+                <path class="wave" d="M6 2h1v4H6z" fill="currentColor" />
+              </svg>
+              <span class="label">Sound off</span>
+            </button>
+            <span id="sound-extras" class="sound-extras" hidden>
+              <input
+                id="sound-volume"
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="50"
+                aria-label="Volume"
+              />
+              <button type="button" id="lofi-toggle" aria-pressed="false">Lo-fi</button>
+            </span>
+          </div>
+          <div class="seg" role="group" aria-label="Lighting">
             <button type="button" data-theme="auto">Auto</button>
             <button type="button" data-theme="evening">Evening</button>
             <button type="button" data-theme="night">Night</button>

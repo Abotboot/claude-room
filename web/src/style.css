@@ -123,6 +123,32 @@ button {
   background: var(--accent);
   color: var(--ink);
 }
+#sound-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.spk {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+#sound-toggle[aria-pressed='false'] .wave {
+  opacity: 0.25;
+}
+.sound-extras {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 4px;
+}
+.sound-extras[hidden] {
+  display: none;
+}
+#sound-volume {
+  width: 72px;
+  accent-color: var(--accent);
+}
+#sound-volume:focus-visible,
 .seg button:focus-visible {
   outline: 2px solid var(--cream);
   outline-offset: 2px;
