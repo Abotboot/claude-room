@@ -1,14 +1,18 @@
 /**
  * Mutual authentication between the permission hook and the server (approve from the screen).
  *
- * At every start the server writes a random secret to $CLAUDE_ROOM_HOME/server.json (0600, in
- * a 0700 dir). The hook sends a fresh challenge and HMAC(secret, "hook|" + challenge); the
- * server answers a decision with HMAC(secret, "server|" + challenge|decision|request id). So
- * only a caller that knows the secret can open a request, and only the real server can make
- * the hook print a decision: anything else listening on the port gets no allow out of it.
+ * At every start the server writes a random secret, its port and its pid to server.json in the
+ * room dir (0600, in a 0700 dir). The hook only trusts the server.json next to its own installed
+ * script, never environment variables.
+ *   1. hello: the hook sends a fresh challenge; the server answers HMAC(secret, "hello|" + c).
+ *      Only then does the hook send the request body, so a squatter on the port learns nothing.
+ *   2. request: HMAC(secret, "hook|" + challenge|sha256(body)) proves the hook knows the secret
+ *      and pins the exact body the boss will see.
+ *   3. answer: HMAC(secret, "server|" + challenge|decision|request id|sha256(body)); the hook
+ *      prints a decision only if it checks out, for the very body it sent.
  * Shared by the hook bundle, so Node built-ins only.
  */
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export const CHALLENGE_HEADER = 'x-claude-room-challenge';
 export const PROOF_HEADER = 'x-claude-room-proof';
@@ -21,15 +25,22 @@ export const newServerSecret = (): string => randomBytes(32).toString('hex');
 const mac = (secret: string, text: string): string =>
   createHmac('sha256', secret).update(text).digest('hex');
 
-export const hookProof = (secret: string, challenge: string): string =>
-  mac(secret, `hook|${challenge}`);
+export const bodyDigest = (body: string | Buffer): string =>
+  createHash('sha256').update(body).digest('hex');
+
+export const helloProof = (secret: string, challenge: string): string =>
+  mac(secret, `hello|${challenge}`);
+
+export const hookProof = (secret: string, challenge: string, bodySha: string): string =>
+  mac(secret, `hook|${challenge}|${bodySha}`);
 
 export const serverProof = (
   secret: string,
   challenge: string,
   decision: string,
   id: string,
-): string => mac(secret, `server|${challenge}|${decision}|${id}`);
+  bodySha: string,
+): string => mac(secret, `server|${challenge}|${decision}|${id}|${bodySha}`);
 
 /** Constant-time compare of two proofs; anything malformed is simply no match. */
 export function proofMatches(given: unknown, expected: string): boolean {
@@ -58,19 +69,22 @@ export function createChallengeGuard(remember = 512): ChallengeGuard {
 
 export interface ServerInfo {
   readonly secret: string;
-  readonly port: number | null;
+  readonly port: number;
+  /** The server process; a dead pid means server.json is stale (e.g. after a crash). */
+  readonly pid: number;
 }
 
-/** server.json as the hook reads it: null unless it holds a well-formed secret. */
+const isPort = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v > 0 && v < 65536;
+const isPid = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
+
+/** server.json as the hook reads it: null unless secret, port and pid are all well-formed. */
 export function parseServerInfo(text: string): ServerInfo | null {
   try {
-    const v = JSON.parse(text) as { secret?: unknown; port?: unknown } | null;
+    const v = JSON.parse(text) as { secret?: unknown; port?: unknown; pid?: unknown } | null;
     if (!v || typeof v.secret !== 'string' || !HEX64.test(v.secret)) return null;
-    const port =
-      typeof v.port === 'number' && Number.isInteger(v.port) && v.port > 0 && v.port < 65536
-        ? v.port
-        : null;
-    return { secret: v.secret, port };
+    if (!isPort(v.port) || !isPid(v.pid)) return null;
+    return { secret: v.secret, port: v.port, pid: v.pid };
   } catch {
     return null;
   }

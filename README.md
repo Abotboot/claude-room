@@ -260,12 +260,22 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
   means the hook prints nothing and Claude asks in the terminal as usual. Questions
   (`AskUserQuestion`) and plan approval (`ExitPlanMode`) always stay in the terminal.
 - **The hook and the server prove who they are to each other.** At every start the server
-  writes a fresh random secret to `~/.claude-room/server.json` (mode 0600, folder forced to 0700).
-  The hook sends a new random challenge with an HMAC of it under the secret; the server refuses
-  any request without a valid, unused proof, so nobody else can open or fake a request. The
-  server signs its answer with HMAC-SHA256 over the challenge, the decision and the request id,
-  and the hook prints a decision only if that signature checks out (constant-time compare).
-  Anything else listening on the port can never make the hook print an allow.
+  writes a fresh random secret, its port and its process id to `~/.claude-room/server.json`
+  (mode 0600, folder forced to 0700).
+  - The hook trusts only the `server.json` next to its own installed script. It ignores
+    `CLAUDE_ROOM_HOME` and `CLAUDE_ROOM_PORT`, which a repo's `.claude/settings.json` could set
+    for hooks, and takes the port only from `server.json`. If that file is missing or its server
+    process is gone (a stale file after a crash), it prints nothing.
+  - Before sending anything, the hook asks the server to prove it knows the secret
+    (`/api/hook-hello`, a fresh challenge answered with an HMAC). Only then does it send the
+    request, so whatever squats on the port never sees your command.
+  - The request carries a new challenge and an HMAC over it and the sha256 of the exact body;
+    the server refuses any request without a valid, unused proof, so nobody else can open or
+    fake a request, and nobody in between can swap the text you will see.
+  - The server signs its answer with HMAC-SHA256 over the challenge, the decision, the request
+    id and the body's sha256, and the hook prints a decision only if that checks out
+    (constant-time compare). Anything else listening on the port can never make it print an
+    allow.
 - **What you see is what you approve.** Allow is only on the queue card, which shows the full
   Bash command with every field but the description (sandbox, background and timeout flags
   too), or every field of other tools, with the line count and no height limit. Only letters,
@@ -287,7 +297,9 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
   threat model).
 - **Pending requests go only to that page.** The live feed with pending requests is sent only to
   websocket connections whose `Origin` is exactly this server; local tools without an `Origin`
-  get the room but no requests, and pages on other localhost ports are refused.
+  get the room but no requests, and pages on other localhost ports are refused. The
+  `/api/approvals` list needs the same checks as a click (same-origin fetch, exact `Origin`, the
+  page token).
 - **One answer, one request.** Every waiting request has its own random nonce. A decision must
   name the request and its nonce, so it applies to that exact request only, and only once.
 - **One request per agent at a time.** Answering one request leaves the agent's other waiting

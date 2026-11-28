@@ -13,7 +13,9 @@ import { createApprovalBroker } from './approvals';
 import { appendAudit, prepareAuditFile } from './audit';
 import {
   DEFAULT_APPROVE_LIMITS,
+  handleApprovalsList,
   handleBootstrap,
+  handleHookHello,
   handleDecision,
   handlePermission,
   type ApproveContext,
@@ -280,7 +282,10 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         return send(res, 500, { error: 'internal error' });
       }
     }
-    if (viewer === 'local' && url === '/api/approvals') return send(res, 200, broker.list());
+    if (viewer === 'local' && url === '/api/approvals')
+      return handleApprovalsList(approve, req, res);
+    if (viewer === 'local' && url.startsWith('/api/hook-hello'))
+      return handleHookHello(approve, req, res);
     if (viewer === 'local' && url === '/api/bootstrap') return handleBootstrap(approve, req, res);
     if (opts.webDir && serveStatic(opts.webDir, url, res)) return;
     send(res, 404, { error: 'not found' });

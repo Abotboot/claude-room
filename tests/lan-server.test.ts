@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { SESSION_COOKIE } from '../src/server/lan-gate';
-import { CHALLENGE_HEADER, hookProof, newChallenge, PROOF_HEADER } from '../src/server/hook-auth';
+import {
+  bodyDigest,
+  CHALLENGE_HEADER,
+  hookProof,
+  newChallenge,
+  PROOF_HEADER,
+} from '../src/server/hook-auth';
 import { startServer, type RoomServer } from '../src/server/server';
 import { PRIVATE_QUESTION } from '../src/shared/privacy';
 import { hooks } from './fixtures/hooks';
@@ -165,6 +171,7 @@ describe('server with --lan: auth gate for phones', () => {
     const same = { cookie, 'sec-fetch-site': 'same-origin' };
     expect((await http('GET', '/api/bootstrap', same)).status).toBe(403);
     expect((await http('GET', '/api/approvals', { cookie })).status).toBe(403);
+    expect((await http('GET', `/api/hook-hello?c=${'a'.repeat(64)}`, { cookie })).status).toBe(403);
     const ask = JSON.stringify(hooks.permission);
     expect((await http('POST', '/permission', json, ask)).status).toBe(403);
     const origin = `http://${PHONE_HOST}:${server.port}`;
@@ -235,16 +242,15 @@ describe('privacy is forced for phones', () => {
     });
     const port = server.port;
     const challenge = newChallenge();
-    const waiting = local('POST', '/permission', JSON.stringify(hooks.permission), {
+    const body = JSON.stringify(hooks.permission);
+    const waiting = local('POST', '/permission', body, {
       [CHALLENGE_HEADER]: challenge,
-      [PROOF_HEADER]: hookProof(SECRET, challenge),
+      [PROOF_HEADER]: hookProof(SECRET, challenge, bodyDigest(body)),
     });
-    let pending: unknown[] = [];
-    for (let i = 0; i < 50 && pending.length === 0; i++) {
-      pending = JSON.parse((await local('GET', '/api/approvals')).body) as unknown[];
-      if (!pending.length) await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 50 && server.getState().bossQueue.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 10));
     }
-    expect(pending).toHaveLength(1);
+    expect(server.getState().bossQueue).toEqual(['sess-1']);
     phone = true;
     const cookie = await login();
     const hello = await openWs({ cookie, origin: `http://${PHONE_HOST}:${port}` });

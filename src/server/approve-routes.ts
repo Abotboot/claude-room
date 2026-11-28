@@ -20,14 +20,16 @@ import { agentKey } from '../shared/reducer';
 import type { ApprovalBroker } from './approvals';
 import { isBootstrapAllowed, isSameOrigin, isSameOriginFetch, tokenMatches } from './guards';
 import {
+  bodyDigest,
   CHALLENGE_HEADER,
+  helloProof,
   hookProof,
   PROOF_HEADER,
   proofMatches,
   serverProof,
   type ChallengeGuard,
 } from './hook-auth';
-import { BodyTooLarge, isJson, parseJsonBody, send } from './http';
+import { BodyTooLarge, isJson, parseJsonBody, readBody, send } from './http';
 import type { RateLimiter, RateRule } from './rate-limit';
 import { inputDigest, toolCallKey } from './tool-key';
 
@@ -78,14 +80,53 @@ function withinLimit(ctx: ApproveContext, route: ApproveRoute, res: ServerRespon
   return false;
 }
 
-/** The challenge of an authenticated hook request, or null (refuse it). */
-function hookChallenge(ctx: ApproveContext, req: IncomingMessage): string | null {
+/**
+ * The challenge of an authenticated hook request, or null (refuse it). The proof covers the
+ * sha256 of the exact body, so nobody in between can swap the command the boss will see.
+ */
+function hookChallenge(ctx: ApproveContext, req: IncomingMessage, bodySha: string): string | null {
   const secret = ctx.hookSecret;
   const challenge = req.headers[CHALLENGE_HEADER];
   if (!secret || typeof challenge !== 'string') return null;
-  if (!proofMatches(req.headers[PROOF_HEADER], hookProof(secret, challenge))) return null;
+  const expected = hookProof(secret, challenge, bodySha);
+  if (!proofMatches(req.headers[PROOF_HEADER], expected)) return null;
   // Checked after the proof, so only the real hook can use up a challenge.
   return ctx.challenges.fresh(challenge) ? challenge : null;
+}
+
+const HELLO = /^\/api\/hook-hello\?c=([a-f0-9]{64})$/;
+
+/**
+ * GET /api/hook-hello?c=<challenge>: the server proves it knows the secret before the hook
+ * sends any command, so whatever squats on the port after a crash learns nothing.
+ */
+export function handleHookHello(ctx: ApproveContext, req: IncomingMessage, res: ServerResponse) {
+  // Hooks are plain Node processes; a browser page always sends an Origin here.
+  if (req.headers.origin !== undefined || !ctx.hookSecret) {
+    return send(res, 403, { error: 'forbidden' });
+  }
+  const challenge = HELLO.exec(req.url ?? '')?.[1];
+  if (!challenge) return send(res, 400, { error: 'bad challenge' });
+  send(res, 200, { proof: helloProof(ctx.hookSecret, challenge) }, { 'cache-control': 'no-store' });
+}
+
+/**
+ * GET /api/approvals: the same checks as a decision (same-origin fetch, exact Origin, token),
+ * since it holds every pending command and nonce. The page itself gets them over its feed.
+ */
+export function handleApprovalsList(
+  ctx: ApproveContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+) {
+  const { origin, host } = req.headers;
+  if (!isSameOrigin(origin, host) || !isSameOriginFetch(req.headers)) {
+    return send(res, 403, { error: 'forbidden origin' });
+  }
+  if (!tokenMatches(ctx.token, req.headers['x-claude-room-token'])) {
+    return send(res, 403, { error: 'bad token' });
+  }
+  send(res, 200, ctx.broker.list(), { 'cache-control': 'no-store' });
 }
 
 export async function handlePermission(
@@ -100,14 +141,24 @@ export async function handlePermission(
   };
   if (req.headers.origin !== undefined) return refuse(403, 'forbidden origin');
   if (!isJson(req)) return refuse(415, 'expected application/json');
-  const challenge = hookChallenge(ctx, req);
-  if (!challenge) return refuse(403, 'not the claude-room hook');
-  if (!withinLimit(ctx, 'permission', res)) return void req.resume();
-  let raw: unknown;
+  if (!ctx.hookSecret || typeof req.headers[CHALLENGE_HEADER] !== 'string') {
+    return refuse(403, 'not the claude-room hook');
+  }
+  let text: string;
   try {
-    raw = await parseJsonBody(req, ctx.bodyLimit);
+    text = await readBody(req, ctx.bodyLimit);
   } catch (err) {
     return send(res, err instanceof BodyTooLarge ? 413 : 400, { error: 'invalid body' });
+  }
+  const bodySha = bodyDigest(text);
+  const challenge = hookChallenge(ctx, req, bodySha);
+  if (!challenge) return send(res, 403, { error: 'not the claude-room hook' });
+  if (!withinLimit(ctx, 'permission', res)) return;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text) as unknown;
+  } catch {
+    return send(res, 400, { error: 'invalid body' });
   }
   const parsed = HookPayloadSchema.safeParse(raw);
   const event = toRoomEvent(raw, ctx.now());
@@ -133,7 +184,7 @@ export async function handlePermission(
   res.on('close', () => request.cancel());
   const decision = await request.wait;
   if (!decision) return send(res, 204);
-  const proof = serverProof(ctx.hookSecret ?? '', challenge, decision, request.id);
+  const proof = serverProof(ctx.hookSecret ?? '', challenge, decision, request.id, bodySha);
   send(res, 200, { decision, id: request.id, proof });
 }
 

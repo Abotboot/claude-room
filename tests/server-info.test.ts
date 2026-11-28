@@ -20,7 +20,11 @@ describe('server.json (the secret the permission hook proves it knows)', () => {
   it('writes a fresh secret and the port, private to the user', () => {
     const secret = publishServerInfo(4799);
     const file = join(room, 'server.json');
-    expect(parseServerInfo(readFileSync(file, 'utf8'))).toEqual({ secret, port: 4799 });
+    expect(parseServerInfo(readFileSync(file, 'utf8'))).toEqual({
+      secret,
+      port: 4799,
+      pid: process.pid,
+    });
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(statSync(room).mode & 0o777).toBe(0o700);
     expect(publishServerInfo(4799)).not.toBe(secret);

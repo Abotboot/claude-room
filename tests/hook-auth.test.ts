@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bodyDigest,
   createChallengeGuard,
+  helloProof,
   hookProof,
   newChallenge,
   parseServerInfo,
@@ -10,38 +12,55 @@ import {
 
 const SECRET = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
+const BODY = bodyDigest('{"tool_name":"Bash","tool_input":{"command":"ls"}}');
+const OTHER_BODY = bodyDigest('{"tool_name":"Bash","tool_input":{"command":"rm -rf /"}}');
 
 describe('hook <-> server mutual authentication', () => {
-  it('makes fresh 32-byte challenges', () => {
+  it('makes fresh 32-byte challenges and sha256 body digests', () => {
     const c = newChallenge();
     expect(c).toMatch(/^[a-f0-9]{64}$/);
     expect(newChallenge()).not.toBe(c);
+    expect(BODY).toMatch(/^[a-f0-9]{64}$/);
+    expect(BODY).not.toBe(OTHER_BODY);
   });
 
-  it('proves the hook knows the secret, bound to its challenge', () => {
+  it('lets the server prove itself before the hook sends anything', () => {
     const c = newChallenge();
-    const p = hookProof(SECRET, c);
-    expect(p).toMatch(/^[a-f0-9]{64}$/);
-    expect(proofMatches(p, hookProof(SECRET, c))).toBe(true);
-    expect(proofMatches(p, hookProof(OTHER, c))).toBe(false);
-    expect(proofMatches(p, hookProof(SECRET, newChallenge()))).toBe(false);
+    const p = helloProof(SECRET, c);
+    expect(proofMatches(p, helloProof(SECRET, c))).toBe(true);
+    expect(proofMatches(p, helloProof(OTHER, c))).toBe(false);
+    expect(proofMatches(p, helloProof(SECRET, newChallenge()))).toBe(false);
   });
 
-  it('binds the server answer to the challenge, the decision and the request id', () => {
+  it('proves the hook knows the secret, bound to its challenge and the exact body', () => {
+    const c = newChallenge();
+    const p = hookProof(SECRET, c, BODY);
+    expect(p).toMatch(/^[a-f0-9]{64}$/);
+    expect(proofMatches(p, hookProof(SECRET, c, BODY))).toBe(true);
+    expect(proofMatches(p, hookProof(OTHER, c, BODY))).toBe(false);
+    expect(proofMatches(p, hookProof(SECRET, newChallenge(), BODY))).toBe(false);
+    expect(proofMatches(p, hookProof(SECRET, c, OTHER_BODY))).toBe(false);
+  });
+
+  it('binds the server answer to the challenge, decision, request id and body', () => {
     const c = newChallenge();
     const id = 'c'.repeat(32);
-    const p = serverProof(SECRET, c, 'allow', id);
-    expect(proofMatches(p, serverProof(SECRET, c, 'allow', id))).toBe(true);
-    expect(proofMatches(p, serverProof(SECRET, c, 'deny', id))).toBe(false);
-    expect(proofMatches(p, serverProof(SECRET, c, 'allow', 'd'.repeat(32)))).toBe(false);
-    expect(proofMatches(p, serverProof(OTHER, c, 'allow', id))).toBe(false);
-    // A hook proof can never pass for a server answer (different purpose tags).
-    expect(proofMatches(hookProof(SECRET, c), serverProof(SECRET, c, 'allow', id))).toBe(false);
+    const p = serverProof(SECRET, c, 'allow', id, BODY);
+    expect(proofMatches(p, serverProof(SECRET, c, 'allow', id, BODY))).toBe(true);
+    expect(proofMatches(p, serverProof(SECRET, c, 'deny', id, BODY))).toBe(false);
+    expect(proofMatches(p, serverProof(SECRET, c, 'allow', 'd'.repeat(32), BODY))).toBe(false);
+    expect(proofMatches(p, serverProof(SECRET, c, 'allow', id, OTHER_BODY))).toBe(false);
+    expect(proofMatches(p, serverProof(OTHER, c, 'allow', id, BODY))).toBe(false);
+    // Proofs for different purposes never pass for each other (different tags).
+    expect(
+      proofMatches(hookProof(SECRET, c, BODY), serverProof(SECRET, c, 'allow', id, BODY)),
+    ).toBe(false);
+    expect(proofMatches(helloProof(SECRET, c), hookProof(SECRET, c, BODY))).toBe(false);
   });
 
   it('compares proofs safely whatever they look like', () => {
     expect(proofMatches(undefined, 'a')).toBe(false);
-    expect(proofMatches('short', hookProof(SECRET, 'x'))).toBe(false);
+    expect(proofMatches('short', helloProof(SECRET, 'x'))).toBe(false);
     expect(proofMatches(['a'], 'a')).toBe(false);
   });
 
@@ -60,18 +79,15 @@ describe('hook <-> server mutual authentication', () => {
     expect(guard.fresh(b)).toBe(false);
   });
 
-  it('reads server.json defensively', () => {
-    expect(parseServerInfo(JSON.stringify({ secret: SECRET, port: 4799 }))).toEqual({
-      secret: SECRET,
-      port: 4799,
-    });
-    expect(parseServerInfo(JSON.stringify({ secret: SECRET }))).toEqual({
-      secret: SECRET,
-      port: null,
-    });
+  it('reads server.json defensively: secret, port and pid are all required', () => {
+    const ok = { secret: SECRET, port: 4799, pid: 123 };
+    expect(parseServerInfo(JSON.stringify(ok))).toEqual(ok);
+    expect(parseServerInfo(JSON.stringify({ secret: SECRET, port: 4799 }))).toBeNull();
+    expect(parseServerInfo(JSON.stringify({ secret: SECRET, pid: 1 }))).toBeNull();
+    expect(parseServerInfo(JSON.stringify({ ...ok, port: 99999 }))).toBeNull();
+    expect(parseServerInfo(JSON.stringify({ ...ok, pid: -1 }))).toBeNull();
+    expect(parseServerInfo(JSON.stringify({ ...ok, secret: 'short' }))).toBeNull();
     expect(parseServerInfo('not json')).toBeNull();
-    expect(parseServerInfo(JSON.stringify({ secret: 'short' }))).toBeNull();
-    expect(parseServerInfo(JSON.stringify({ secret: SECRET, port: 99999 }))?.port).toBeNull();
     expect(parseServerInfo('null')).toBeNull();
   });
 });

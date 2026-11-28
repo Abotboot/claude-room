@@ -1,14 +1,18 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
-/** The opt-in PermissionRequest hook, run exactly as Claude Code would run it. */
-const HOOK = 'dist/permission.mjs';
-const PORT = '4799';
 const CWD = '/work/e2e-approve';
+/** The e2e server's room dir (never the real home), where it wrote server.json. */
 const ROOM = join(process.env.CLAUDE_ROOM_E2E_HOME ?? '', '.claude-room');
 const AUDIT = join(ROOM, 'approvals.log');
+/**
+ * The opt-in PermissionRequest hook, installed into the room dir as `install
+ * --approve-from-screen` does and run exactly as Claude Code would run it: it finds
+ * server.json (secret, port, pid) next to itself, with no environment variables.
+ */
+const HOOK = join(ROOM, 'permission.mjs');
 
 interface HookRun {
   code: number | null;
@@ -17,14 +21,8 @@ interface HookRun {
 
 const runHook = (payload: Record<string, unknown>): Promise<HookRun> =>
   new Promise((resolve) => {
-    const child = spawn('node', [HOOK], {
-      env: {
-        ...process.env,
-        CLAUDE_ROOM_PORT: PORT,
-        // The e2e server's room dir (never the real home): the hook reads server.json there.
-        CLAUDE_ROOM_HOME: ROOM,
-      },
-    });
+    if (!existsSync(HOOK)) copyFileSync('dist/permission.mjs', HOOK);
+    const child = spawn('node', [HOOK]);
     let stdout = '';
     child.stdout.on('data', (c) => (stdout += c));
     child.on('exit', (code) => resolve({ code, stdout }));
