@@ -134,7 +134,6 @@ async function boot(): Promise<void> {
   const costToday = new CostToday();
   let costTodayUsd: number | null = null;
   new StatsPanel(document.getElementById('stats-toggle') as HTMLElement, () => costTodayUsd);
-  new CanvasRecorder(app.canvas, document.getElementById('record-toggle') as HTMLButtonElement);
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
   // Replay owns the scene while active; the live feed is remembered and restored on exit.
@@ -175,6 +174,12 @@ async function boot(): Promise<void> {
       showState(liveState);
     },
   });
+  const recorder = new CanvasRecorder(
+    app,
+    document.getElementById('record-toggle') as HTMLButtonElement,
+    document.getElementById('record-format') as HTMLButtonElement,
+    () => replay,
+  );
 
   const demo = params.has('demo');
   const applyConfig = (config: RoomConfig) => {
@@ -228,6 +233,7 @@ async function boot(): Promise<void> {
     director.update(t.deltaMS);
     sound?.tick(() => director.snapshot());
     replay.frame(t.deltaMS);
+    recorder.refresh();
   });
 }
 

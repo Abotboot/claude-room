@@ -146,8 +146,13 @@ Press **Replay** (or open `http://localhost:4777/?replay`) to scrub through the 
 ### Day stats and recording
 
 **Stats** opens today's wall: files changed, tests passed and failed, commits, estimated cost,
-boss visits, average wait, the busiest agent and activity by hour. **Record 10s** saves a WebM
-clip of the office.
+boss visits, average wait, the busiest agent and activity by hour.
+
+**Record 10s** saves a clip of the office. The button next to it switches between **WebM**
+video and **GIF** (480 px wide, easy to drop into a chat or a pull request). To record an
+earlier moment, open **Replay**, move the timeline to where you want to start, pick a speed
+and press **Record replay**: it records what plays until you click again or the replay stops
+(up to 60 s of WebM or 20 s of GIF).
 
 <p align="center"><img src="docs/screenshots/stats.png" alt="Today's stats: files changed, tests, commits, cost, boss visits and an hourly heatmap" width="720"></p>
 

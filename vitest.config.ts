@@ -32,6 +32,7 @@ export default defineConfig({
         'web/src/scene/links.ts',
         'web/src/scene/bubbleLayout.ts',
         'web/src/stats/record.ts',
+        'web/src/stats/gif.ts',
         'web/src/ui/phone.ts',
         'tools/**/*.ts',
       ],

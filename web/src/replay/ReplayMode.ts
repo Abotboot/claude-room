@@ -44,6 +44,11 @@ export class ReplayMode {
   private lastLogIndex = -1;
   active = false;
 
+  /** Whether the replay clock is running (for the recorder). */
+  get playing(): boolean {
+    return this.active && (this.clock?.playing ?? false);
+  }
+
   constructor(private readonly view: ReplayView) {
     $('replay-toggle').addEventListener('click', () => void this.toggle());
     $('replay-play').addEventListener('click', () => this.change(togglePlay));
