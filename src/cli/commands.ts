@@ -6,6 +6,7 @@ import { openEventStore } from '../server/store/open';
 import type { EventStore } from '../server/store/types';
 import { addHooks, buildCommand, hasHooks, HOOK_EVENTS, removeHooks } from './hooks-config';
 import {
+  configPath,
   emitterPath,
   globalSettingsPath,
   projectSettingsPath,
@@ -119,6 +120,7 @@ export async function start(f: Flags, version: string): Promise<void> {
       version,
       transcripts: { root: projectsDir() },
       store,
+      configFile: configPath(),
     });
     console.log(`\n  ${bold('Claude Room')} is open at ${green(url)}`);
     console.log(

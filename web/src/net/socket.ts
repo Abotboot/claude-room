@@ -1,3 +1,4 @@
+import { parseConfig, type RoomConfig } from '../../../src/shared/config';
 import type { LogEntry } from '../../../src/shared/log';
 import type { Note } from '../../../src/shared/notes';
 import type { RoomState } from '../../../src/shared/state';
@@ -7,13 +8,15 @@ export interface FeedHandlers {
   onLog(entries: LogEntry[]): void;
   onNote(note: Note): void;
   onStatus(status: 'live' | 'connecting' | 'offline'): void;
+  onConfig(config: RoomConfig): void;
 }
 
 type Message =
-  | { type: 'hello'; state: RoomState; log: LogEntry[] }
+  | { type: 'hello'; state: RoomState; log: LogEntry[]; config?: unknown }
   | { type: 'state'; state: RoomState }
   | { type: 'event'; entry: LogEntry }
-  | { type: 'note'; note: Note };
+  | { type: 'note'; note: Note }
+  | { type: 'config'; config: unknown };
 
 /** WebSocket feed with automatic reconnect (backoff up to 5s). */
 export function connectLive(handlers: FeedHandlers): () => void {
@@ -36,6 +39,10 @@ export function connectLive(handlers: FeedHandlers): () => void {
         msg = JSON.parse(String(m.data)) as Message;
       } catch {
         return;
+      }
+      if (msg.type === 'hello' || msg.type === 'config') {
+        const config = parseConfig(msg.config);
+        if (config) handlers.onConfig(config);
       }
       if (msg.type === 'hello') {
         handlers.onState(msg.state);

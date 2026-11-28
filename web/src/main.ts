@@ -1,9 +1,11 @@
 import { Application, Container } from 'pixi.js';
 import { SoundBoard } from './audio/SoundBoard';
+import type { RoomConfig } from '../../src/shared/config';
 import type { LogEntry } from '../../src/shared/log';
 import { privateLog, privateState } from '../../src/shared/privacy';
 import type { RoomState } from '../../src/shared/state';
 import { MonitorModal } from './monitor/MonitorModal';
+import { putConfig } from './net/config';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
@@ -24,6 +26,7 @@ import { bindFxToggle } from './ui/fxToggle';
 import { bindPrivacyToggle } from './ui/privacy';
 import { loadRoom, saveRoom } from './ui/room-choice';
 import { RoomPicker } from './ui/rooms';
+import { SettingsPanel } from './ui/settings';
 import { Sidebar } from './ui/sidebar';
 import { Selection, taskAgent, wallAgent } from './ui/selection';
 import { bindSoundControls } from './ui/soundControls';
@@ -158,6 +161,18 @@ async function boot(): Promise<void> {
     },
   });
 
+  const demo = params.has('demo');
+  const applyConfig = (config: RoomConfig) => {
+    director.setConfig(config);
+    sidebar.setConfig(config);
+    settings.setConfig(config);
+  };
+  // The demo has no server to save to: changes only apply to this tab.
+  const save = demo
+    ? (config: RoomConfig) => Promise.resolve(config).then((c) => (applyConfig(c), c))
+    : putConfig;
+  const settings = new SettingsPanel(save);
+
   const handlers: FeedHandlers = {
     onState: (s) => {
       liveState = s;
@@ -165,6 +180,7 @@ async function boot(): Promise<void> {
       sidebar.setCostToday(costTodayUsd);
       sound?.onState(s);
       notifier.setState(s);
+      settings.setState(s);
       if (!replay.active) showState(s);
     },
     onLog: (entries) => {
@@ -174,6 +190,7 @@ async function boot(): Promise<void> {
       sidebar.addLog(viewLog(entries));
     },
     onNote: (note) => director.sendNote(note),
+    onConfig: applyConfig,
     onStatus: (s) => sidebar.setStatus(s),
   };
 
@@ -185,7 +202,7 @@ async function boot(): Promise<void> {
       __claudeRoom: { chars: () => director.snapshot(), frames: () => frames },
     });
   }
-  if (params.has('demo')) startDemo(handlers);
+  if (demo) startDemo(handlers);
   else connectLive(handlers);
   if (params.has('replay')) void replay.enter();
 

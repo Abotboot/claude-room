@@ -1,22 +1,23 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { emptyConfig, type RoomConfig } from '../shared/config';
 import { toRoomEvent, transcriptRef, type RoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
 import { applyMeta, createRoom, reduce, tick } from '../shared/reducer';
 import { redactEvent, redactMeta } from '../shared/redact';
 import { noteFor, type Note } from '../shared/notes';
 import type { RoomState } from '../shared/state';
+import { handleConfigPut } from './config-api';
+import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
+import { isLocalHost, isLocalOrigin, readJson, send } from './http';
 import { serveStatic } from './static';
 import { createTranscriptTailer, type TranscriptTailer } from './transcript-tailer';
 import type { EventStore } from './store/types';
 
 export const DEFAULT_PORT = 4777;
 const LOG_LIMIT = 200;
-const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
-const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
-
 export interface RoomServerOptions {
   port?: number;
   host?: string;
@@ -29,53 +30,31 @@ export interface RoomServerOptions {
   transcripts?: { root: string; debounceMs?: number } | null;
   /** Where accepted events are persisted for replay. The caller owns opening/closing it. */
   store?: EventStore | null;
+  /** Where per-project character settings are saved; null/undefined keeps them in memory. */
+  configFile?: string | null;
 }
 
 export interface RoomServer {
   readonly port: number;
   getState(): RoomState;
+  getConfig(): RoomConfig;
   close(): Promise<void>;
 }
 
 export type ServerMessage =
-  | { type: 'hello'; state: RoomState; log: LogEntry[] }
+  | { type: 'hello'; state: RoomState; log: LogEntry[]; config: RoomConfig }
   | { type: 'state'; state: RoomState }
   | { type: 'event'; entry: LogEntry }
-  | { type: 'note'; note: Note };
-
-class BodyTooLarge extends Error {}
-
-function readBody(req: IncomingMessage, limit: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks: Buffer[] = [];
-    req.on('data', (c: Buffer) => {
-      size += c.length;
-      if (size > limit) {
-        reject(new BodyTooLarge());
-        req.resume();
-        return;
-      }
-      chunks.push(c);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
-  });
-}
-
-const send = (res: ServerResponse, status: number, body?: unknown) => {
-  if (body === undefined) {
-    res.writeHead(status).end();
-    return;
-  }
-  res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
-};
+  | { type: 'note'; note: Note }
+  | { type: 'config'; config: RoomConfig };
 
 export async function startServer(opts: RoomServerOptions = {}): Promise<RoomServer> {
   const now = opts.now ?? Date.now;
   const limit = opts.maxBodyBytes ?? 1_000_000;
   let state = createRoom();
   let log: LogEntry[] = [];
+  const configFile = opts.configFile ?? null;
+  let config = configFile ? loadConfig(configFile) : emptyConfig();
   const clients = new Set<WebSocket>();
   const store = opts.store ?? null;
   let storeWarned = false;
@@ -119,12 +98,9 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     : null;
 
   async function handleEvent(req: IncomingMessage, res: ServerResponse) {
-    let raw: unknown;
-    try {
-      raw = JSON.parse(await readBody(req, limit));
-    } catch (err) {
-      return send(res, err instanceof BodyTooLarge ? 413 : 400, { error: 'invalid body' });
-    }
+    const body = await readJson(req, res, limit);
+    if (!body) return;
+    const raw = body.value;
     const parsed = toRoomEvent(raw, now());
     if (!parsed) return send(res, 400, { error: 'not a Claude Code hook payload' });
     // Labels are already redacted while being built; this is the last line of defense before broadcast.
@@ -143,19 +119,25 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     send(res, 204);
   }
 
+  const applyConfig = (next: RoomConfig) => {
+    if (configFile) saveConfig(configFile, next);
+    config = next;
+    broadcast({ type: 'config', config });
+  };
+
   const server = createServer((req, res) => {
-    if (!LOCAL_HOST.test(req.headers.host ?? ''))
-      return send(res, 403, { error: 'forbidden host' });
+    if (!isLocalHost(req)) return send(res, 403, { error: 'forbidden host' });
     const url = req.url ?? '/';
-    if (req.method === 'POST' && url === '/event') {
-      handleEvent(req, res).catch(() => send(res, 500, { error: 'internal error' }));
-      return;
-    }
+    const fail = () => send(res, 500, { error: 'internal error' });
+    if (req.method === 'POST' && url === '/event') return void handleEvent(req, res).catch(fail);
+    if (req.method === 'PUT' && url === '/api/config')
+      return void handleConfigPut(req, res, applyConfig).catch(fail);
     if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
     if (url === '/health') {
       return send(res, 200, { ok: true, name: 'claude-room', version: opts.version ?? 'dev' });
     }
     if (url === '/api/state') return send(res, 200, state);
+    if (url === '/api/config') return send(res, 200, config);
     if (url === '/api/events' || url.startsWith('/api/events?')) {
       try {
         return handleEvents(new URL(url, 'http://localhost'), res);
@@ -169,17 +151,14 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
 
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', (req, socket, head) => {
-    const origin = req.headers.origin;
-    const okHost = LOCAL_HOST.test(req.headers.host ?? '');
-    const okOrigin = !origin || LOCAL_ORIGIN.test(origin);
-    if (!req.url?.startsWith('/ws') || !okHost || !okOrigin) {
+    if (!req.url?.startsWith('/ws') || !isLocalHost(req) || !isLocalOrigin(req)) {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
       clients.add(ws);
       ws.on('close', () => clients.delete(ws));
-      ws.send(JSON.stringify({ type: 'hello', state, log } satisfies ServerMessage));
+      ws.send(JSON.stringify({ type: 'hello', state, log, config } satisfies ServerMessage));
     });
   });
 
@@ -194,6 +173,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   return {
     port: (server.address() as AddressInfo).port,
     getState: () => state,
+    getConfig: () => config,
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(timer);

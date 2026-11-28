@@ -1,11 +1,14 @@
 import { Container } from 'pixi.js';
+import { emptyConfig, resolveLook, type Look, type RoomConfig } from '../../../src/shared/config';
+import { hatFor } from '../../../src/shared/models';
 import type { Note } from '../../../src/shared/notes';
-import type { RoomState } from '../../../src/shared/state';
+import type { Agent, RoomState } from '../../../src/shared/state';
 import { Character } from './Character';
 import { childrenOf } from './links';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
 import type { Office } from './Office';
 import { FxDirector } from './FxDirector';
+import { SHIRTS, pickBy } from './palette';
 import { findPath } from './pathfinding';
 import type { SpriteSet } from './sprites';
 import { assignTargets, type Target } from './targets';
@@ -22,6 +25,7 @@ export class Director {
   private desired = new Map<string, Target>();
   private readonly grid = walkableGrid(LAYOUT);
   private state: RoomState | null = null;
+  private config: RoomConfig = emptyConfig();
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
   private energyVisible = true;
@@ -60,7 +64,12 @@ export class Director {
       let char = this.chars.get(agent.id);
       if (!char) {
         const target = this.firstSync ? this.desired.get(agent.id) : undefined;
-        char = new Character(agent, target?.point ?? LAYOUT.door, this.sprites);
+        char = new Character(
+          agent,
+          target?.point ?? LAYOUT.door,
+          this.sprites,
+          this.lookFor(agent),
+        );
         if (target) {
           this.committed.set(agent.id, target);
           char.pose = target.pose;
@@ -79,6 +88,7 @@ export class Director {
         this.bubbles.addChild(char.bubble);
       }
       char.setInfo(agent);
+      char.setLook(this.lookFor(agent));
       char.setGhost(guests.has(agent.id));
     }
     for (const [id, char] of this.chars) if (!(id in state.agents)) char.fadeOut();
@@ -107,6 +117,24 @@ export class Director {
     this.committed.clear();
     this.desired = new Map();
     this.firstSync = true;
+  }
+
+  /** Character editor settings changed: restyle everyone in place. */
+  setConfig(config: RoomConfig): void {
+    this.config = config;
+    const agents = this.state?.agents ?? {};
+    for (const [id, char] of this.chars) {
+      const agent = agents[id];
+      if (agent) char.setLook(this.lookFor(agent));
+    }
+  }
+
+  private lookFor(agent: Agent): Look {
+    // The model hat is the default; the editor's hat override (incl. 'none') wins.
+    return resolveLook(this.config, agent.project, {
+      shirt: pickBy(SHIRTS, agent.project),
+      hat: agent.parentId === null ? hatFor(agent.model) : null,
+    });
   }
 
   update(dtMs: number): void {
