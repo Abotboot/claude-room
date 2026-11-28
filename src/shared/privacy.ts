@@ -23,9 +23,10 @@ const KIND_LABEL: Record<ActivityKind, string> = {
 export const privateActivityLabel = (kind: ActivityKind): string => KIND_LABEL[kind];
 
 function privateAgent(a: Agent): Agent {
-  if (!a.activity && a.question === null) return a;
+  if (!a.activity && a.question === null && !a.effect?.label) return a;
   return {
     ...a,
+    effect: a.effect?.label ? { ...a.effect, label: null } : a.effect,
     activity: a.activity ? { ...a.activity, label: privateActivityLabel(a.activity.kind) } : null,
     question: a.question === null ? null : PRIVATE_QUESTION,
   };

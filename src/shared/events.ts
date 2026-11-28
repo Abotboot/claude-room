@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { effectFor, type RoomEffect, type ToolPhase } from './celebrations';
 import { baseName, describeTool, truncate, type Activity } from './labels';
 
 /** Loose schema: Claude Code adds fields over time, so we only require what we use. */
@@ -44,6 +45,8 @@ export interface RoomEvent {
   readonly project: string;
   readonly activity: Activity | null;
   readonly message: string | null;
+  /** Celebration or courier to show for this event (see celebrations.ts). */
+  readonly effect: RoomEffect | null;
   readonly at: number;
 }
 
@@ -89,6 +92,17 @@ function messageOf(kind: RoomEventKind, p: HookPayload, activity: Activity | nul
   return `Can I ${verb}: ${activity.label}?`;
 }
 
+const PHASE: Partial<Record<RoomEventKind, ToolPhase>> = {
+  tool_start: 'start',
+  tool_end: 'end',
+  tool_fail: 'fail',
+};
+
+function effectOf(kind: RoomEventKind, p: HookPayload): RoomEffect | null {
+  const phase = PHASE[kind];
+  return phase && p.tool_name ? effectFor(phase, p.tool_name, p.tool_input) : null;
+}
+
 /** Which transcript a hook payload points at. The path is untrusted: the reader must guard it. */
 export function transcriptRef(raw: unknown): { sessionId: string; path: string } | null {
   const parsed = HookPayloadSchema.safeParse(raw);
@@ -113,6 +127,7 @@ export function toRoomEvent(raw: unknown, now: number): RoomEvent | null {
     project: cwd ? baseName(cwd) : 'unknown',
     activity,
     message: messageOf(kind, p, activity),
+    effect: effectOf(kind, p),
     at: now,
   };
 }

@@ -1,8 +1,16 @@
+import type { EffectKind } from './celebrations';
 import type { Activity } from './labels';
 import type { TodoItem } from './transcript';
 import type { AgentUsage } from './transcript-meta';
 
 export type AgentStatus = 'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving';
+
+/** The latest celebration or courier for an agent; `at` tells the client when it happened. */
+export interface AgentEffect {
+  readonly kind: EffectKind;
+  readonly label: string | null;
+  readonly at: number;
+}
 
 export interface Agent {
   readonly id: string;
@@ -23,6 +31,7 @@ export interface Agent {
   readonly model: string | null;
   readonly usage: AgentUsage | null;
   readonly todos: readonly TodoItem[];
+  readonly effect: AgentEffect | null;
 }
 
 export interface RoomState {
