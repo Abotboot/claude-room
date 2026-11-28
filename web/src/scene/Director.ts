@@ -61,6 +61,25 @@ export class Director {
     this.updateMonitors();
   }
 
+  /** Read-only view of every character, used by the end-to-end tests (`?test`). */
+  snapshot(): Array<{
+    id: string;
+    x: number;
+    y: number;
+    walking: boolean;
+    pose: string;
+    seated: boolean;
+  }> {
+    return [...this.chars.values()].map((c) => ({
+      id: c.agentId,
+      x: Math.round(c.x),
+      y: Math.round(c.y),
+      walking: c.walking,
+      pose: c.pose,
+      seated: c.seated,
+    }));
+  }
+
   private steer(id: string, char: Character): void {
     const want = this.desired.get(id);
     if (!want) return;

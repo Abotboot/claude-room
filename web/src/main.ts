@@ -59,7 +59,16 @@ async function boot(): Promise<void> {
     onStatus: (s) => sidebar.setStatus(s),
   };
 
-  if (new URLSearchParams(location.search).has('demo')) startDemo(handlers);
+  const params = new URLSearchParams(location.search);
+  if (params.has('test')) {
+    // Read-only hook for the end-to-end tests; exposes positions and frame timing only.
+    let frames = 0;
+    app.ticker.add(() => void frames++);
+    Object.assign(window, {
+      __claudeRoom: { chars: () => director.snapshot(), frames: () => frames },
+    });
+  }
+  if (params.has('demo')) startDemo(handlers);
   else connectLive(handlers);
 
   app.ticker.add((t) => {
