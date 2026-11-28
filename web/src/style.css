@@ -198,6 +198,8 @@ button {
   box-shadow: 3px 3px 0 var(--ink);
   padding: 12px 14px 14px;
   font-family: var(--pixel);
+  max-height: calc(100% - 72px);
+  overflow: auto;
   z-index: 5;
 }
 .settings header {
@@ -902,4 +904,47 @@ body.compact {
 }
 .compact-empty {
   color: var(--muted);
+}
+
+/* Settings: the General section above the character editor. */
+.settings-general {
+  border-bottom: 1px dashed rgba(42, 29, 26, 0.35);
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+}
+.settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.settings .switch {
+  min-width: 52px;
+  font-family: var(--pixel);
+  font-size: 12px;
+  padding: 2px 10px;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+.settings .switch[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--cream);
+}
+.settings-hint {
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #7a5a44;
+}
+.settings-sub {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.chip.cost.over {
+  border-color: var(--bad);
+  color: var(--bad);
 }

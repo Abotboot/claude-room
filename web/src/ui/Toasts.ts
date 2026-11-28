@@ -22,14 +22,19 @@ export class Toasts {
     for (const t of r.toasts) this.show(t.agentId, t.text);
   }
 
-  private show(agentId: string, text: string): void {
+  /** A plain note (no agent to pick), e.g. the cost limit warning. */
+  note(text: string): void {
+    this.show(null, text);
+  }
+
+  private show(agentId: string | null, text: string): void {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'toast';
     el.textContent = text;
-    el.title = 'Show this agent';
+    el.title = agentId ? 'Show this agent' : 'Dismiss';
     el.addEventListener('click', () => {
-      this.onPick(agentId);
+      if (agentId) this.onPick(agentId);
       el.remove();
     });
     this.box.append(el);

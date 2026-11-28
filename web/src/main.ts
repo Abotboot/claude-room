@@ -35,6 +35,7 @@ import { bindPrivacyToggle } from './ui/privacy';
 import { Toasts } from './ui/Toasts';
 import { RoomDecor } from './scene/RoomDecor';
 import { CompactWindow } from './ui/CompactWindow';
+import { GeneralSettings } from './ui/GeneralSettings';
 import { loadRoom, saveRoom } from './ui/room-choice';
 import { RoomPicker } from './ui/rooms';
 import { SettingsPanel } from './ui/settings';
@@ -123,6 +124,7 @@ async function boot(): Promise<void> {
   const toasts = new Toasts(document.getElementById('toasts') as HTMLElement, (id) =>
     selection.set(id),
   );
+  const general = new GeneralSettings((text) => toasts.note(text));
   const tasks = new TasksPanel();
   const showTasks = () => {
     if (!latest || !roomState) return;
@@ -221,6 +223,7 @@ async function boot(): Promise<void> {
       liveState = s;
       costTodayUsd = costToday.update(s);
       sidebar.setCostToday(costTodayUsd);
+      general.setCost(costTodayUsd);
       sound?.onState(s);
       notifier.setState(s);
       toasts.update(s, privacy || phone.forcePrivacy);

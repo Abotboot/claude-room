@@ -161,6 +161,13 @@ and press **Record replay**: it records what plays until you click again or the 
 The gear button gives each project a display name, a shirt color and a hat. Settings are saved
 in `~/.claude-room/config.json`, so every open tab shows the same office.
 
+The same panel has sound and privacy switches and an optional **daily cost limit**: when
+today's estimated cost passes it, the cost chip turns red and you get one note that day. The
+limit is remembered in this browser.
+
+**Mini** (Chrome and Edge) opens a small always-on-top window with only the boss queue and the
+counters, for when the office tab is hidden behind other windows.
+
 ### Privacy, kiosk and stream overlay
 
 - **Privacy mode** (press `P` or the **Privacy** button) hides file names, commands and
