@@ -14,7 +14,10 @@ const chars = (page: Page): Promise<CharView[]> =>
   );
 
 /** Polls the scene until `pred` holds for some frame, recording poses seen meanwhile. */
-async function waitFor(page: Page, pred: (c: CharView[]) => boolean, ms = 12_000) {
+/** CI renders without a GPU at a few frames a second, so walks there take a few times longer. */
+const SLOW = process.env.CI ? 3 : 1;
+
+async function waitFor(page: Page, pred: (c: CharView[]) => boolean, ms = 12_000 * SLOW) {
   const until = Date.now() + ms;
   while (Date.now() < until) {
     const c = await chars(page);
@@ -28,12 +31,21 @@ test('a junior fetches its brief from the senior and brings the report back', as
   page,
   request,
 }) => {
+  test.setTimeout(60_000 * SLOW);
   const post = (data: Record<string, unknown>) =>
     request.post('/event', { data: { session_id: 'h1', cwd: '/work/shop', ...data } });
   await page.goto('/?test');
   await expect(page.locator('#status')).toHaveText('live');
-  // Earlier specs' agents leave a few seconds after their sessions end; wait for free desks.
-  await waitFor(page, (c) => c.length === 0, 20_000);
+  // Earlier specs' agents leave a few seconds after their sessions end. Desks are given out by
+  // the server, so wait until it has nobody left (people may still be walking out on screen).
+  await expect
+    .poll(
+      async () =>
+        Object.keys(((await (await request.get('/api/state')).json()) as { agents: object }).agents)
+          .length,
+      { timeout: 30_000 },
+    )
+    .toBe(0);
   await post({ hook_event_name: 'SessionStart' });
   await post({ hook_event_name: 'UserPromptSubmit', prompt: 'go' });
   // Seated at its desk, not just standing at the door where it appears.
@@ -57,6 +69,6 @@ test('a junior fetches its brief from the senior and brings the report back', as
   expect(Math.hypot(jr2.x - senior.x, jr2.y - senior.y)).toBeLessThan(60);
 
   // Then it leaves and is gone.
-  await waitFor(page, (c) => !c.some((x) => x.id.includes('jr1')), 20_000);
+  await waitFor(page, (c) => !c.some((x) => x.id.includes('jr1')), 20_000 * SLOW);
   await post({ hook_event_name: 'SessionEnd' });
 });
