@@ -14,6 +14,8 @@ import { C } from './scene/palette';
 import { ALL_ROOMS, resolveRoom, roomSummaries, roomView, type RoomView } from './scene/rooms';
 import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
+import { CanvasRecorder } from './stats/Recorder';
+import { StatsPanel } from './stats/StatsPanel';
 import { WaitNotifier } from './ui/bell';
 import { CostToday } from './ui/costToday';
 import { applyViewMode } from './ui/kiosk';
@@ -111,6 +113,9 @@ async function boot(): Promise<void> {
   bindMetersToggle((on) => director.setEnergyVisible(on));
   const rooms = createRooms(director, sidebar);
   const costToday = new CostToday();
+  let costTodayUsd: number | null = null;
+  new StatsPanel(document.getElementById('stats-toggle') as HTMLElement, () => costTodayUsd);
+  new CanvasRecorder(app.canvas, document.getElementById('record-toggle') as HTMLButtonElement);
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
   // Replay owns the scene while active; the live feed is remembered and restored on exit.
@@ -156,7 +161,8 @@ async function boot(): Promise<void> {
   const handlers: FeedHandlers = {
     onState: (s) => {
       liveState = s;
-      sidebar.setCostToday(costToday.update(s));
+      costTodayUsd = costToday.update(s);
+      sidebar.setCostToday(costTodayUsd);
       sound?.onState(s);
       notifier.setState(s);
       if (!replay.active) showState(s);
