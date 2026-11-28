@@ -6,7 +6,7 @@ import type { Character } from './Character';
 import { Courier } from './Courier';
 import { Flicker } from './Flicker';
 import { dayKey, flickerOnArrival, pizzaDue } from './rare';
-import { canDispatchCourier, courierStop, freshEffects } from './fx';
+import { canDispatchCourier, courierStop, freshEffects, queueDelivery } from './fx';
 import { LAYOUT, tileCenter, toTile, type Point } from './layout';
 import { findPath } from './pathfinding';
 import type { SpriteSet } from './sprites';
@@ -42,6 +42,8 @@ export class FxDirector {
   readonly layer = new Celebrations();
   private seen = new Map<string, number>();
   private readonly couriers = new Map<string, Courier>();
+  /** Deliveries waiting until the agent's current courier has left. */
+  private queued = new Map<string, string[]>();
   private todosOf = new Map<string, readonly Todo[]>();
   private enabled = true;
   /** Power flicker overlay; add it to the scene above the actors. */
@@ -64,6 +66,7 @@ export class FxDirector {
 
   /** Remove everything on screen now (effects off, or the view switched to another room). */
   clear(): void {
+    this.queued.clear();
     this.layer.clear();
     for (const c of this.couriers.values()) c.destroy({ children: true });
     this.couriers.clear();
@@ -112,6 +115,12 @@ export class FxDirector {
       if (c.update(dtMs)) continue;
       c.destroy({ children: true });
       this.couriers.delete(id);
+      // The next queued delivery for this agent comes now.
+      const [next, ...rest] = this.queued.get(id) ?? [];
+      if (rest.length > 0) this.queued.set(id, rest);
+      else this.queued.delete(id);
+      const spot = spotOf(id);
+      if (next && spot && this.enabled) this.dispatch(id, next, spot);
     }
   }
 
@@ -160,9 +169,15 @@ export class FxDirector {
       case 'push':
         this.layer.rocket();
         return;
-      case 'courier':
-        this.dispatch(agentId, effect.label, spot);
+      case 'courier': {
+        const current = this.couriers.get(agentId);
+        const label = effect.label ?? 'mcp';
+        if (!current) return this.dispatch(agentId, label, spot);
+        // Already on the way with this service: one more package. Otherwise, come again after.
+        if (current.phase === 'in' && current.service === label) current.addPackage();
+        else this.queued.set(agentId, queueDelivery(this.queued.get(agentId) ?? [], label));
         return;
+      }
     }
   }
 

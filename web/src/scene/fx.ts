@@ -245,3 +245,16 @@ export const FX_KEY = 'claude-room.fx';
 
 /** Celebrations are on unless the viewer switched them off. Storage content is untrusted. */
 export const parseFxPref = (raw: string | null): boolean => raw !== '0';
+
+/** Deliveries waiting for an agent's current courier to leave. */
+export const COURIER_QUEUE_MAX = 3;
+
+/** Adds a delivery to an agent's queue; a repeat of the last one merges, the queue stays short. */
+export function queueDelivery(queue: readonly string[], label: string): string[] {
+  if (queue[queue.length - 1] === label || queue.length >= COURIER_QUEUE_MAX) return [...queue];
+  return [...queue, label];
+}
+
+/** "linear ×4" when one courier carries several calls to the same service. */
+export const packageLabel = (label: string, count: number): string =>
+  count > 1 ? `${label} ×${count}` : label;

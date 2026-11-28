@@ -7,7 +7,7 @@ import { cut, type SpriteSet } from './sprites';
 import type { Theme } from './office-look';
 
 export type { Theme };
-type MonitorMode = 'off' | 'idle' | 'code';
+import type { MonitorMode } from './screen-mode';
 
 /** Painted office background plus the few things that move: monitors, LEDs, steam, desk fronts. */
 export class Office extends Container {
@@ -153,6 +153,15 @@ export class Office extends Container {
       .fill(mode === 'off' ? C.screenOff : C.screenOn);
     if (mode === 'off') {
       g.rect(w / 2 - 3, h / 2 - 3, 6, 6).fill(C.screenDot);
+      return;
+    }
+    if (mode === 'away') {
+      // Screensaver: a dark screen with one small dot drifting slowly, so it reads as "nobody here".
+      g.clear().rect(0, 0, w, h).fill(C.screenOff);
+      const t = this.elapsed / 1000 + deskIndex * 3.7;
+      const x = 4 + ((Math.sin(t * 0.7) + 1) / 2) * (w - 12);
+      const y = 4 + ((Math.sin(t * 0.45 + 1.3) + 1) / 2) * (h - 12);
+      g.rect(Math.round(x), Math.round(y), 4, 4).fill(C.code[deskIndex % C.code.length] as number);
       return;
     }
     const scroll = Math.floor(this.elapsed / (mode === 'code' ? 160 : 900)) + deskIndex * 7;

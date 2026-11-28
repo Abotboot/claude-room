@@ -99,12 +99,14 @@ async function capture(browser) {
   await shot(page, 'office');
   say('  office.png');
 
-  // 2. Night lighting.
-  await page.locator('button[data-theme="night"]').click();
-  await page.waitForTimeout(600);
-  await shot(page, 'night');
+  // 2. Night, morning and day lighting.
+  for (const theme of ['night', 'morning', 'day']) {
+    await page.locator(`button[data-theme="${theme}"]`).click();
+    await page.waitForTimeout(800);
+    await shot(page, theme);
+    say(`  ${theme}.png`);
+  }
   await page.locator('button[data-theme="evening"]').click();
-  say('  night.png');
 
   // 3. Privacy mode.
   await page.keyboard.press('p');
@@ -128,21 +130,48 @@ async function capture(browser) {
     say('  monitor.png');
   } else say('  (skipped monitor.png: everyone was walking)');
 
-  // 5. Character editor.
+  // 5. Desk zoom: click the monitor of a seated agent's desk (left of the chair).
+  const desk = await page.evaluate(() => {
+    const h = globalThis.__claudeRoom;
+    const c = h.chars().find((x) => x.seated && !x.walking);
+    return c ? { cam: h.camera(), x: c.x - 70, y: c.y + 4 } : null;
+  });
+  if (desk) {
+    const box = await page.locator('#canvas canvas').boundingBox();
+    await page.mouse.click(
+      box.x + desk.cam.x + desk.x * desk.cam.scale,
+      box.y + desk.cam.y + desk.y * desk.cam.scale,
+    );
+    await page.waitForTimeout(1500);
+    await shot(page, 'desk-zoom');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(800);
+    say('  desk-zoom.png');
+  } else say('  (skipped desk-zoom.png: nobody was seated)');
+
+  // 6. Character editor.
   await page.locator('#settings-toggle').click();
   await page.waitForTimeout(500);
   await shot(page, 'characters');
   say('  characters.png');
   await page.close();
 
-  // 6. Kiosk mode.
+  // 7. Daylight with autumn and the visitors (cat, pigeon, window cleaner).
+  const visit = await demoPage(browser, '&visitors');
+  await visit.locator('button[data-theme="day"]').click();
+  await visit.waitForTimeout(14_000);
+  await shot(visit, 'visitors');
+  await visit.close();
+  say('  visitors.png');
+
+  // 8. Kiosk mode.
   const kiosk = await demoPage(browser, '&kiosk=1');
   await kiosk.waitForTimeout(9000);
   await shot(kiosk, 'kiosk');
   await kiosk.close();
   say('  kiosk.png');
 
-  // 7. Phone layout preview.
+  // 9. Phone layout preview.
   const phone = await demoPage(browser, '&phone=1', { width: 390, height: 844 });
   await phone.waitForTimeout(9000);
   await shot(phone, 'phone');
@@ -199,14 +228,18 @@ async function captureLive(browser) {
   await page.locator('#status').filter({ hasText: 'live' }).waitFor();
   await page.waitForTimeout(4000);
 
-  // 8. Day stats wall from the server's event history.
+  // 10. Day stats wall from the server's event history, then its achievements.
   await page.locator('#stats-toggle').click();
   await page.waitForTimeout(1200);
   await shot(page, 'stats');
-  await page.keyboard.press('Escape');
   say('  stats.png');
+  await page.locator('.badges').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.locator('.stats').screenshot({ path: join(OUT, 'achievements.png') });
+  await page.keyboard.press('Escape');
+  say('  achievements.png');
 
-  // 9. Replay timeline, scrubbed to the boss visit.
+  // 11. Replay timeline, scrubbed to the boss visit.
   await page.goto(`${BASE}/?replay`);
   await page.locator('#replay').waitFor({ state: 'visible' });
   await page.waitForTimeout(1500);

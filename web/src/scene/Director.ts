@@ -17,6 +17,7 @@ import { findPath } from './pathfinding';
 import type { SpriteSet } from './sprites';
 import { assignTargets, type Target } from './targets';
 import { TeamLayer } from './TeamLayer';
+import { screenMode } from './screen-mode';
 
 /** Minimum time at a spot before a non-urgent move, so quick tool calls don't cause jitter. */
 const DWELL_MS = 1_500;
@@ -330,10 +331,7 @@ export class Director {
       const owner = this.state && Object.values(this.state.agents).find((a) => a.deskIndex === i);
       const char = owner ? this.chars.get(owner.id) : undefined;
       const atDesk = char && !char.walking && same(char.point, desk.chair);
-      this.office.setMonitor(
-        i,
-        !owner ? 'off' : atDesk && char.pose === 'sit-type' ? 'code' : 'idle',
-      );
+      this.office.setMonitor(i, screenMode(!!owner, !!atDesk, char?.pose === 'sit-type'));
     });
   }
 }
