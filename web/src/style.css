@@ -100,9 +100,16 @@ button {
 .controls {
   position: absolute;
   left: 16px;
+  right: 16px;
   bottom: 14px;
   display: flex;
+  flex-wrap: wrap-reverse;
   gap: 8px;
+  /* Spans the stage so it wraps instead of running under the sidebar; only the groups take clicks. */
+  pointer-events: none;
+}
+.controls > * {
+  pointer-events: auto;
 }
 .seg {
   display: flex;
@@ -113,6 +120,7 @@ button {
 .seg button {
   font-family: var(--pixel);
   font-size: 13px;
+  white-space: nowrap;
   padding: 4px 10px;
   border: 0;
   background: transparent;
@@ -622,7 +630,9 @@ body.overlay .controls,
 body.kiosk .replay,
 body.overlay .replay,
 body.kiosk .empty,
-body.overlay .empty {
+body.overlay .empty,
+body.kiosk .room-tabs,
+body.overlay .room-tabs {
   display: none;
 }
 body.kiosk.cursor-hidden,

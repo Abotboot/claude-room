@@ -1,4 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
+import type { BubbleBox } from './bubbleLayout';
 import { C } from './palette';
 
 export type BubbleStyle = 'normal' | 'ask' | 'error' | 'done';
@@ -33,6 +34,9 @@ export class Bubble extends Container {
   private readonly badge = new Container();
   private key = '';
   private cardW = 0;
+  /** Card top (local) and height, including the "?" badge of an ask. */
+  private top = 0;
+  private cardH = 0;
   private t = 0;
 
   constructor() {
@@ -90,6 +94,23 @@ export class Bubble extends Container {
       .fill(border);
     this.card.x = -Math.round(w / 2);
     if (style === 'ask') this.badge.position.set(0, top - 26);
+    this.top = style === 'ask' ? top - 42 : top - 2;
+    this.cardH = top + h + 2 - this.top;
+  }
+
+  /** The card's rectangle in world space before any lift. */
+  box(): BubbleBox {
+    return {
+      x: this.x + this.card.x - 2,
+      y: this.y + this.top,
+      w: this.cardW + 5,
+      h: this.cardH,
+    };
+  }
+
+  /** Raise the whole bubble so it doesn't cover a neighbour's (see bubbleLayout.ts). */
+  lift(dy: number): void {
+    this.pivot.y = Math.round(dy);
   }
 
   /** Place the bubble over a head at worldX, keeping the card inside [0, roomWidth]. */

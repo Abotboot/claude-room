@@ -164,8 +164,8 @@ in `~/.claude-room/config.json`, so every open tab shows the same office.
 - **Privacy mode** (press `P` or the **Privacy** button) hides file names, commands and
   questions: bubbles say "Editing a file", the boss card says "Needs your OK", and the monitor
   zoom is hidden. Good for screen sharing.
-- `http://localhost:4777/?kiosk=1`: just the office, no sidebar or buttons, and the mouse
-  pointer hides after 3 seconds. Good for a spare screen or a TV.
+- `http://localhost:4777/?kiosk=1`: just the office (all rooms), no sidebar, tabs or buttons, and
+  the mouse pointer hides after 3 seconds. Good for a spare screen or a TV.
 - `http://localhost:4777/?overlay=1`: transparent background with only the characters and
   their bubbles, for an OBS browser source.
 - Lighting: **Auto** follows the clock, or pick **Evening** or **Night**.

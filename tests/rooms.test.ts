@@ -7,6 +7,7 @@ import {
   assignRoomDesks,
   resolveRoom,
   roomSummaries,
+  roomMembers,
   roomView,
 } from '../web/src/scene/rooms';
 import { hooks, withSession } from './fixtures/hooks';
@@ -149,6 +150,20 @@ describe('roomView', () => {
     const shop = roomView(s, 'shop', blog);
     expect(shop.state.agents['sess-1']?.deskIndex).toBe(0);
     expect(shop.state.agents.s2?.deskIndex).toBe(1);
+  });
+});
+
+describe('roomMembers', () => {
+  it('drops guests so the tasks panel and whiteboard only show this room', () => {
+    const view = roomView(mixed(), 'shop');
+    const members = roomMembers(view);
+    expect(Object.keys(members.agents).sort()).toEqual(['s2', 'sess-1']);
+    expect(members.bossQueue).toEqual(view.state.bossQueue);
+  });
+
+  it('returns the same state when there are no guests', () => {
+    const view = roomView(mixed(), ALL_ROOMS);
+    expect(roomMembers(view)).toBe(view.state);
   });
 });
 

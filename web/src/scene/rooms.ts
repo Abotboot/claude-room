@@ -102,3 +102,12 @@ export function roomView(state: RoomState, room: string, previous?: RoomView): R
   ]);
   return { room, state: { ...state, agents }, guests: new Set(guests.map((a) => a.id)) };
 }
+
+/** The room's own agents, without guests from other rooms (for the tasks panel and whiteboard). */
+export function roomMembers(view: RoomView): RoomState {
+  if (view.guests.size === 0) return view.state;
+  const agents = Object.fromEntries(
+    Object.entries(view.state.agents).filter(([id]) => !view.guests.has(id)),
+  );
+  return { ...view.state, agents };
+}

@@ -3,6 +3,7 @@ import { emptyConfig, resolveLook, type Look, type RoomConfig } from '../../../s
 import { hatFor } from '../../../src/shared/models';
 import type { Note } from '../../../src/shared/notes';
 import type { Agent, RoomState } from '../../../src/shared/state';
+import { liftToAvoid } from './bubbleLayout';
 import { Character } from './Character';
 import { childrenOf } from './links';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
@@ -153,9 +154,20 @@ export class Director {
       char.bubble.placeAt(head.x, head.y, LAYOUT.width);
       char.bubble.alpha = char.alpha;
     }
+    this.unstackBubbles();
     this.updateMonitors();
     this.team.update(dtMs);
     this.drawLinks();
+  }
+
+  /** Lift bubbles that would cover each other (e.g. agents side by side in the boss queue). */
+  private unstackBubbles(): void {
+    // Only standing agents: a walker's bubble passing another must not jump up and down.
+    const chars = [...this.chars.values()];
+    const still = chars.filter((c) => !c.walking && c.bubble.visible).map((c) => c.bubble);
+    const lifts = liftToAvoid(still.map((b) => b.box()));
+    chars.forEach((c) => c.bubble.lift(0));
+    still.forEach((b, i) => b.lift(lifts[i] ?? 0));
   }
 
   /** A paper plane from sender to recipient, or to the door when the recipient isn't here. */

@@ -13,7 +13,14 @@ import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
 import { Whiteboard } from './scene/Whiteboard';
 import { C } from './scene/palette';
-import { ALL_ROOMS, resolveRoom, roomSummaries, roomView, type RoomView } from './scene/rooms';
+import {
+  ALL_ROOMS,
+  resolveRoom,
+  roomMembers,
+  roomSummaries,
+  roomView,
+  type RoomView,
+} from './scene/rooms';
 import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
 import { CanvasRecorder } from './stats/Recorder';
@@ -66,7 +73,8 @@ async function boot(): Promise<void> {
   const actors = new Container();
   actors.sortableChildren = true;
   const bubbles = new Container();
-  world.addChild(office, whiteboard, actors, bubbles);
+  // The stream overlay shows only characters and bubbles, so the whiteboard stays out of it.
+  world.addChild(office, ...(view.overlay ? [] : [whiteboard]), actors, bubbles);
   app.stage.addChild(world);
 
   const fit = () => {
@@ -87,6 +95,8 @@ async function boot(): Promise<void> {
   // replayed moment), and checks privacy again as a second guard.
   let privacy = false;
   let latest: RoomState | null = null;
+  // The tasks panel and whiteboard follow the room on screen (no guests from other rooms).
+  let roomState: RoomState | null = null;
   const monitor = new MonitorModal(() => privacy);
   const selection = new Selection();
   const select = (id: string) => selection.toggle(id);
@@ -103,10 +113,10 @@ async function boot(): Promise<void> {
   const notifier = new WaitNotifier();
   const tasks = new TasksPanel();
   const showTasks = () => {
-    if (!latest) return;
+    if (!latest || !roomState) return;
     if (selection.id && !(selection.id in latest.agents)) selection.set(null);
-    const owner = taskAgent(latest, selection.id);
-    const wall = wallAgent(latest, selection.id);
+    const owner = taskAgent(roomState, selection.id);
+    const wall = wallAgent(roomState, selection.id);
     whiteboard.show(wall?.id ?? null, wall?.todos ?? []);
     tasks.render(owner, owner !== null && owner.id === selection.id);
   };
@@ -117,7 +127,10 @@ async function boot(): Promise<void> {
   });
   bindThemeButtons((theme) => office.setTheme(theme));
   bindMetersToggle((on) => director.setEnergyVisible(on));
-  const rooms = createRooms(director, sidebar);
+  const rooms = createRooms(director, sidebar, view.kiosk || view.overlay, (s) => {
+    roomState = s;
+    showTasks();
+  });
   const costToday = new CostToday();
   let costTodayUsd: number | null = null;
   new StatsPanel(document.getElementById('stats-toggle') as HTMLElement, () => costTodayUsd);
@@ -136,7 +149,6 @@ async function boot(): Promise<void> {
     const v = privacy ? privateState(s) : s;
     latest = v;
     rooms.show(v);
-    showTasks();
   };
   const showLog = (entries: readonly LogEntry[]) => {
     shownLog = entries;
@@ -220,7 +232,13 @@ async function boot(): Promise<void> {
 }
 
 /** Keeps the selected room and feeds the scene and sidebar a room-filtered view. */
-function createRooms(director: Director, sidebar: Sidebar) {
+function createRooms(
+  director: Director,
+  sidebar: Sidebar,
+  /** Kiosk and overlay have no room tabs, so they always show the whole office. */
+  allOnly: boolean,
+  onRoomState: (state: RoomState) => void,
+) {
   const storage = (): Storage | null => {
     try {
       return window.localStorage;
@@ -229,7 +247,7 @@ function createRooms(director: Director, sidebar: Sidebar) {
     }
   };
   const saved = storage();
-  let selected = saved ? loadRoom(saved) : ALL_ROOMS;
+  let selected = saved && !allOnly ? loadRoom(saved) : ALL_ROOMS;
   let last: RoomState | null = null;
   let view: RoomView | undefined;
   const show = (state: RoomState): void => {
@@ -242,6 +260,7 @@ function createRooms(director: Director, sidebar: Sidebar) {
     director.sync(view.state, view.guests);
     sidebar.setState(state, view);
     picker.render(roomSummaries(state), room);
+    onRoomState(roomMembers(view));
   };
   const picker = new RoomPicker((room) => {
     selected = room;
