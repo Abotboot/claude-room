@@ -11,7 +11,6 @@ import { putConfig } from './net/config';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
-import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
 import { Whiteboard } from './scene/Whiteboard';
 import { C } from './scene/palette';
@@ -37,6 +36,9 @@ import { bindPrivacyToggle } from './ui/privacy';
 import { Toasts } from './ui/Toasts';
 import { RoomDecor } from './scene/RoomDecor';
 import { Rain } from './scene/Rain';
+import { cameraFor, deskRect, stepCamera, type Camera } from './scene/camera';
+import { deskCard } from './ui/desk-card';
+import { DeskView } from './ui/DeskView';
 import { CompactWindow } from './ui/CompactWindow';
 import { GeneralSettings } from './ui/GeneralSettings';
 import { OfficeSettings } from './ui/OfficeSettings';
@@ -87,18 +89,32 @@ async function boot(): Promise<void> {
   world.addChild(office, ...(view.overlay ? [] : [rain, decor, whiteboard]), actors, bubbles);
   app.stage.addChild(world);
 
-  const fit = () => {
-    const raw = Math.min(app.screen.width / LAYOUT.width, app.screen.height / LAYOUT.height);
-    // Whole or half steps keep pixel art crisp.
-    const scale = raw >= 1 ? Math.floor(raw * 2) / 2 : raw;
-    world.scale.set(scale);
-    world.position.set(
-      Math.round((app.screen.width - LAYOUT.width * scale) / 2),
-      Math.round((app.screen.height - LAYOUT.height * scale) / 2),
+  // Camera: fits the whole office, or glides into one desk (click a desk to zoom in).
+  const NARROW = 900;
+  const DESK_CARD_W = 380;
+  let focusDesk: number | null = null;
+  const cameraTarget = (): Camera => {
+    const narrow = app.screen.width < NARROW;
+    const view = {
+      w: app.screen.width,
+      h: narrow && focusDesk !== null ? app.screen.height * 0.5 : app.screen.height,
+    };
+    return cameraFor(
+      view,
+      focusDesk === null ? null : deskRect(focusDesk),
+      narrow ? 0 : DESK_CARD_W,
     );
   };
-  app.renderer.on('resize', fit);
-  fit();
+  let camera = cameraTarget();
+  const applyCamera = (c: Camera) => {
+    world.scale.set(c.scale);
+    world.position.set(Math.round(c.x), Math.round(c.y));
+  };
+  app.renderer.on('resize', () => {
+    camera = cameraTarget();
+    applyCamera(camera);
+  });
+  applyCamera(camera);
 
   // Clicking a character selects it (tasks panel, whiteboard) and opens the monitor zoom
   // with its real code. The monitor reads the state on screen (privacy-filtered, or the
@@ -203,11 +219,39 @@ async function boot(): Promise<void> {
     latest = v;
     setOfficeEmpty(Object.keys(v.agents).length === 0);
     rooms.show(v);
+    renderDesk();
   };
   const showLog = (entries: readonly LogEntry[]) => {
     shownLog = entries;
     sidebar.setLog(viewLog(entries));
+    renderDesk();
   };
+
+  // Desk zoom: click a desk to glide in and see the whole workspace beside it.
+  const deskView = new DeskView(
+    host.closest('.stage') ?? document.body,
+    () => zoomDesk(null),
+    (id) => pick(id),
+  );
+  function renderDesk(): void {
+    if (focusDesk === null || !latest) return;
+    deskView.show(deskCard(latest, focusDesk, viewLog(shownLog), privacy));
+  }
+  function zoomDesk(desk: number | null): void {
+    focusDesk = desk;
+    document.body.classList.toggle('desk-zoom', desk !== null);
+    // Bubbles are huge at desk zoom and the card says the same thing.
+    bubbles.visible = desk === null;
+    if (desk === null) deskView.hide();
+    else renderDesk();
+  }
+  office.onDesk = (desk) => zoomDesk(desk === focusDesk ? null : desk);
+  office.onFloor = () => {
+    if (focusDesk !== null) zoomDesk(null);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && focusDesk !== null && !monitor.isOpen) zoomDesk(null);
+  });
   let sound: SoundBoard | null = null;
   const prefs = bindSoundControls((p) => sound?.setPrefs(p));
   sound = new SoundBoard(prefs);
@@ -289,6 +333,7 @@ async function boot(): Promise<void> {
         chars: () => director.snapshot(),
         frames: () => frames,
         planes: () => director.planesInFlight,
+        camera: () => ({ ...camera }),
       },
     });
   }
@@ -298,6 +343,11 @@ async function boot(): Promise<void> {
   if (params.has('replay') && !phone.phone) void replay.enter();
 
   app.ticker.add((t) => {
+    const target = cameraTarget();
+    if (target !== camera) {
+      camera = stepCamera(camera, target, t.deltaMS);
+      applyCamera(camera);
+    }
     office.update(t.deltaMS);
     rain.update(t.deltaMS);
     whiteboard.update(t.deltaMS);

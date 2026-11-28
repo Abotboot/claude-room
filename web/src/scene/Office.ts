@@ -1,4 +1,5 @@
-import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
+import { deskRect } from './camera';
 import { LAYOUT } from './layout';
 import { C } from './palette';
 import { cut, type SpriteSet } from './sprites';
@@ -21,6 +22,10 @@ export class Office extends Container {
   private composed: Texture | null = null;
   private composeSeq = 0;
   private readonly images = new Map<string, Promise<HTMLImageElement | null>>();
+  /** Called with a desk index when someone clicks a desk (not a person on it). */
+  onDesk: (desk: number) => void = () => {};
+  /** Called when someone clicks the floor (anything that isn't a desk or a person). */
+  onFloor: () => void = () => {};
 
   constructor(private readonly sprites: SpriteSet) {
     super();
@@ -37,6 +42,21 @@ export class Office extends Container {
       this.addChild(screen);
     });
     this.addChild(this.fx);
+    // Clicks: each desk is a target; the rest of the room counts as "floor".
+    this.eventMode = 'static';
+    this.hitArea = new Rectangle(0, 0, LAYOUT.width, LAYOUT.height);
+    this.on('pointertap', (e) => {
+      if (e.target === this) this.onFloor();
+    });
+    LAYOUT.desks.forEach((_, i) => {
+      const r = deskRect(i);
+      const hit = new Container();
+      hit.eventMode = 'static';
+      hit.cursor = 'zoom-in';
+      hit.hitArea = new Rectangle(r.x, r.y, r.w, r.h);
+      hit.on('pointertap', () => this.onDesk(i));
+      this.addChild(hit);
+    });
     const boss = new Text({
       text: 'BOSS',
       resolution: 3,

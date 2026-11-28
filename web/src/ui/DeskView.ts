@@ -1,0 +1,97 @@
+import type { Todo } from '../../../src/shared/todos';
+import type { DeskCard } from './desk-card';
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+const TIME = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
+const COLUMN: Record<Todo['status'], string> = {
+  pending: 'To do',
+  in_progress: 'Doing',
+  completed: 'Done',
+};
+
+/**
+ * The card beside a zoomed-in desk: who works there, the screen, their todos as sticky notes
+ * and their latest actions. Text via textContent only.
+ */
+export class DeskView {
+  private readonly box: HTMLElement;
+
+  constructor(
+    host: HTMLElement,
+    private readonly onClose: () => void,
+    private readonly onMonitor: (agentId: string) => void,
+  ) {
+    this.box = el('aside', 'desk-view');
+    this.box.setAttribute('role', 'dialog');
+    this.box.setAttribute('aria-label', 'Desk');
+    this.box.hidden = true;
+    host.append(this.box);
+  }
+
+  get open(): boolean {
+    return !this.box.hidden;
+  }
+
+  show(card: DeskCard): void {
+    const wasOpen = this.open;
+    this.box.hidden = false;
+    const close = el('button', 'desk-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Zoom out');
+    close.addEventListener('click', () => this.onClose());
+    const head = el('header', 'desk-head');
+    const titles = el('div', '');
+    titles.append(el('h2', 'desk-title', `${card.title} · ${card.who}`));
+    if (card.meta) titles.append(el('div', 'desk-meta', card.meta));
+    head.append(titles, close);
+
+    const doing = el('p', 'desk-doing', card.doing);
+    const screen = el('div', 'desk-screen');
+    screen.append(el('div', 'desk-screen-title', card.screen.title));
+    const pre = el('pre', 'desk-code');
+    for (const line of card.screen.lines.slice(0, 14))
+      pre.append(el('div', `ln ln-${line.op}`, line.text));
+    screen.append(pre);
+    const parts: HTMLElement[] = [head, doing, screen];
+    if (card.agentId) {
+      const id = card.agentId;
+      const full = el('button', 'desk-full', 'Open the monitor');
+      full.type = 'button';
+      full.addEventListener('click', () => this.onMonitor(id));
+      parts.push(full);
+    }
+    if (card.todos.length > 0) {
+      parts.push(el('h3', 'desk-sub', 'Sticky notes'));
+      const notes = el('ul', 'desk-notes');
+      for (const t of card.todos.slice(0, 8)) {
+        const li = el('li', `desk-note desk-note-${t.status}`);
+        li.append(el('span', 'desk-note-col', COLUMN[t.status]), el('span', '', t.text));
+        notes.append(li);
+      }
+      parts.push(notes);
+    }
+    if (card.recent.length > 0) {
+      parts.push(el('h3', 'desk-sub', 'Latest'));
+      const list = el('ol', 'desk-recent');
+      for (const r of card.recent) {
+        const li = el('li', '');
+        li.append(el('span', 'time', TIME.format(r.at)), el('span', '', r.text));
+        list.append(li);
+      }
+      parts.push(list);
+    }
+    this.box.replaceChildren(...parts);
+    if (!wasOpen) close.focus();
+  }
+
+  hide(): void {
+    this.box.hidden = true;
+    this.box.replaceChildren();
+  }
+}
