@@ -110,7 +110,16 @@ async function boot(): Promise<void> {
   const NARROW = 900;
   const DESK_CARD_W = 380;
   let focusDesk: number | null = null;
+  // Worked out only when the window size or the zoomed desk changes.
+  let cachedTarget: { key: string; cam: Camera } | null = null;
   const cameraTarget = (): Camera => {
+    const key = `${app.screen.width}x${app.screen.height}:${focusDesk}`;
+    if (cachedTarget?.key === key) return cachedTarget.cam;
+    const cam = computeTarget();
+    cachedTarget = { key, cam };
+    return cam;
+  };
+  const computeTarget = (): Camera => {
     const narrow = app.screen.width < NARROW;
     const view = {
       w: app.screen.width,
@@ -150,13 +159,18 @@ async function boot(): Promise<void> {
   };
   const director = new Director(actors, bubbles, office, sprites, pick);
   world.addChildAt(director.fx.layer, world.getChildIndex(bubbles));
-  world.addChildAt(director.fx.flicker, world.getChildIndex(bubbles));
+  // The OBS overlay is transparent: a dark flicker box would show on stream.
+  if (!view.overlay) world.addChildAt(director.fx.flicker, world.getChildIndex(bubbles));
   // Focus mode: no effects, rare moments, idle breaks or rain (the Effects choice is kept).
   let fxOn = true;
   let focus = loadFocus();
+  // Replay shows the past: idle breaks, desk clutter and rare moments follow the real clock,
+  // so they pause while replaying.
+  let inReplay = false;
   const applyExtras = () => {
     director.fx.setEnabled(fxOn && !focus);
-    director.setWander(!focus);
+    director.setWander(!focus && !inReplay);
+    director.fx.setLive(!inReplay);
     rain.setEnabled(!focus);
     visitors.setEnabled(!focus);
     const sw = document.getElementById('settings-focus');
@@ -209,7 +223,7 @@ async function boot(): Promise<void> {
   const notifier = new WaitNotifier();
   const compact = new CompactWindow(
     document.getElementById('compact-toggle') as HTMLButtonElement,
-    () => privacy || phone.forcePrivacy,
+    () => privacy || phone.forcePrivacy || view.kiosk,
     (id) => selection.set(id),
   );
   const toasts = new Toasts(document.getElementById('toasts') as HTMLElement, (id) =>
@@ -250,10 +264,16 @@ async function boot(): Promise<void> {
     visitors.setTheme(theme);
   });
   bindMetersToggle((on) => director.setEnergyVisible(on));
-  const rooms = createRooms(director, sidebar, decor, view.kiosk || view.overlay, (s) => {
+  let shownRoom: string | null = null;
+  const rooms = createRooms(director, sidebar, decor, view.kiosk || view.overlay, (s, room) => {
     roomState = s;
+    // Desk numbers are the room's own: a zoomed desk means a different desk in another room.
+    if (shownRoom !== null && room !== shownRoom && focusDesk !== null) zoomDesk(null);
+    shownRoom = room;
     // Desk numbers here are the room's own, so clutter lands on the right desks.
-    officeLook.setClutter(clutterFor(Object.values(s.agents), Date.now()));
+    officeLook.setClutter(
+      inReplay ? [] : clutterFor(Object.values(s.agents), Date.now(), officeLook.currentClutter),
+    );
     showTasks();
   });
   const costToday = new CostToday();
@@ -262,6 +282,7 @@ async function boot(): Promise<void> {
     document.getElementById('stats-toggle') as HTMLElement,
     () => costTodayUsd,
     () => achievements?.progress ?? emptyProgress(),
+    () => privacy || phone.forcePrivacy,
   );
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
@@ -294,7 +315,8 @@ async function boot(): Promise<void> {
   );
   function renderDesk(): void {
     if (focusDesk === null || !latest) return;
-    deskView.show(deskCard(latest, focusDesk, viewLog(shownLog), privacy));
+    // The room's own state: in a project room, desks are numbered within that room.
+    deskView.show(deskCard(roomState ?? latest, focusDesk, viewLog(shownLog), privacy));
   }
   function zoomDesk(desk: number | null): void {
     focusDesk = desk;
@@ -323,12 +345,18 @@ async function boot(): Promise<void> {
   }, phone.forcePrivacy);
   const replay = new ReplayMode({
     showState: (s, at) => {
+      if (!inReplay) {
+        inReplay = true;
+        applyExtras();
+      }
       sidebar.setNow(() => at);
       showState(s);
       refreshApprovals();
     },
     showLog,
     restoreLive: () => {
+      inReplay = false;
+      applyExtras();
       sidebar.setNow(Date.now);
       showLog(liveLog);
       showState(liveState);
@@ -346,6 +374,8 @@ async function boot(): Promise<void> {
   const demo = params.has('demo');
   const applyConfig = (config: RoomConfig) => {
     director.setConfig(config);
+    // Room colours and names come from the character editor: refresh the bunting and plate.
+    if (latest) rooms.show(latest);
     sidebar.setConfig(config);
     settings.setConfig(config);
   };
@@ -363,7 +393,8 @@ async function boot(): Promise<void> {
       general.setCost(costTodayUsd);
       sound?.onState(s);
       notifier.setState(s);
-      toasts.update(s, privacy || phone.forcePrivacy);
+      // A kiosk is a wall display: never show permission questions there.
+      toasts.update(s, privacy || phone.forcePrivacy || view.kiosk);
       compact.update(s);
       settings.setState(s);
       if (!replay.active) showState(s);
@@ -425,7 +456,7 @@ function createRooms(
   decor: RoomDecor,
   /** Kiosk and overlay have no room tabs, so they always show the whole office. */
   allOnly: boolean,
-  onRoomState: (state: RoomState) => void,
+  onRoomState: (state: RoomState, room: string) => void,
 ) {
   const storage = (): Storage | null => {
     try {
@@ -453,7 +484,7 @@ function createRooms(
     }
     sidebar.setState(state, view);
     picker.render(roomSummaries(state), room);
-    onRoomState(roomMembers(view));
+    onRoomState(roomMembers(view), room);
   };
   const picker = new RoomPicker((room) => {
     selected = room;

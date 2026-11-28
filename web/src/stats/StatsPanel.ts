@@ -120,6 +120,7 @@ export class StatsPanel {
     private readonly button: HTMLElement,
     private readonly costToday: () => number | null,
     private readonly achievements: () => Progress,
+    private readonly isPrivate: () => boolean = () => false,
   ) {
     button.addEventListener('click', () => (this.root ? this.close() : void this.open()));
   }
@@ -197,7 +198,7 @@ export class StatsPanel {
     b.addEventListener('click', () => {
       const day = new Date();
       b.disabled = true;
-      reportImage(reportCard(stats, cost, day))
+      reportImage(reportCard(stats, cost, day, this.isPrivate()))
         .then((blob) => download(blob, reportFileName(day)))
         .catch(() => (b.title = 'Could not save the image'))
         .finally(() => (b.disabled = false));

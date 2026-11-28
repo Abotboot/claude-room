@@ -16,12 +16,15 @@ export class Office extends Container {
   private readonly bg = new Sprite();
   private readonly screens: Graphics[] = [];
   private readonly modes: MonitorMode[] = [];
+  private readonly screenKeys: string[] = [];
   private readonly fx = new Graphics();
   private elapsed = 0;
   /** The background with patches and overlays painted in (null: the plain background). */
   private composed: Texture | null = null;
   private composeSeq = 0;
   private readonly images = new Map<string, Promise<HTMLImageElement | null>>();
+  /** Each kit layer's painted box (from the kit manifest): only that part is drawn. */
+  private bounds: Promise<Readonly<Record<string, readonly number[]>>> | null = null;
   /** Called with a desk index when someone clicks a desk (not a person on it). */
   onDesk: (desk: number) => void = () => {};
   /** Called when someone clicks the floor (anything that isn't a desk or a person). */
@@ -86,7 +89,11 @@ export class Office extends Container {
     const seq = ++this.composeSeq;
     const base = this.sprites.office[theme];
     if (layers.length === 0) return this.show(base, null);
-    const images = await Promise.all([`office-${theme}.png`, ...layers].map((f) => this.image(f)));
+    this.forgetOtherThemes(theme);
+    const [images, bounds] = await Promise.all([
+      Promise.all([`office-${theme}.png`, ...layers].map((f) => this.image(f))),
+      this.layerBounds(),
+    ]);
     if (seq !== this.composeSeq) return;
     const [bg, ...rest] = images;
     if (!bg) return this.show(base, null);
@@ -97,7 +104,17 @@ export class Office extends Container {
     if (!ctx) return this.show(base, null);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(bg, 0, 0);
-    for (const img of rest) if (img) ctx.drawImage(img, 0, 0);
+    rest.forEach((img, i) => {
+      if (!img) return;
+      // Most layers are a small item on a transparent 1080×810 canvas: draw just its box.
+      const b = bounds[layers[i] ?? ''];
+      if (!b || b.length !== 4) return ctx.drawImage(img, 0, 0);
+      const x = Math.max(0, (b[0] ?? 0) - 2);
+      const y = Math.max(0, (b[1] ?? 0) - 2);
+      const w = Math.min(img.naturalWidth - x, (b[2] ?? 0) - x + 2);
+      const h = Math.min(img.naturalHeight - y, (b[3] ?? 0) - y + 2);
+      if (w > 0 && h > 0) ctx.drawImage(img, x, y, w, h, x, y, w, h);
+    });
     const tex = Texture.from(canvas);
     tex.source.scaleMode = 'nearest';
     this.show(tex, tex);
@@ -113,6 +130,19 @@ export class Office extends Container {
       if (sprite) sprite.texture = cut(tex, f.x, f.y, f.w, f.h);
     });
     old?.destroy(true);
+  }
+
+  /** Decoded images are big (about 3.5 MB each): keep only the current time of day's. */
+  private forgetOtherThemes(theme: Theme): void {
+    for (const file of this.images.keys())
+      if (!file.includes(`/${theme}/`) && file !== `office-${theme}.png`) this.images.delete(file);
+  }
+
+  private layerBounds(): Promise<Readonly<Record<string, readonly number[]>>> {
+    this.bounds ??= fetch('./assets/kit/bounds.json')
+      .then((r) => (r.ok ? (r.json() as Promise<Record<string, readonly number[]>>) : {}))
+      .catch(() => ({}));
+    return this.bounds;
   }
 
   /** Loads (once) a file from web/public/assets; a missing file is skipped, not fatal. */
@@ -142,8 +172,23 @@ export class Office extends Container {
 
   update(dtMs: number): void {
     this.elapsed += dtMs;
-    this.screens.forEach((g, i) => this.drawScreen(g, i, this.modes[i] ?? 'off'));
+    // Screens change a few times a second at most: redraw only when the picture changes.
+    this.screens.forEach((g, i) => {
+      const mode = this.modes[i] ?? 'off';
+      const key = this.screenKey(i, mode);
+      if (key === this.screenKeys[i]) return;
+      this.screenKeys[i] = key;
+      this.drawScreen(g, i, mode);
+    });
     this.drawFx();
+  }
+
+  private screenKey(deskIndex: number, mode: MonitorMode): string {
+    const t = this.elapsed;
+    if (mode === 'off') return 'off';
+    if (mode === 'away') return `away:${Math.floor(t / 120)}`;
+    const scroll = Math.floor(t / (mode === 'code' ? 160 : 900));
+    return `${mode}:${scroll}:${mode === 'code' ? Math.floor(t / 500) % 2 : 0}:${deskIndex}`;
   }
 
   private drawScreen(g: Graphics, deskIndex: number, mode: MonitorMode): void {

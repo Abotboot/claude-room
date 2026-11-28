@@ -8,8 +8,10 @@ import { loadHistory } from '../replay/history';
 
 const KEY = 'claude-room.progress';
 const CHECK_MS = 5 * 60_000;
-/** The event store keeps 30 days; the first check starts there. */
-const FIRST_LOOK_MS = 30 * 24 * 60 * 60_000;
+/** How far back the very first check looks (later checks only add newer events). */
+const FIRST_LOOK_MS = 14 * 24 * 60 * 60_000;
+/** The first check waits a little, so it never competes with the page starting up. */
+const FIRST_CHECK_DELAY_MS = 10_000;
 
 const read = (): string | null => {
   try {
@@ -36,7 +38,7 @@ export class AchievementTracker {
   private busy = false;
 
   constructor(private readonly announce: (text: string) => void) {
-    void this.check();
+    setTimeout(() => void this.check(), FIRST_CHECK_DELAY_MS);
     setInterval(() => void this.check(), CHECK_MS);
   }
 

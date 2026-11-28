@@ -35,6 +35,7 @@ function loadSeason(): SeasonChoice {
   return old === 'on' ? 'winter' : old === 'off' ? 'off' : 'auto';
 }
 const RECHECK_MS = 60 * 60 * 1000;
+const REBUILD_DELAY_MS = 1_000;
 
 const read = (key: string): string | null => {
   try {
@@ -103,6 +104,7 @@ export class OfficeSettings {
   private clutter: readonly string[] = [];
   private readonly events = new Map<string, number>();
   private shown = '';
+  private pending = 0;
   private theme: Theme = 'evening';
   private earned: readonly string[] = [];
 
@@ -111,6 +113,9 @@ export class OfficeSettings {
     this.bindSeason();
     // Seasons and events start and end on their own, even if the page stays open for days.
     setInterval(() => this.render(), RECHECK_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) this.render();
+    });
   }
 
   /** Achievements unlock rugs, plants and desk items; rebuild the choices when that changes. */
@@ -132,8 +137,13 @@ export class OfficeSettings {
     this.render();
   }
 
+  get currentClutter(): readonly string[] {
+    return this.clutter;
+  }
+
   /** Desk clutter from the live room (papers for open tasks, mugs for long sessions). */
   setClutter(clutter: readonly string[]): void {
+    if (clutter.join() === this.clutter.join()) return;
     this.clutter = clutter;
     this.render();
   }
@@ -161,8 +171,17 @@ export class OfficeSettings {
     });
     const key = `${this.theme}|${layers.join(',')}`;
     if (key === this.shown) return;
-    this.shown = key;
-    this.apply(this.theme, layers);
+    // Rebuilding the office image costs a few frames: never while hidden, and clutter or event
+    // changes are batched so a busy room rebuilds at most about once a second.
+    window.clearTimeout(this.pending);
+    const theme = this.theme;
+    const run = () => {
+      if (document.hidden) return;
+      this.shown = key;
+      this.apply(theme, layers);
+    };
+    if (this.shown === '' || this.shown.split('|')[0] !== theme) run();
+    else this.pending = window.setTimeout(run, REBUILD_DELAY_MS);
   }
 
   private update(look: OfficeLook): void {

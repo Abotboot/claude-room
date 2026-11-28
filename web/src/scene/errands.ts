@@ -103,6 +103,12 @@ export class Handoffs {
       if (!here.has(id) && !this.errands.get(id)?.routed) this.errands.delete(id);
   }
 
+  /** Forget every errand (the room view was rebuilt). */
+  clear(): void {
+    this.errands.clear();
+    this.leaving = new Set();
+  }
+
   busy(id: string): boolean {
     return this.errands.has(id);
   }

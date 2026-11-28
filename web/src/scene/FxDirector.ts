@@ -46,6 +46,7 @@ export class FxDirector {
   private queued = new Map<string, string[]>();
   private todosOf = new Map<string, readonly Todo[]>();
   private enabled = true;
+  private live = true;
   /** Power flicker overlay; add it to the scene above the actors. */
   readonly flicker = new Flicker();
   /** Asks the office to put up an event's decorations (party, pizza box) for a while. */
@@ -85,6 +86,7 @@ export class FxDirector {
     const r = freshEffects(this.seen, agents, firstSync);
     this.seen = r.seen;
     const finished = this.finishedTasks(agents, firstSync);
+    const arrived = this.arrivals(agents, firstSync);
     if (!this.enabled) return;
     for (const agentId of finished) {
       const char = chars.get(agentId);
@@ -95,7 +97,19 @@ export class FxDirector {
       if (effect.kind === 'party') this.party(chars);
       else if (char) this.show(agentId, effect, char, spotOf(agentId) ?? char.point);
     }
-    this.rareMoments(agents, firstSync);
+    if (this.live) this.rareMoments(agents, arrived);
+  }
+
+  /** Replay shows the past: no flickers or pizza then (they belong to the real now). */
+  setLive(on: boolean): void {
+    this.live = on;
+  }
+
+  /** New main agents since the last sync; kept up to date even while effects are off. */
+  private arrivals(agents: readonly Agent[], firstSync: boolean): Agent[] {
+    const arrived = firstSync ? [] : agents.filter((a) => !this.known.has(a.id) && !a.parentId);
+    this.known = new Set(agents.map((a) => a.id));
+    return arrived;
   }
 
   /** Agents that just moved a task into Done (a small confetti moment each). */
@@ -135,17 +149,15 @@ export class FxDirector {
   }
 
   /** The power flicker on a rare arrival, and pizza night. */
-  private rareMoments(agents: readonly Agent[], firstSync: boolean): void {
-    const ids = new Set(agents.map((a) => a.id));
-    const arrived = firstSync ? [] : agents.filter((a) => !this.known.has(a.id) && !a.parentId);
-    this.known = ids;
+  private rareMoments(agents: readonly Agent[], arrived: readonly Agent[]): void {
     if (arrived.some((a) => flickerOnArrival(a.id))) this.flicker.start();
     const now = Date.now();
     if (!pizzaDue(agents, now, this.pizzaDay)) return;
+    const boss = LAYOUT.queue[0];
+    // Tonight's pizza only counts once a courier is really on its way.
+    if (!boss || !this.dispatch('pizza', 'pizza', boss)) return;
     this.pizzaDay = dayKey(now);
     writePizzaDay(this.pizzaDay);
-    const boss = LAYOUT.queue[0];
-    if (boss) this.dispatch('pizza', 'pizza', boss);
     this.onDecor('pizza-box', PIZZA_BOX_MS);
   }
 
@@ -172,7 +184,10 @@ export class FxDirector {
       case 'courier': {
         const current = this.couriers.get(agentId);
         const label = effect.label ?? 'mcp';
-        if (!current) return this.dispatch(agentId, label, spot);
+        if (!current) {
+          this.dispatch(agentId, label, spot);
+          return;
+        }
         // Already on the way with this service: one more package. Otherwise, come again after.
         if (current.phase === 'in' && current.service === label) current.addPackage();
         else this.queued.set(agentId, queueDelivery(this.queued.get(agentId) ?? [], label));
@@ -198,14 +213,16 @@ export class FxDirector {
     return [...tiles.slice(0, -1).map((t) => tileCenter(t)), to];
   }
 
-  private dispatch(agentId: string, label: string | null, target: Point): void {
-    if (!canDispatchCourier(new Set(this.couriers.keys()), agentId)) return;
+  /** Sends a courier; false when none could go (limit reached, or no path). */
+  private dispatch(agentId: string, label: string | null, target: Point): boolean {
+    if (!canDispatchCourier(new Set(this.couriers.keys()), agentId)) return false;
     const stop = courierStop(target, LAYOUT.width);
     const tiles = findPath(this.grid, toTile(LAYOUT.door), toTile(stop));
-    if (!tiles) return;
+    if (!tiles) return false;
     const path = [LAYOUT.door, ...tiles.slice(0, -1).map((t) => tileCenter(t)), stop];
     const courier = new Courier(agentId, this.sprites.courier, label, path);
     this.couriers.set(agentId, courier);
     this.actors.addChild(courier);
+    return true;
   }
 }

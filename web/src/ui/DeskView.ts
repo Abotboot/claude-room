@@ -21,6 +21,8 @@ const COLUMN: Record<Todo['status'], string> = {
  */
 export class DeskView {
   private readonly box: HTMLElement;
+  /** What is on screen now: an unchanged card is not rebuilt, so its buttons stay clickable. */
+  private shownKey = '';
 
   constructor(
     host: HTMLElement,
@@ -39,6 +41,9 @@ export class DeskView {
   }
 
   show(card: DeskCard): void {
+    const key = JSON.stringify(card);
+    if (this.open && key === this.shownKey) return;
+    this.shownKey = key;
     const wasOpen = this.open;
     this.box.hidden = false;
     const close = el('button', 'desk-close', '×');
@@ -91,6 +96,7 @@ export class DeskView {
   }
 
   hide(): void {
+    this.shownKey = '';
     this.box.hidden = true;
     this.box.replaceChildren();
   }

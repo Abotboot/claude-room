@@ -59,3 +59,20 @@ describe('deskCard', () => {
     expect(card.recent).toEqual([]);
   });
 });
+
+describe('deskCard in a project room', () => {
+  it('uses the room’s own desk numbers, so the card shows that room’s agent', async () => {
+    const { roomMembers, roomView } = await import('../web/src/scene/rooms');
+    const { withSession } = await import('./fixtures/hooks');
+    let state = createRoom();
+    for (const [id, cwd] of [
+      ['a1', '/w/alpha'],
+      ['b1', '/w/beta'],
+    ] as const)
+      state = reduce(state, ev(withSession(hooks.sessionStart, id, cwd), 1_000));
+    const room = roomMembers(roomView(state, 'beta'));
+    const desk = room.agents.b1?.deskIndex ?? -1;
+    expect(desk).toBeGreaterThanOrEqual(0);
+    expect(deskCard(room, desk, [], false).agentId).toBe('b1');
+  });
+});

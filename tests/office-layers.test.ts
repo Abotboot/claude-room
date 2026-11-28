@@ -90,3 +90,26 @@ describe('officeLayers', () => {
     ]);
   });
 });
+
+describe('clutterFor hysteresis', () => {
+  const agent = (open: number) =>
+    ({
+      id: 'a',
+      deskIndex: 0,
+      createdAt: 0,
+      status: 'working',
+      todos: Array.from({ length: open }, (_, i) => ({
+        id: String(i),
+        text: 't',
+        status: 'pending',
+      })),
+    }) as unknown as Agent;
+
+  it('keeps a pile while the count only dips by one, so it does not flicker', () => {
+    expect(clutterFor([agent(2)], 1_000, ['desk1-papers-1'])).toEqual(['desk1-papers-1']);
+    expect(clutterFor([agent(1)], 1_000, ['desk1-papers-1'])).toEqual([]);
+    expect(clutterFor([agent(5)], 1_000, ['desk1-papers-2'])).toEqual(['desk1-papers-2']);
+    expect(clutterFor([agent(4)], 1_000, ['desk1-papers-2'])).toEqual(['desk1-papers-1']);
+    expect(clutterFor([agent(2)], 1_000, [])).toEqual([]);
+  });
+});

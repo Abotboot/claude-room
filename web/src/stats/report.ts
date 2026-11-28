@@ -18,7 +18,13 @@ const DATE = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
 });
 
-export function reportCard(s: DayStats, cost: number | null, day: Date): ReportCard {
+/** `privacy` hides the busiest agent's name (it is a project folder name). */
+export function reportCard(
+  s: DayStats,
+  cost: number | null,
+  day: Date,
+  privacy = false,
+): ReportCard {
   const ran = s.tests.pass + s.tests.fail;
   const peak = Math.max(0, ...s.hourly);
   return {
@@ -33,7 +39,7 @@ export function reportCard(s: DayStats, cost: number | null, day: Date): ReportC
       { value: formatWait(s.boss.avgWaitMs), label: 'avg wait' },
     ],
     busiest: s.busiest
-      ? `Busiest: ${s.busiest.name} · ${s.busiest.tools} tool calls`
+      ? `Busiest: ${privacy ? 'an agent' : s.busiest.name} · ${s.busiest.tools} tool calls`
       : 'A quiet day in the office.',
     bars: s.hourly.map((n) => (peak === 0 ? 0 : n / peak)),
   };

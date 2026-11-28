@@ -4,7 +4,7 @@ import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { startServer, DEFAULT_PORT } from '../server/server';
 import { newAccessToken } from '../server/lan-gate';
-import { openEventStore } from '../server/store/open';
+import { openEventStore, RETENTION_MS } from '../server/store/open';
 import type { EventStore } from '../server/store/types';
 import { newServerSecret } from '../server/hook-auth';
 import { approvalWaitMs } from './approval-wait';
@@ -33,6 +33,9 @@ import {
 } from './paths';
 import { readSettings, writeSettingsWithBackup } from './settings-file';
 import { bold, confirm, dim, green, openBrowser, orange, red } from './ui';
+
+/** How often a running server drops events older than RETENTION_MS. */
+const PRUNE_EVERY_MS = 60 * 60_000;
 
 export interface Flags {
   yes: boolean;
@@ -250,8 +253,12 @@ export async function start(f: Flags, version: string): Promise<void> {
     );
     if (token) printLanBanner(f.port, token);
     if (f.open) openBrowser(url);
+    // A server left running for weeks keeps pruning, not only when it starts.
+    const prune = setInterval(() => store?.prune(Date.now() - RETENTION_MS), PRUNE_EVERY_MS);
+    prune.unref();
     const stop = () =>
       void server.close().then(() => {
+        clearInterval(prune);
         removeServerInfo(hookSecret);
         store?.close();
         process.exit(0);

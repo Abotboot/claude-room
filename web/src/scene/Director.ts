@@ -137,6 +137,7 @@ export class Director {
 
   /** Drop every character at once (switching rooms); the next sync places them in place. */
   reset(): void {
+    this.handoffs.clear();
     for (const char of this.chars.values()) {
       char.bubble.destroy({ children: true });
       char.destroy({ children: true });

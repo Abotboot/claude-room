@@ -86,14 +86,20 @@ const LONG_SESSION_MS = 2 * 60 * 60_000;
 export function clutterFor(
   agents: readonly Pick<Agent, 'deskIndex' | 'todos' | 'createdAt' | 'status'>[],
   now: number,
+  /** Last result: a pile stays until the count drops one below where it appeared (no flicker). */
+  prev: readonly string[] = [],
 ): string[] {
   const out: string[] = [];
+  const had = new Set(prev);
   for (const a of agents) {
     if (a.deskIndex < 0 || a.deskIndex >= DESKS || a.status === 'leaving') continue;
     const desk = `desk${a.deskIndex + 1}`;
     const open = a.todos.filter((t) => t.status !== 'completed').length;
-    if (open >= OPEN_MANY) out.push(`${desk}-papers-2`);
-    else if (open >= OPEN_FEW) out.push(`${desk}-papers-1`);
+    const big = had.has(`${desk}-papers-2`) ? OPEN_MANY - 1 : OPEN_MANY;
+    const small =
+      had.has(`${desk}-papers-1`) || had.has(`${desk}-papers-2`) ? OPEN_FEW - 1 : OPEN_FEW;
+    if (open >= big) out.push(`${desk}-papers-2`);
+    else if (open >= small) out.push(`${desk}-papers-1`);
     if (now - a.createdAt >= LONG_SESSION_MS) out.push(`${desk}-mugs`);
   }
   return out.sort();
