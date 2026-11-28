@@ -6,6 +6,7 @@ import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
 import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
+import { WaitNotifier } from './ui/bell';
 import { Sidebar } from './ui/sidebar';
 import { bindThemeButtons } from './ui/theme';
 
@@ -49,11 +50,13 @@ async function boot(): Promise<void> {
 
   const director = new Director(actors, bubbles, office, sprites);
   const sidebar = new Sidebar();
+  const notifier = new WaitNotifier();
   bindThemeButtons((theme) => office.setTheme(theme));
   const handlers: FeedHandlers = {
     onState: (s) => {
       director.sync(s);
       sidebar.setState(s);
+      notifier.setState(s);
     },
     onLog: (entries) => sidebar.addLog(entries),
     onStatus: (s) => sidebar.setStatus(s),

@@ -21,11 +21,30 @@
             Just looking? <a href="?demo">Open the demo</a>
           </p>
         </div>
-        <div class="controls" role="group" aria-label="Lighting">
+        <div class="controls" role="group" aria-label="Lighting and alerts">
           <div class="seg">
             <button type="button" data-theme="auto">Auto</button>
             <button type="button" data-theme="evening">Evening</button>
             <button type="button" data-theme="night">Night</button>
+          </div>
+          <div class="seg">
+            <button
+              type="button"
+              id="bell"
+              aria-pressed="false"
+              aria-label="Notify me when an agent waits"
+            >
+              <svg
+                viewBox="0 0 8 8"
+                width="14"
+                height="14"
+                aria-hidden="true"
+                shape-rendering="crispEdges"
+              >
+                <path fill="currentColor" d="M3 0h2v1h1v1h1v3h1v1H0V5h1V2h1V1h1zM3 7h2v1H3z" />
+              </svg>
+              Bell
+            </button>
           </div>
         </div>
       </section>
