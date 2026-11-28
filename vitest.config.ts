@@ -9,6 +9,7 @@ export default defineConfig({
         'src/**/*.ts',
         'web/src/scene/pathfinding.ts',
         'web/src/scene/targets.ts',
+        'web/src/scene/fx.ts',
         'web/src/audio/cues.ts',
         'web/src/audio/lofi.ts',
         'web/src/audio/prefs.ts',

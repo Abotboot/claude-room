@@ -3,6 +3,7 @@ import type { RoomState } from '../../../src/shared/state';
 import { Character } from './Character';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
 import type { Office } from './Office';
+import { FxDirector } from './FxDirector';
 import { findPath } from './pathfinding';
 import type { SpriteSet } from './sprites';
 import { assignTargets, type Target } from './targets';
@@ -20,6 +21,8 @@ export class Director {
   private state: RoomState | null = null;
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
+  /** Celebrations and couriers; add `fx.layer` to the scene above the actors. */
+  readonly fx: FxDirector;
 
   constructor(
     private readonly actors: Container,
@@ -28,6 +31,7 @@ export class Director {
     private readonly sprites: SpriteSet,
   ) {
     for (const front of office.deskFronts) actors.addChild(front);
+    this.fx = new FxDirector(actors, sprites, this.grid);
   }
 
   sync(state: RoomState): void {
@@ -50,10 +54,17 @@ export class Director {
       char.setInfo(agent);
     }
     for (const [id, char] of this.chars) if (!(id in state.agents)) char.fadeOut();
+    this.fx.sync(
+      Object.values(state.agents),
+      this.firstSync,
+      this.chars,
+      (id) => this.desired.get(id)?.point,
+    );
     this.firstSync = false;
   }
 
   update(dtMs: number): void {
+    this.fx.update(dtMs, (id) => this.desired.get(id)?.point);
     for (const [id, char] of this.chars) {
       this.steer(id, char);
       if (!char.update(dtMs)) {

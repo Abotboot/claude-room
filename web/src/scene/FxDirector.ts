@@ -1,0 +1,123 @@
+import type { Container } from 'pixi.js';
+import type { Agent, AgentEffect } from '../../../src/shared/state';
+import { Celebrations } from './Celebrations';
+import type { Character } from './Character';
+import { Courier } from './Courier';
+import { canDispatchCourier, courierStop, freshEffects } from './fx';
+import { LAYOUT, tileCenter, toTile, type Point } from './layout';
+import { findPath } from './pathfinding';
+import type { SpriteSet } from './sprites';
+
+const CELEBRATE_MS = 1_800;
+const ERROR_MS = 1_600;
+/** Re-plan a courier's walk when the agent's spot moves at least this far. */
+const REROUTE_PX = 30;
+
+/**
+ * Turns agent effects into on-screen moments: confetti, smoke, bell and thumbs-up pops, the push
+ * rocket and MCP couriers. Can be switched off; then nothing new is shown.
+ */
+export class FxDirector {
+  readonly layer = new Celebrations();
+  private seen = new Map<string, number>();
+  private readonly couriers = new Map<string, Courier>();
+  private enabled = true;
+
+  constructor(
+    private readonly actors: Container,
+    private readonly sprites: SpriteSet,
+    private readonly grid: boolean[][],
+  ) {}
+
+  setEnabled(on: boolean): void {
+    this.enabled = on;
+    if (on) return;
+    this.layer.clear();
+    for (const c of this.couriers.values()) c.destroy({ children: true });
+    this.couriers.clear();
+  }
+
+  /**
+   * Call on every state sync with the current characters. `spotOf` gives where an agent is
+   * heading, so a courier meets the agent there rather than where it last stood.
+   */
+  sync(
+    agents: readonly Agent[],
+    firstSync: boolean,
+    chars: ReadonlyMap<string, Character>,
+    spotOf: (agentId: string) => Point | undefined,
+  ): void {
+    const r = freshEffects(this.seen, agents, firstSync);
+    this.seen = r.seen;
+    if (!this.enabled) return;
+    for (const { agentId, effect } of r.fire) {
+      const char = chars.get(agentId);
+      if (char) this.show(agentId, effect, char, spotOf(agentId) ?? char.point);
+    }
+  }
+
+  /** `spotOf` lets couriers follow an agent that moved while they were walking in. */
+  update(dtMs: number, spotOf: (agentId: string) => Point | undefined): void {
+    this.layer.update(dtMs);
+    for (const [id, c] of this.couriers) {
+      this.steer(c, spotOf(id));
+      if (c.update(dtMs)) continue;
+      c.destroy({ children: true });
+      this.couriers.delete(id);
+    }
+  }
+
+  private show(agentId: string, effect: AgentEffect, char: Character, spot: Point): void {
+    const head = char.headPoint;
+    switch (effect.kind) {
+      case 'tests_pass':
+        this.layer.confetti(head);
+        char.play('celebrate', CELEBRATE_MS);
+        return;
+      case 'tests_fail':
+        this.layer.smoke(head);
+        char.play('error', ERROR_MS);
+        return;
+      case 'commit':
+        this.layer.pop('bell', head);
+        return;
+      case 'build_ok':
+        this.layer.pop('thumb', head);
+        return;
+      case 'push':
+        this.layer.rocket();
+        return;
+      case 'courier':
+        this.dispatch(agentId, effect.label, spot);
+        return;
+    }
+  }
+
+  private steer(c: Courier, agentSpot: Point | undefined): void {
+    if (c.phase === 'out' && !c.homeBound) {
+      c.goHome(this.walk(c.position, LAYOUT.door), LAYOUT.door);
+      return;
+    }
+    if (c.phase !== 'in' || !agentSpot) return;
+    const stop = courierStop(agentSpot, LAYOUT.width);
+    if (Math.hypot(stop.x - c.goal.x, stop.y - c.goal.y) < REROUTE_PX) return;
+    c.route(this.walk(c.position, stop), stop);
+  }
+
+  /** Grid walk from one point to another, ending exactly on `to`. */
+  private walk(from: Point, to: Point): Point[] {
+    const tiles = findPath(this.grid, toTile(from), toTile(to)) ?? [];
+    return [...tiles.slice(0, -1).map((t) => tileCenter(t)), to];
+  }
+
+  private dispatch(agentId: string, label: string | null, target: Point): void {
+    if (!canDispatchCourier(new Set(this.couriers.keys()), agentId)) return;
+    const stop = courierStop(target, LAYOUT.width);
+    const tiles = findPath(this.grid, toTile(LAYOUT.door), toTile(stop));
+    if (!tiles) return;
+    const path = [LAYOUT.door, ...tiles.slice(0, -1).map((t) => tileCenter(t)), stop];
+    const courier = new Courier(agentId, this.sprites.courier, label, path);
+    this.couriers.set(agentId, courier);
+    this.actors.addChild(courier);
+  }
+}

@@ -12,6 +12,7 @@ import { C } from './scene/palette';
 import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
 import { applyViewMode } from './ui/kiosk';
+import { bindFxToggle } from './ui/fxToggle';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Sidebar } from './ui/sidebar';
 import { bindSoundControls } from './ui/soundControls';
@@ -63,6 +64,8 @@ async function boot(): Promise<void> {
   fit();
 
   const director = new Director(actors, bubbles, office, sprites);
+  world.addChildAt(director.fx.layer, world.getChildIndex(bubbles));
+  bindFxToggle((on) => director.fx.setEnabled(on));
   office.setBackdrop(!view.overlay);
   const sidebar = new Sidebar();
   bindThemeButtons((theme) => office.setTheme(theme));

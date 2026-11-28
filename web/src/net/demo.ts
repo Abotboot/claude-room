@@ -19,6 +19,8 @@ const STEPS: Array<(s: string, cwd: string) => Payload> = [
   (s, cwd) => tool(s, cwd, 'Edit', { file_path: `${cwd}/src/auth/auth.controller.ts` }),
   (s, cwd) => tool(s, cwd, 'TodoWrite', {}),
   (s, cwd) => tool(s, cwd, 'Bash', { command: 'npm test', description: 'Run unit tests' }),
+  (s, cwd) => done(s, cwd, 'Bash', { command: 'npm test' }),
+  (s, cwd) => tool(s, cwd, 'mcp__claude_ai_Linear__get_issue', { id: 'SHOP-142' }),
   (s, cwd) => tool(s, cwd, 'WebSearch', { query: 'jwt refresh token rotation' }),
   (s, cwd) => tool(s, cwd, 'Write', { file_path: `${cwd}/src/auth/token.spec.ts` }),
   (s, cwd) => ({
@@ -50,8 +52,17 @@ const STEPS: Array<(s: string, cwd: string) => Payload> = [
   }),
   (s, cwd) => ({ session_id: s, cwd, hook_event_name: 'SubagentStop', agent_id: `${s}-r` }),
   (s, cwd) => tool(s, cwd, 'Bash', { command: 'git commit -m "fix: rotate refresh tokens"' }),
+  (s, cwd) => done(s, cwd, 'Bash', { command: 'git commit -m "fix: rotate refresh tokens"' }),
+  (s, cwd) => done(s, cwd, 'Bash', { command: 'git push' }),
   (s, cwd) => ({ session_id: s, cwd, hook_event_name: 'Stop' }),
 ];
+
+/** Index of the permission step: the loop waits longer there, like a real boss would. */
+const BOSS_STEP = 11;
+
+function done(s: string, cwd: string, name: string, input: Payload): Payload {
+  return { ...tool(s, cwd, name, input), hook_event_name: 'PostToolUse' };
+}
 
 function tool(s: string, cwd: string, name: string, input: Payload): Payload {
   return { session_id: s, cwd, hook_event_name: 'PreToolUse', tool_name: name, tool_input: input };
@@ -77,7 +88,7 @@ export function startDemo(handlers: FeedHandlers): () => void {
     const loop = () => {
       const make = STEPS[step % STEPS.length];
       if (make) push(make(session, cwd));
-      const waitingForBoss = step % STEPS.length === 9;
+      const waitingForBoss = step % STEPS.length === BOSS_STEP;
       step++;
       timers.push(setTimeout(loop, waitingForBoss ? 7000 : 1800 + ((i * 977 + step * 431) % 2200)));
     };

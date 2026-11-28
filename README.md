@@ -8,7 +8,9 @@ Every Claude Code session walks into a little office. It types at its desk when 
 edits code, goes to the bookshelf to read, runs commands at the server rack and looks
 out the window when it searches the web. When it needs your permission it **walks to
 the BOSS desk (you) and waits in line**. Helpers (subagents) walk in, do their part and
-leave. Everything you see comes from real Claude Code hook events. Nothing is faked.
+leave. Passing tests throw confetti, a commit rings a bell, a push launches a rocket out of
+the window, and MCP calls arrive by courier (toggle them with **Effects**). Everything you
+see comes from real Claude Code hook events. Nothing is faked.
 
 > Unofficial community project. Not made by or affiliated with Anthropic.
 
