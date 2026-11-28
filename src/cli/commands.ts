@@ -1,9 +1,12 @@
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { request } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { startServer, DEFAULT_PORT } from '../server/server';
+import { newAccessToken } from '../server/lan-gate';
 import { openEventStore } from '../server/store/open';
 import type { EventStore } from '../server/store/types';
+import { lanBanner, listenHost, phoneUrl, pickLanAddress } from './lan';
 import { addHooks, buildCommand, hasHooks, HOOK_EVENTS, removeHooks } from './hooks-config';
 import {
   configPath,
@@ -21,6 +24,8 @@ export interface Flags {
   project: boolean;
   open: boolean;
   port: number;
+  /** Phone view on the same Wi-Fi. Off unless --lan is given. */
+  lan: boolean;
 }
 
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
@@ -112,9 +117,14 @@ export async function start(f: Flags, version: string): Promise<void> {
   if (!installed) await install(f);
 
   const url = `http://localhost:${f.port}`;
+  // 0.0.0.0 can bind next to an office already on 127.0.0.1:port, so ask first.
+  if (f.lan && (await health(f.port))) return alreadyRunning(f, url);
   const store = openStoreSafely();
+  const token = f.lan ? newAccessToken() : null;
   try {
     const server = await startServer({
+      host: listenHost(f.lan),
+      lan: token ? { token } : null,
       port: f.port,
       webDir: here('./web'),
       version,
@@ -126,6 +136,7 @@ export async function start(f: Flags, version: string): Promise<void> {
     console.log(
       dim('  Start or keep using Claude Code; your agents will walk in. Ctrl+C to stop.\n'),
     );
+    if (token) printLanBanner(f.port, token);
     if (f.open) openBrowser(url);
     const stop = () =>
       void server.close().then(() => {
@@ -136,11 +147,8 @@ export async function start(f: Flags, version: string): Promise<void> {
     process.on('SIGTERM', stop);
   } catch (err) {
     store?.close();
-    if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && (await health(f.port))) {
-      console.log(`Claude Room is already running at ${green(url)}`);
-      if (f.open) openBrowser(url);
-      return;
-    }
+    if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && (await health(f.port)))
+      return alreadyRunning(f, url);
     if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE') {
       throw new Error(
         `Port ${f.port} is busy. Try: npx claude-room --port 4778 (and set CLAUDE_ROOM_PORT=4778)`,
@@ -149,6 +157,18 @@ export async function start(f: Flags, version: string): Promise<void> {
     }
     throw err;
   }
+}
+
+function alreadyRunning(f: Flags, url: string): void {
+  console.log(`Claude Room is already running at ${green(url)}`);
+  if (f.lan) console.log(orange('  Stop it first to start again with the phone view (--lan).'));
+  if (f.open) openBrowser(url);
+}
+
+function printLanBanner(port: number, token: string): void {
+  const ip = pickLanAddress(networkInterfaces());
+  const ansi = process.stdout.isTTY === true && !process.env.NO_COLOR;
+  console.log(lanBanner(ip ? phoneUrl(ip, port, token) : null, { ansi }).join('\n') + '\n');
 }
 
 export async function doctor(f: Flags): Promise<void> {

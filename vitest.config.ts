@@ -31,6 +31,7 @@ export default defineConfig({
         'web/src/scene/flight.ts',
         'web/src/scene/links.ts',
         'web/src/stats/record.ts',
+        'web/src/ui/phone.ts',
       ],
       exclude: ['src/cli/index.ts', 'src/cli/ui.ts'],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },
