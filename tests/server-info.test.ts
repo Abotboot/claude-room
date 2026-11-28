@@ -1,9 +1,10 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseServerInfo } from '../src/server/hook-auth';
 import { publishServerInfo, removeServerInfo } from '../src/cli/server-info';
+import { expectMode } from './helpers/mode';
 
 let room = '';
 const saved = process.env.CLAUDE_ROOM_HOME;
@@ -25,8 +26,8 @@ describe('server.json (the secret the permission hook proves it knows)', () => {
       port: 4799,
       pid: process.pid,
     });
-    expect(statSync(file).mode & 0o777).toBe(0o600);
-    expect(statSync(room).mode & 0o777).toBe(0o700);
+    expectMode(file, 0o600);
+    expectMode(room, 0o700);
     expect(publishServerInfo(4799)).not.toBe(secret);
   });
 
@@ -34,7 +35,7 @@ describe('server.json (the secret the permission hook proves it knows)', () => {
     mkdirSync(room, { recursive: true });
     chmodSync(room, 0o755);
     publishServerInfo(1);
-    expect(statSync(room).mode & 0o777).toBe(0o700);
+    expectMode(room, 0o700);
   });
 
   it('is removed on stop, but only if it is still ours', () => {

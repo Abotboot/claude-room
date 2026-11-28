@@ -163,7 +163,8 @@ async function boot(): Promise<void> {
   if (!view.overlay) world.addChildAt(director.fx.flicker, world.getChildIndex(bubbles));
   // Focus mode: no effects, rare moments, idle breaks or rain (the Effects choice is kept).
   let fxOn = true;
-  let focus = loadFocus();
+  // `?focus` turns the extras off for this page only (tests, demos), without saving it.
+  let focus = params.has('focus') || loadFocus();
   // Replay shows the past: idle breaks, desk clutter and rare moments follow the real clock,
   // so they pause while replaying.
   let inReplay = false;

@@ -1,4 +1,4 @@
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execSync, spawn, spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -27,7 +27,8 @@ let room = '';
 
 beforeAll(() => {
   // Always rebuild: a stale dist/permission.mjs would test old code.
-  execFileSync('pnpm', ['exec', 'tsup'], { stdio: 'ignore' });
+  // On Windows pnpm is pnpm.cmd, which needs a shell. The command line is fixed, no input.
+  execSync('pnpm exec tsup', { stdio: 'ignore' });
   expect(existsSync(BUILT)).toBe(true);
 }, 60_000);
 beforeEach(() => {

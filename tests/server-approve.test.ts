@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +16,7 @@ import {
 } from '../src/server/hook-auth';
 import { startServer, type RoomServer, type RoomServerOptions } from '../src/server/server';
 import { hooks } from './fixtures/hooks';
+import { expectMode } from './helpers/mode';
 
 let server: RoomServer | null = null;
 afterEach(async () => {
@@ -315,7 +316,10 @@ describe('approve from the screen', () => {
   });
 
   it('fails closed when the audit log cannot be written', async () => {
-    const { port } = await boot({ auditFile: join('/nonexistent-dir', 'x', 'approvals.log') });
+    // A path through a plain file can't be created on any platform.
+    const plain = join(mkdtempSync(join(tmpdir(), 'claude-room-audit-file-')), 'plain');
+    writeFileSync(plain, '');
+    const { port } = await boot({ auditFile: join(plain, 'x', 'approvals.log') });
     const token = await tokenOf(port);
     const answer = ask(port);
     const [id] = await pendingIds(port);
@@ -372,7 +376,7 @@ describe('approve from the screen', () => {
     const [id] = await pendingIds(port);
     expect((await decide(port, { id, decision: 'deny' }, token)).status).toBe(204);
     await answer;
-    expect(statSync(auditFile).mode & 0o777).toBe(0o600);
+    expectMode(auditFile, 0o600);
   });
 
   describe('per-request nonce', () => {
