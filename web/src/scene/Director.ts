@@ -1,5 +1,6 @@
 import { Container } from 'pixi.js';
-import { bubbleApproval, type Decision, type PendingApproval } from '../../../src/shared/approvals';
+import { bubbleApproval, type PendingApproval } from '../../../src/shared/approvals';
+import type { BubbleChoice } from './Bubble';
 import { emptyConfig, resolveLook, type Look, type RoomConfig } from '../../../src/shared/config';
 import { hatFor } from '../../../src/shared/models';
 import type { Note } from '../../../src/shared/notes';
@@ -41,8 +42,8 @@ export class Director {
   private approvals: readonly PendingApproval[] = [];
   /** Only the approval the queue card shows in full gets bubble buttons. */
   private cardApproval: string | null = null;
-  private onDecide: ((id: string, decision: Decision) => void) | null = null;
-  private readonly actions = new Map<string, (d: Decision) => void>();
+  private onDecide: ((id: string, choice: BubbleChoice) => void) | null = null;
+  private readonly actions = new Map<string, (c: BubbleChoice) => void>();
   /** Agents already in the office when the page opens appear in place instead of walking in. */
   private firstSync = true;
   private energyVisible = true;
@@ -161,11 +162,11 @@ export class Director {
     });
   }
 
-  /** Allow / Deny in the ask bubble of the agent whose approval the queue card shows. */
+  /** Review / Deny in the ask bubble of the agent whose approval the queue card shows. */
   setApprovals(
     approvals: readonly PendingApproval[],
     cardApproval: string | null,
-    onDecide: (id: string, decision: Decision) => void,
+    onDecide: (id: string, choice: BubbleChoice) => void,
   ): void {
     this.approvals = approvals;
     this.cardApproval = cardApproval;
@@ -188,10 +189,10 @@ export class Director {
   }
 
   /** Stable per approval id, so the bubble only redraws when the approval changes. */
-  private actionFor(id: string, decide: (id: string, d: Decision) => void) {
+  private actionFor(id: string, decide: (id: string, c: BubbleChoice) => void) {
     let action = this.actions.get(id);
     if (!action) {
-      action = (d: Decision) => decide(id, d);
+      action = (c: BubbleChoice) => decide(id, c);
       this.actions.set(id, action);
     }
     return action;

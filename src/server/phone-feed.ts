@@ -24,3 +24,10 @@ export function forPhone(msg: ServerMessage): ServerMessage {
       return msg;
   }
 }
+
+/** Local tools without an Origin get the room, but never the pending approvals. */
+export function withoutApprovals(msg: ServerMessage): ServerMessage {
+  if (msg.type === 'hello') return { ...msg, approvals: [] };
+  if (msg.type === 'approvals') return { ...msg, items: [] };
+  return msg;
+}

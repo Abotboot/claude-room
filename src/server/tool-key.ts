@@ -13,3 +13,21 @@ export function toolCallKey(raw: unknown): string | null {
     .update(JSON.stringify([tool_name, tool_input ?? null]))
     .digest('hex');
 }
+
+export interface InputDigest {
+  readonly inputSha256: string;
+  readonly inputLength: number;
+}
+
+/** sha256 and length of the exact tool input JSON, for the audit log (empty if unencodable). */
+export function inputDigest(input: unknown): InputDigest {
+  try {
+    const json = JSON.stringify(input ?? null);
+    return {
+      inputSha256: createHash('sha256').update(json).digest('hex'),
+      inputLength: json.length,
+    };
+  } catch {
+    return { inputSha256: '', inputLength: 0 };
+  }
+}

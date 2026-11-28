@@ -1,15 +1,35 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
-export const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
-
 /** Requests must name a local host (DNS rebinding guard). */
 export const isLocalHost = (req: IncomingMessage) => LOCAL_HOST.test(req.headers.host ?? '');
-/** A browser's Origin, when sent, must be a local page too. */
-export const isLocalOrigin = (req: IncomingMessage) => {
-  const origin = req.headers.origin;
-  return !origin || LOCAL_ORIGIN.test(origin);
+/**
+ * A browser's Origin, when sent, must be exactly this server as the page addressed it
+ * (http://<Host>). Pages on other localhost ports are other sites.
+ */
+export const isSameOriginOrNone = (req: IncomingMessage) => {
+  const { origin, host } = req.headers;
+  return !origin || (!!host && origin.toLowerCase() === `http://${host.toLowerCase()}`);
 };
+
+/** Sent on every response: never framed (clickjacking), never content-sniffed. */
+export const SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
+  ['x-frame-options', 'DENY'],
+  ['content-security-policy', "frame-ancestors 'none'"],
+  ['x-content-type-options', 'nosniff'],
+  ['referrer-policy', 'no-referrer'],
+];
+
+export const isJson = (req: IncomingMessage) =>
+  /^application\/json\b/i.test(req.headers['content-type'] ?? '');
+
+/**
+ * Hook posts come from Node, never a browser: a JSON content type (a cross-site form or
+ * simple fetch cannot send one without a CORS preflight) and no Origin at all.
+ * Returns the status to refuse with, or 0.
+ */
+export const isHookPost = (req: IncomingMessage): number =>
+  req.headers.origin !== undefined ? 403 : isJson(req) ? 0 : 415;
 
 export class BodyTooLarge extends Error {}
 

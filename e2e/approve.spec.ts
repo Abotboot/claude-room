@@ -1,6 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
@@ -8,7 +7,8 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 const HOOK = 'dist/permission.mjs';
 const PORT = '4799';
 const CWD = '/work/e2e-approve';
-const AUDIT = join(process.env.CLAUDE_ROOM_E2E_HOME ?? '', '.claude-room', 'approvals.log');
+const ROOM = join(process.env.CLAUDE_ROOM_E2E_HOME ?? '', '.claude-room');
+const AUDIT = join(ROOM, 'approvals.log');
 
 interface HookRun {
   code: number | null;
@@ -21,8 +21,8 @@ const runHook = (payload: Record<string, unknown>): Promise<HookRun> =>
       env: {
         ...process.env,
         CLAUDE_ROOM_PORT: PORT,
-        // Only used if the server were down; never the real home.
-        CLAUDE_ROOM_HOME: mkdtempSync(join(tmpdir(), 'claude-room-e2e-hook-')),
+        // The e2e server's room dir (never the real home): the hook reads server.json there.
+        CLAUDE_ROOM_HOME: ROOM,
       },
     });
     let stdout = '';
@@ -72,6 +72,7 @@ test('the boss clicks Allow on the queue card and Claude gets the allow decision
 
   const hook = runHook(permission(session, 'npm install e2e-allow'));
   await expect(page.locator('#queue-detail')).toContainText('npm install e2e-allow');
+  // The bubble offers Review and Deny only; Allow lives on the card, armed after a short pause.
   await expect(page.locator('#queue-allow')).toBeEnabled();
   await page.locator('#queue-allow').click();
 

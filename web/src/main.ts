@@ -121,6 +121,9 @@ async function boot(): Promise<void> {
   let cardApproval: string | null = null;
   // Set once privacy and replay exist below; until then nothing is hidden.
   let approvalsHidden = () => false;
+  // The bubble never allows: Review brings the boss to the full request on the card.
+  const onBubble = (id: string, choice: 'review' | 'deny') =>
+    choice === 'review' ? sidebar.review() : void sidebar.decide('deny', id);
   /**
    * Allow / Deny only on the live office with full detail: never on a phone, in privacy mode
    * (the detail is hidden) or during replay (the scene is not the present).
@@ -128,19 +131,11 @@ async function boot(): Promise<void> {
   const refreshApprovals = () => {
     const visible = approver && !approvalsHidden() ? approvals : [];
     sidebar.setApprovals(visible);
-    director.setApprovals(
-      visible,
-      cardApproval,
-      (id, decision) => void sidebar.decide(decision, id),
-    );
+    director.setApprovals(visible, cardApproval, onBubble);
   };
   sidebar.onCardChange((id) => {
     cardApproval = id;
-    director.setApprovals(
-      approver && !approvalsHidden() ? approvals : [],
-      cardApproval,
-      (aid, decision) => void sidebar.decide(decision, aid),
-    );
+    director.setApprovals(approver && !approvalsHidden() ? approvals : [], cardApproval, onBubble);
   });
   const notifier = new WaitNotifier();
   const toasts = new Toasts(document.getElementById('toasts') as HTMLElement, (id) =>

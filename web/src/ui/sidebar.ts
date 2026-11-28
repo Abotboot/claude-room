@@ -77,6 +77,12 @@ const NOTE: Record<DecideResult, string> = {
   gone: 'Already answered or timed out.',
   error: 'Could not send. Answer in the terminal.',
 };
+/** How long Allow / Deny stay disabled after another request appears on the card. */
+export const ARM_DELAY_MS = 400;
+const linesLabel = (detail: string) => {
+  const n = detail.split('\n').length;
+  return n === 1 ? '1 line' : `${n} lines, all shown`;
+};
 const TOO_LONG = 'Too long to review here. Deny, or answer in the terminal.';
 
 export class Sidebar {
@@ -93,6 +99,7 @@ export class Sidebar {
   private shownTruncated = false;
   /** Told whenever the card starts showing another approval (bubbles follow the card). */
   private cardListener: (id: string | null) => void = () => undefined;
+  private armTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly onPick: (agentId: string) => void = () => undefined,
@@ -284,13 +291,37 @@ export class Sidebar {
       : "Answer it in that agent's Claude Code terminal.";
     $('queue-count').textContent =
       mine.length > 1 ? `Request 1 of ${mine.length} from this agent` : '';
+    $('queue-lines').textContent = pending ? linesLabel(pending.detail) : '';
     if (id === this.shownApproval) return;
     this.shownApproval = id;
     this.shownTruncated = pending?.truncated ?? false;
     $('queue-detail').textContent = pending ? `${pending.tool}: ${pending.detail}` : '';
     $('queue-note').textContent = this.shownTruncated ? TOO_LONG : '';
     $('queue-allow').hidden = this.shownTruncated;
-    for (const b of [$('queue-allow'), $('queue-deny')] as HTMLButtonElement[]) b.disabled = false;
+    this.armButtons(id);
     this.cardListener(id);
+  }
+
+  /**
+   * A request that just swapped in under the cursor must not take a click meant for the one
+   * before it: the buttons wake up only after a short pause (clickjacking, double clicks).
+   */
+  private armButtons(id: string | null): void {
+    const buttons = [$('queue-allow'), $('queue-deny')] as HTMLButtonElement[];
+    buttons.forEach((b) => (b.disabled = true));
+    clearTimeout(this.armTimer);
+    if (!id) return;
+    this.armTimer = setTimeout(() => {
+      if (this.shownApproval === id) buttons.forEach((b) => (b.disabled = false));
+    }, ARM_DELAY_MS);
+  }
+
+  /** Bring the boss to the card (the bubble's Review button). */
+  review(): void {
+    const card = $('queue-box');
+    card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    card.classList.remove('flash');
+    void card.offsetWidth;
+    card.classList.add('flash');
   }
 }

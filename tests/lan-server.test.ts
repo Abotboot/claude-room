@@ -5,11 +5,13 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { SESSION_COOKIE } from '../src/server/lan-gate';
+import { CHALLENGE_HEADER, hookProof, newChallenge, PROOF_HEADER } from '../src/server/hook-auth';
 import { startServer, type RoomServer } from '../src/server/server';
 import { PRIVATE_QUESTION } from '../src/shared/privacy';
 import { hooks } from './fixtures/hooks';
 
 const TOKEN = 'phone-token-0123456789';
+const SECRET = 'd'.repeat(64);
 const PHONE_HOST = '192.168.1.50';
 
 let server: RoomServer | null = null;
@@ -53,8 +55,17 @@ const http = (
     req.end();
   });
 
-const local = (method: string, path: string, body?: string) =>
-  http(method, path, { host: `127.0.0.1:${server?.port ?? 0}` }, body);
+const local = (method: string, path: string, body?: string, extra: Record<string, string> = {}) =>
+  http(
+    method,
+    path,
+    {
+      host: `127.0.0.1:${server?.port ?? 0}`,
+      ...(body ? { 'content-type': 'application/json' } : {}),
+      ...extra,
+    },
+    body,
+  );
 
 const webDir = () => {
   const d = mkdtempSync(join(tmpdir(), 'claude-room-web-'));
@@ -220,9 +231,14 @@ describe('privacy is forced for phones', () => {
       port: 0,
       lan: { token: TOKEN, isLoopback: () => !phone },
       approvalTimeoutMs: 2_000,
+      hookSecret: SECRET,
     });
     const port = server.port;
-    const waiting = local('POST', '/permission', JSON.stringify(hooks.permission));
+    const challenge = newChallenge();
+    const waiting = local('POST', '/permission', JSON.stringify(hooks.permission), {
+      [CHALLENGE_HEADER]: challenge,
+      [PROOF_HEADER]: hookProof(SECRET, challenge),
+    });
     let pending: unknown[] = [];
     for (let i = 0; i < 50 && pending.length === 0; i++) {
       pending = JSON.parse((await local('GET', '/api/approvals')).body) as unknown[];

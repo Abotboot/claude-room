@@ -517,10 +517,10 @@ h1 {
   overflow-wrap: anywhere;
 }
 .queue-detail {
-  margin: 10px 0 0;
+  margin: 4px 0 0;
   padding: 8px 10px;
-  max-height: 140px;
-  overflow: auto;
+  /* No height cap: everything the boss approves is on screen, nothing hides below a fold. */
+  overflow-x: auto;
   background: var(--ink);
   color: var(--cream);
   border: 2px solid var(--ink);
@@ -564,6 +564,22 @@ h1 {
   margin-top: 6px;
   color: var(--warn);
   font-size: 12px;
+}
+.queue-lines {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.queue-lines:empty {
+  display: none;
+}
+.queue-card.flash {
+  animation: queue-flash 0.6s steps(3) 2;
+}
+@keyframes queue-flash {
+  50% {
+    outline: 3px solid var(--warn);
+  }
 }
 .queue-count {
   margin-top: 8px;

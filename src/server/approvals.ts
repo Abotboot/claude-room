@@ -21,15 +21,33 @@ export interface ApprovalRequest {
   cancel(): void;
 }
 
+/** How a request ended without a click, as remembered for a late click. */
+export type Ending = 'timeout' | 'cancel' | Decision;
+
 export type FindResult =
-  | { readonly ok: true; readonly item: PendingApproval }
+  | { readonly ok: true; readonly item: PendingApproval; readonly alive: boolean }
+  | {
+      readonly ok: false;
+      readonly why: 'ended';
+      readonly item: PendingApproval;
+      readonly ending: Ending;
+    }
   | { readonly ok: false; readonly why: 'not-pending' | 'bad-nonce' };
+
+/** Audit-only facts about a request, never sent to the page. */
+export interface AuditExtras {
+  readonly inputSha256?: string;
+  readonly inputLength?: number;
+}
 
 export interface OpenExtra {
   /** Identifies the tool call, so a finished tool ends only its own request. */
   readonly matchKey?: string | null;
   /** The PermissionRequest event, to keep the agent asking while this request waits. */
   readonly ask?: RoomEvent | null;
+  /** False once the hook's connection is gone (a click then comes too late). */
+  readonly alive?: () => boolean;
+  readonly audit?: AuditExtras;
 }
 
 export interface ApprovalBroker {
@@ -37,8 +55,15 @@ export interface ApprovalBroker {
     item: Pick<PendingApproval, 'agentId' | 'tool' | 'detail' | 'truncated'>,
     extra?: OpenExtra,
   ): ApprovalRequest | null;
-  /** The pending request with this id, only if the nonce is its own (constant-time compare). */
+  /**
+   * The pending request with this id, only if the nonce is its own (constant-time compare).
+   * A request that ended a moment ago is reported as 'ended' (only with its own nonce).
+   */
   find(id: string, nonce: string): FindResult;
+  /** Ends a request whose outcome the caller already logged (a late click). */
+  cancelQuietly(id: string): void;
+  /** Audit-only facts of a pending request. */
+  auditOf(id: string): AuditExtras;
   /** Returns the request if it was pending (and ends it), else null. Single use. */
   decide(id: string, decision: Decision): PendingApproval | null;
   /** Ends the oldest request of this agent for this tool call; null if none matches. */
@@ -55,13 +80,18 @@ interface Entry {
   readonly item: PendingApproval;
   readonly matchKey: string | null;
   readonly ask: RoomEvent | null;
+  readonly alive: () => boolean;
+  readonly audit: AuditExtras;
   readonly finish: (d: Decision | null) => void;
 }
 
-type Ending =
+type How =
   | { readonly kind: 'decision'; readonly decision: Decision }
   | { readonly kind: 'timeout' }
-  | { readonly kind: 'cancel'; readonly reason: CancelReason };
+  | { readonly kind: 'cancel'; readonly reason: CancelReason; readonly quiet?: boolean };
+
+/** How many ended requests are remembered for late clicks. */
+const RECENT = 64;
 
 const hex16 = () => randomBytes(16).toString('hex');
 
@@ -70,17 +100,27 @@ export function createApprovalBroker(opts: {
   now: () => number;
   onChange: () => void;
   /** Told about every end without a click (timeout or cancel), for the audit log. */
-  onEnd?: (item: PendingApproval, outcome: 'timeout' | 'cancel', reason?: CancelReason) => void;
+  onEnd?: (
+    item: PendingApproval,
+    outcome: 'timeout' | 'cancel',
+    reason: CancelReason | undefined,
+    audit: AuditExtras,
+  ) => void;
 }): ApprovalBroker {
   let pending: ReadonlyMap<string, Entry> = new Map();
+  let recent: ReadonlyArray<{ readonly item: PendingApproval; readonly ending: Ending }> = [];
 
-  const end = (id: string, how: Ending): Entry | null => {
+  const end = (id: string, how: How): Entry | null => {
     const entry = pending.get(id);
     if (!entry) return null;
     pending = new Map([...pending].filter(([k]) => k !== id));
+    const ending: Ending = how.kind === 'decision' ? how.decision : how.kind;
+    recent = [...recent.slice(-(RECENT - 1)), { item: entry.item, ending }];
     entry.finish(how.kind === 'decision' ? how.decision : null);
-    if (how.kind === 'timeout') opts.onEnd?.(entry.item, 'timeout');
-    if (how.kind === 'cancel') opts.onEnd?.(entry.item, 'cancel', how.reason);
+    if (how.kind === 'timeout') opts.onEnd?.(entry.item, 'timeout', undefined, entry.audit);
+    if (how.kind === 'cancel' && !how.quiet) {
+      opts.onEnd?.(entry.item, 'cancel', how.reason, entry.audit);
+    }
     opts.onChange();
     return entry;
   };
@@ -101,7 +141,14 @@ export function createApprovalBroker(opts: {
           clearTimeout(timer);
           resolve(d);
         };
-        const entry = { item, matchKey: extra.matchKey ?? null, ask: extra.ask ?? null, finish };
+        const entry: Entry = {
+          item,
+          matchKey: extra.matchKey ?? null,
+          ask: extra.ask ?? null,
+          alive: extra.alive ?? (() => true),
+          audit: extra.audit ?? {},
+          finish,
+        };
         pending = new Map([...pending, [id, entry]]);
       });
       opts.onChange();
@@ -109,10 +156,18 @@ export function createApprovalBroker(opts: {
     },
     find(id, nonce) {
       const entry = pending.get(id);
-      if (!entry) return { ok: false, why: 'not-pending' };
-      if (!tokenMatches(entry.item.nonce, nonce)) return { ok: false, why: 'bad-nonce' };
-      return { ok: true, item: entry.item };
+      if (entry) {
+        if (!tokenMatches(entry.item.nonce, nonce)) return { ok: false, why: 'bad-nonce' };
+        return { ok: true, item: entry.item, alive: entry.alive() };
+      }
+      const ended = recent.find((r) => r.item.id === id);
+      if (ended && tokenMatches(ended.item.nonce, nonce)) {
+        return { ok: false, why: 'ended', item: ended.item, ending: ended.ending };
+      }
+      return { ok: false, why: 'not-pending' };
     },
+    auditOf: (id) => pending.get(id)?.audit ?? {},
+    cancelQuietly: (id) => void end(id, { kind: 'cancel', reason: 'hook-gone', quiet: true }),
     decide: (id, decision) => end(id, { kind: 'decision', decision })?.item ?? null,
     cancelMatching(agentId, matchKey) {
       const hit = entries().find((e) => e.item.agentId === agentId && e.matchKey === matchKey);

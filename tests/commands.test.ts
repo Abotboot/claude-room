@@ -199,7 +199,29 @@ describe('cli commands', () => {
   it('uninstall also removes the approve hook', async () => {
     await install(flags());
     await setApproveFromScreen(flags(), true);
+    expect(existsSync(join(home, '.claude-room', 'permission.mjs'))).toBe(true);
     await uninstall(flags());
     expect(read()).toEqual({});
+    expect(existsSync(join(home, '.claude-room', 'permission.mjs'))).toBe(false);
+  });
+
+  it('turning it off deletes the hook script too', async () => {
+    await install(flags());
+    await setApproveFromScreen(flags(), true);
+    await setApproveFromScreen(flags(), false);
+    expect(existsSync(join(home, '.claude-room', 'permission.mjs'))).toBe(false);
+  });
+
+  it('tells the user instead of silently rewriting an approve entry they changed', async () => {
+    await install(flags());
+    await setApproveFromScreen(flags(), true);
+    const changed = read();
+    changed.hooks.PermissionRequest.at(-1).matcher = 'Bash';
+    writeFileSync(settingsFile(), JSON.stringify(changed));
+    expect(await setApproveFromScreen(flags({ yes: false }), true)).toBe(false);
+    expect(logs.join('\n')).toMatch(/changed by hand/);
+    expect(read().hooks.PermissionRequest.at(-1).matcher).toBe('Bash');
+    expect(await setApproveFromScreen(flags(), true)).toBe(true);
+    expect(read().hooks.PermissionRequest.at(-1).matcher).toBe('*');
   });
 });

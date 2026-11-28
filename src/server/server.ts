@@ -24,17 +24,21 @@ import { handleConfigPut } from './config-api';
 import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
 import { newToken } from './guards';
-import { readJson, send } from './http';
+import { isHookPost, readJson, SECURITY_HEADERS, send } from './http';
+import { createChallengeGuard } from './hook-auth';
 import { createRateLimiter, type RateRule } from './rate-limit';
 import { toolCallKey } from './tool-key';
 import { createLanAccess, type LanOptions, type Viewer } from './lan-access';
-import { forPhone } from './phone-feed';
+import { forPhone, withoutApprovals } from './phone-feed';
 import { privateState } from '../shared/privacy';
 import { serveStatic } from './static';
 import { createTranscriptTailer, type TranscriptTailer } from './transcript-tailer';
 import type { EventStore } from './store/types';
 
 export const DEFAULT_PORT = 4777;
+
+/** Who a websocket feeds: the page itself, a local tool without an Origin, or a phone. */
+type Feed = 'page' | 'tool' | Viewer;
 const LOG_LIMIT = 200;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
@@ -60,6 +64,11 @@ export interface RoomServerOptions {
   auditFile?: string | null;
   /** Override the rate limits of the approve routes (tests). */
   approveRateLimits?: Partial<Record<ApproveRoute, RateRule>>;
+  /**
+   * Per-launch secret shared with the permission hook through server.json. Without it,
+   * /permission refuses everything (approve from the screen is off).
+   */
+  hookSecret?: string | null;
 }
 
 export interface RoomServer {
@@ -95,7 +104,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   let log: LogEntry[] = [];
   const configFile = opts.configFile ?? null;
   let config = configFile ? loadConfig(configFile) : emptyConfig();
-  const clients = new Map<WebSocket, Viewer>();
+  const clients = new Map<WebSocket, Feed>();
   const store = opts.store ?? null;
   let storeWarned = false;
 
@@ -119,14 +128,16 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     send(res, 200, { from: q.from, to: q.to, events, truncated });
   };
 
-  const encode = (msg: ServerMessage, viewer: Viewer) =>
-    JSON.stringify(viewer === 'phone' ? forPhone(msg) : msg);
+  const encode = (msg: ServerMessage, feed: Feed) =>
+    JSON.stringify(
+      feed === 'phone' ? forPhone(msg) : feed === 'tool' ? withoutApprovals(msg) : msg,
+    );
   const broadcast = (msg: ServerMessage) => {
-    const data: Partial<Record<Viewer, string>> = {};
-    for (const [c, viewer] of clients) {
+    const data: Partial<Record<Feed, string>> = {};
+    for (const [c, feed] of clients) {
       if (c.readyState !== c.OPEN) continue;
-      data[viewer] ??= encode(msg, viewer);
-      c.send(data[viewer]);
+      data[feed] ??= encode(msg, feed);
+      c.send(data[feed]);
     }
   };
 
@@ -149,7 +160,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     timeoutMs: opts.approvalTimeoutMs ?? APPROVAL_WAIT_MS,
     now,
     onChange: () => broadcast({ type: 'approvals', items: broker.list() }),
-    onEnd: (item, outcome, reason) => auditQuietly({ ...item, outcome, reason }),
+    onEnd: (item, outcome, reason, extras) => auditQuietly({ ...item, ...extras, outcome, reason }),
   });
 
   const setState = (next: RoomState) => {
@@ -173,6 +184,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   const approve: ApproveContext = {
     broker,
     token: newToken(),
+    hookSecret: opts.hookSecret ?? null,
+    challenges: createChallengeGuard(),
     limiter: createRateLimiter({ ...DEFAULT_APPROVE_LIMITS, ...opts.approveRateLimits }, now),
     bodyLimit: limit,
     audit,
@@ -205,6 +218,12 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   };
 
   async function handleEvent(req: IncomingMessage, res: ServerResponse) {
+    // Hooks are plain Node processes: JSON, and never an Origin (websites always send one).
+    const refused = isHookPost(req);
+    if (refused) {
+      req.resume();
+      return send(res, refused, { error: 'hooks only' });
+    }
     const body = await readJson(req, res, limit);
     if (!body) return;
     const raw = body.value;
@@ -233,6 +252,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   };
 
   const server = createServer((req, res) => {
+    // Never framed, never sniffed: on every answer, including refusals and static files.
+    for (const [name, value] of SECURITY_HEADERS) res.setHeader(name, value);
     const viewer = access.http(req, res);
     if (!viewer) return;
     const url = req.url ?? '/';
@@ -272,10 +293,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
+    // Approvals (full detail and nonces) go only to the page of this exact origin.
+    const feed: Feed =
+      viewer === 'phone' ? 'phone' : req.headers.origin === undefined ? 'tool' : 'page';
     wss.handleUpgrade(req, socket, head, (ws) => {
-      clients.set(ws, viewer);
+      clients.set(ws, feed);
       ws.on('close', () => clients.delete(ws));
-      ws.send(encode({ type: 'hello', state, log, config, approvals: broker.list() }, viewer));
+      ws.send(encode({ type: 'hello', state, log, config, approvals: broker.list() }, feed));
     });
   });
 

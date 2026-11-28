@@ -6,7 +6,7 @@ import type { Decision } from './hook-output';
 import { redactSecrets } from './redact';
 
 /** How a request ended: a click, or one of the ways Claude falls back to the terminal. */
-export type AuditOutcome = Decision | 'timeout' | 'cancel' | 'fallback';
+export type AuditOutcome = Decision | 'timeout' | 'cancel' | 'fallback' | 'late';
 
 export interface AuditRecord {
   readonly at: number;
@@ -19,6 +19,9 @@ export interface AuditRecord {
   readonly tool: string;
   readonly detail: string;
   readonly truncated: boolean;
+  /** sha256 and length of the exact tool input JSON (the summary is short and masked). */
+  readonly inputSha256?: string;
+  readonly inputLength?: number;
 }
 
 /** Long enough to recognise the request, short enough that the log never holds whole files. */
@@ -41,6 +44,7 @@ export function auditLine(r: AuditRecord): string {
     tool: r.tool,
     summary: auditSummary(r.detail),
     truncated: r.truncated,
+    ...(r.inputSha256 ? { input_sha256: r.inputSha256, input_length: r.inputLength } : {}),
     via: 'screen',
   })}\n`;
 }

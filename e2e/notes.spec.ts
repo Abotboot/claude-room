@@ -14,7 +14,10 @@ test('a note between teammates flies as a paper plane', async ({ page, request }
     request.post('/event', { data: { session_id: id, cwd, hook_event_name: 'SessionStart' } });
   await start('n1', '/work/alpha');
   await start('n2', '/work/beta');
-  await expect.poll(async () => (await room(page)).chars.length).toBe(2);
+  // Other specs share the server and may have agents in the room too: count only ours.
+  const ours = async () =>
+    (await room(page)).chars.filter((c) => c.id === 'n1' || c.id === 'n2').length;
+  await expect.poll(ours).toBe(2);
 
   const planes: number[] = [];
   const watching = page.evaluate(

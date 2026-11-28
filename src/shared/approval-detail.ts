@@ -17,36 +17,76 @@ export interface ApprovalDetail {
 /** Fields that say most about what happens, shown first when present. */
 const FIRST_KEYS = ['command', 'file_path', 'notebook_path', 'path', 'url', 'query', 'pattern'];
 
+/** Longest raw text we look at; anything longer cannot be shown in full anyway. */
+const MAX_RAW = MAX_DETAIL * 4;
+/** Longest tool name we show. */
+const MAX_TOOL = 100;
+
 /**
- * C0/C1 controls (except tab and newline), DEL, bidi overrides and isolates, zero-width
- * characters, line/paragraph separators and the BOM.
+ * A whitelist: letters, digits, punctuation, symbols, the ASCII space and newline. Everything
+ * else (controls, tabs, other spaces, bidi and zero-width marks, combining marks, unassigned
+ * and private-use code points) is shown as [U+XXXX], so the text cannot pretend to be another.
  */
-// Hidden characters are exactly what this matches.
-const HIDDEN = new RegExp(
-  // eslint-disable-next-line no-control-regex
-  '[\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F\\u061C\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2069\\uFEFF]',
-  'g',
-);
-const MANY_BREAKS = /\n{3,}/g;
+const VISIBLE = /^[\p{L}\p{N}\p{P}\p{S} \n]$/u;
+/** Letters and symbols that draw nothing at all (Braille blank, Hangul fillers). */
+const BLANK_LOOKING = new Set([0x2800, 0x3164, 0x115f, 0x1160, 0xffa0]);
+/** Two or more lines holding nothing but whitespace. */
+const BLANK_RUN = /(?:^|\n)((?:[^\S\n]*\n){1,}[^\S\n]*)(?=\n)/gu;
+/** Long runs of spaces push the rest of a line out of view. */
+const SPACE_RUN = / {16,}/g;
 
 const codePoint = (ch: string) =>
   `[U+${(ch.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}]`;
 
-/** Shows hidden characters as [U+XXXX] and long runs of empty lines as a count. */
+const isVisible = (ch: string) => VISIBLE.test(ch) && !BLANK_LOOKING.has(ch.codePointAt(0) ?? 0);
+
+function collapseBlankLines(text: string): string {
+  return text.replace(BLANK_RUN, (whole, run: string) => {
+    const lines = run.split('\n').length;
+    if (lines < 2) return whole;
+    return `${whole.startsWith('\n') ? '\n' : ''}[${lines} blank lines]`;
+  });
+}
+
+/** Shows hidden characters as [U+XXXX] and long blank stretches as a count. */
 export function sanitizeDetail(text: string): string {
-  return text
-    .replace(HIDDEN, codePoint)
-    .replace(MANY_BREAKS, (run) => `\n[${run.length} line breaks]\n`);
+  const collapsed = collapseBlankLines(text).replace(SPACE_RUN, (r) => `[${r.length} spaces]`);
+  let out = '';
+  for (const ch of collapsed) out += isVisible(ch) ? ch : codePoint(ch);
+  return out;
+}
+
+/** The tool name, made visible the same way and capped. */
+export function sanitizeTool(tool: string): string {
+  let shown = '';
+  for (const ch of tool) shown += ch !== '\n' && isVisible(ch) ? ch : codePoint(ch);
+  return shown.length > MAX_TOOL ? `${shown.slice(0, MAX_TOOL)}…` : shown;
 }
 
 const valueText = (value: unknown): string =>
   typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value));
 
+const fieldLines = (record: Record<string, unknown>, keys: readonly string[]) =>
+  keys.map((k) => `${k}: ${valueText(record[k])}`);
+
 function rawDetail(tool: string, input: unknown): string | null {
-  if (!input || typeof input !== 'object') return tool;
+  if (input === undefined || input === null) return tool;
+  if (typeof input !== 'object' || Array.isArray(input)) {
+    try {
+      return JSON.stringify(input) ?? tool;
+    } catch {
+      return null;
+    }
+  }
   const record = input as Record<string, unknown>;
   if (tool === 'Bash' && typeof record.command === 'string' && record.command) {
-    return record.command;
+    // Every field but the description: sandbox, background and timeout flags matter.
+    const rest = Object.keys(record).filter((k) => k !== 'command' && k !== 'description');
+    try {
+      return [record.command, ...fieldLines(record, rest)].join('\n');
+    } catch {
+      return null;
+    }
   }
   const keys = Object.keys(record);
   const ordered = [
@@ -55,7 +95,7 @@ function rawDetail(tool: string, input: unknown): string | null {
   ];
   if (ordered.length === 0) return tool;
   try {
-    return ordered.map((k) => `${k}: ${valueText(record[k])}`).join('\n');
+    return fieldLines(record, ordered).join('\n');
   } catch {
     return null;
   }
@@ -64,9 +104,9 @@ function rawDetail(tool: string, input: unknown): string | null {
 /** The full command (Bash) or every field of the tool input, capped and made visible. */
 export function approvalDetail(tool: string, input: unknown): ApprovalDetail {
   const raw = rawDetail(tool, input);
-  if (raw === null) return { detail: tool, truncated: true };
-  const text = sanitizeDetail(raw);
-  return text.length > MAX_DETAIL
+  if (raw === null) return { detail: sanitizeTool(tool), truncated: true };
+  const text = sanitizeDetail(raw.slice(0, MAX_RAW));
+  return text.length > MAX_DETAIL || raw.length > MAX_RAW
     ? { detail: `${text.slice(0, MAX_DETAIL)}…`, truncated: true }
     : { detail: text, truncated: false };
 }

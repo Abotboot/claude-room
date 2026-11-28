@@ -15,9 +15,11 @@ export const isSameOrigin = (origin: string | undefined, host: string | undefine
  * Browsers mark a fetch from the page itself with Sec-Fetch-Site: same-origin and never let
  * a script fake it. Plain non-browser clients send nothing and are refused (they would have to
  * forge the header on purpose: same-user local processes are trusted, see the README).
+ * Sec-Fetch-Dest must be "empty" (a fetch), so a page loaded in a frame or an iframe never
+ * counts (clickjacking), on top of the X-Frame-Options / frame-ancestors headers.
  */
 export const isSameOriginFetch = (h: IncomingHttpHeaders): boolean =>
-  h['sec-fetch-site'] === 'same-origin';
+  h['sec-fetch-site'] === 'same-origin' && h['sec-fetch-dest'] === 'empty';
 
 /**
  * The page gets the decision token from GET /api/bootstrap. Browsers never let another site

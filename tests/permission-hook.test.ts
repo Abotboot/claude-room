@@ -1,18 +1,29 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { request } from 'node:http';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createServer, request, type Server } from 'node:http';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { serverProof } from '../src/server/hook-auth';
 import { startServer, type RoomServer, type RoomServerOptions } from '../src/server/server';
 import { hooks } from './fixtures/hooks';
 
 const HOOK = 'dist/permission.mjs';
 let server: RoomServer | null = null;
 
+const SECRET = 'c'.repeat(64);
+/** A room dir with the server.json the real server writes at start. */
+let home = '';
+
 beforeAll(() => {
-  if (!existsSync(HOOK)) execFileSync('pnpm', ['exec', 'tsup'], { stdio: 'ignore' });
+  // Always rebuild: a stale dist/permission.mjs would test old code.
+  execFileSync('pnpm', ['exec', 'tsup'], { stdio: 'ignore' });
+  expect(existsSync(HOOK)).toBe(true);
 }, 60_000);
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'claude-room-hook-home-'));
+  writeFileSync(join(home, 'server.json'), JSON.stringify({ secret: SECRET }), { mode: 0o600 });
+});
 afterEach(async () => {
   await server?.close();
   server = null;
@@ -26,7 +37,7 @@ interface Run {
 const runHook = (input: string, port: number): Promise<Run> =>
   new Promise((resolve) => {
     const child = spawn('node', [HOOK], {
-      env: { ...process.env, CLAUDE_ROOM_PORT: String(port) },
+      env: { ...process.env, CLAUDE_ROOM_PORT: String(port), CLAUDE_ROOM_HOME: home },
     });
     let stdout = '';
     child.stdout.on('data', (c) => (stdout += c));
@@ -55,7 +66,10 @@ const click = async (port: number, decision: 'allow' | 'deny') => {
     if (!ids.length) await new Promise((r) => setTimeout(r, 20));
   }
   const { token } = JSON.parse(
-    await get(port, '/api/bootstrap', { 'sec-fetch-site': 'same-origin' }),
+    await get(port, '/api/bootstrap', {
+      'sec-fetch-site': 'same-origin',
+      'sec-fetch-dest': 'empty',
+    }),
   ) as { token: string };
   const body = JSON.stringify({ id: ids[0]?.id, nonce: ids[0]?.nonce, decision });
   await new Promise<void>((resolve, reject) => {
@@ -69,6 +83,7 @@ const click = async (port: number, decision: 'allow' | 'deny') => {
           host: `localhost:${port}`,
           origin: `http://localhost:${port}`,
           'sec-fetch-site': 'same-origin',
+          'sec-fetch-dest': 'empty',
           'x-claude-room-token': token,
           'content-type': 'application/json',
         },
@@ -84,7 +99,7 @@ const click = async (port: number, decision: 'allow' | 'deny') => {
 };
 
 const boot = async (opts: RoomServerOptions = {}) => {
-  server = await startServer({ port: 0, ...opts });
+  server = await startServer({ port: 0, hookSecret: SECRET, ...opts });
   return server.port;
 };
 
@@ -184,5 +199,80 @@ describe('permission.mjs (the opt-in PermissionRequest hook)', () => {
     expect(items[0]?.truncated).toBe(true);
     await click(port, 'deny');
     expect(JSON.parse((await done).stdout).hookSpecificOutput.decision.behavior).toBe('deny');
+  });
+
+  describe('mutual authentication', () => {
+    /** Something else listening on the port that answers "allow" to everything. */
+    const impostor = (answer: (body: string, headers: Record<string, unknown>) => unknown) =>
+      new Promise<{ srv: Server; port: number; seen: Array<Record<string, unknown>> }>(
+        (resolve) => {
+          const seen: Array<Record<string, unknown>> = [];
+          const srv = createServer((req, res) => {
+            let body = '';
+            req.on('data', (c) => (body += c));
+            req.on('end', () => {
+              seen.push(req.headers);
+              res.writeHead(200, { 'content-type': 'application/json' });
+              res.end(JSON.stringify(answer(body, req.headers)));
+            });
+          });
+          srv.listen(0, '127.0.0.1', () => {
+            const addr = srv.address();
+            resolve({ srv, port: typeof addr === 'object' && addr ? addr.port : 0, seen });
+          });
+        },
+      );
+
+    it('never prints an allow from a listener that does not know the secret', async () => {
+      const fake = await impostor(() => ({
+        decision: 'allow',
+        id: 'a'.repeat(32),
+        proof: 'f'.repeat(64),
+      }));
+      const res = await runHook(JSON.stringify(hooks.permission), fake.port);
+      fake.srv.close();
+      expect(res).toEqual({ code: 0, stdout: '' });
+      // It sent a challenge and a proof, never the secret itself.
+      const headers = JSON.stringify(fake.seen);
+      expect(headers).toContain('x-claude-room-challenge');
+      expect(headers).not.toContain(SECRET);
+    });
+
+    it('rejects a signature for another decision or request id', async () => {
+      const fake = await impostor((_b, h) => {
+        const challenge = String(h['x-claude-room-challenge']);
+        // Signed by someone with the secret, but for deny: cannot be turned into an allow.
+        return {
+          decision: 'allow',
+          id: 'a'.repeat(32),
+          proof: serverProof(SECRET, challenge, 'deny', 'a'.repeat(32)),
+        };
+      });
+      const res = await runHook(JSON.stringify(hooks.permission), fake.port);
+      fake.srv.close();
+      expect(res).toEqual({ code: 0, stdout: '' });
+    });
+
+    it('prints nothing without server.json, and never contacts the port', async () => {
+      const fake = await impostor(() => ({ decision: 'allow' }));
+      rmSync(join(home, 'server.json'));
+      const res = await runHook(JSON.stringify(hooks.permission), fake.port);
+      fake.srv.close();
+      expect(res).toEqual({ code: 0, stdout: '' });
+      expect(fake.seen).toEqual([]);
+    });
+
+    it('leaves questions and plan approval to the terminal', async () => {
+      const fake = await impostor(() => ({ decision: 'allow' }));
+      for (const tool of ['AskUserQuestion', 'ExitPlanMode']) {
+        const res = await runHook(
+          JSON.stringify({ ...hooks.permission, tool_name: tool }),
+          fake.port,
+        );
+        expect(res).toEqual({ code: 0, stdout: '' });
+      }
+      fake.srv.close();
+      expect(fake.seen).toEqual([]);
+    });
   });
 });

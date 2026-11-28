@@ -10,6 +10,7 @@ export {
   MAX_DETAIL,
   PREVIEW_MAX,
   sanitizeDetail,
+  sanitizeTool,
   type ApprovalDetail,
 } from './approval-detail';
 export {

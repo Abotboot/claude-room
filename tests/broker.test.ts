@@ -90,7 +90,7 @@ describe('approval broker', () => {
     const a = b.open(item());
     const c = b.open(item());
     if (!a || !c) throw new Error('no request');
-    expect(b.find(a.id, a.nonce)).toEqual({
+    expect(b.find(a.id, a.nonce)).toMatchObject({
       ok: true,
       item: expect.objectContaining({ id: a.id }),
     });
@@ -146,6 +146,46 @@ describe('approval broker', () => {
     expect(b.askFor('other')).toBeNull();
   });
 
+  it('remembers recently ended requests, so a late click can be told apart', () => {
+    const b = make();
+    const req = b.open(item());
+    if (!req) throw new Error('no request');
+    vi.advanceTimersByTime(1_001);
+    expect(b.find(req.id, req.nonce)).toEqual({
+      ok: false,
+      why: 'ended',
+      item: expect.objectContaining({ id: req.id }),
+      ending: 'timeout',
+    });
+    // Without its own nonce an ended request is just unknown.
+    expect(b.find(req.id, 'f'.repeat(32))).toEqual({ ok: false, why: 'not-pending' });
+  });
+
+  it('reports whether the hook is still connected', () => {
+    let alive = true;
+    const b = make();
+    const req = b.open(item(), { alive: () => alive });
+    if (!req) throw new Error('no request');
+    expect(b.find(req.id, req.nonce)).toMatchObject({ ok: true, alive: true });
+    alive = false;
+    expect(b.find(req.id, req.nonce)).toMatchObject({ ok: true, alive: false });
+  });
+
+  it('carries audit extras to onEnd without putting them in the list', async () => {
+    const onEnd = vi.fn();
+    const b = createApprovalBroker({ timeoutMs: 10, now: () => 1, onChange: vi.fn(), onEnd });
+    const req = b.open(item(), { audit: { inputSha256: 'a'.repeat(64), inputLength: 9 } });
+    expect(b.list()[0]).not.toHaveProperty('inputSha256');
+    vi.advanceTimersByTime(11);
+    await req?.wait;
+    expect(onEnd).toHaveBeenCalledWith(
+      expect.objectContaining({ id: req?.id }),
+      'timeout',
+      undefined,
+      { inputSha256: 'a'.repeat(64), inputLength: 9 },
+    );
+  });
+
   it('caps the number of pending requests', () => {
     const b = make();
     for (let i = 0; i < MAX_PENDING; i++) expect(b.open(item(`a${i}`))).not.toBeNull();
@@ -179,7 +219,7 @@ describe('guards', () => {
 
   it('only hands out the token to same-origin page loads', () => {
     const host = 'localhost:4777';
-    const same = { 'sec-fetch-site': 'same-origin' };
+    const same = { 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'empty' };
     expect(isBootstrapAllowed({ host })).toBe(false);
     expect(isBootstrapAllowed({ host, 'sec-fetch-site': 'none' })).toBe(false);
     expect(isBootstrapAllowed({ host, ...same })).toBe(true);
@@ -187,6 +227,10 @@ describe('guards', () => {
     expect(isBootstrapAllowed({ host, origin: 'http://localhost:4777', ...same })).toBe(true);
     expect(isBootstrapAllowed({ host, origin: 'https://evil.com', ...same })).toBe(false);
     expect(isBootstrapAllowed({ host: 'evil.com' })).toBe(false);
+    // From a frame or iframe: never, even same-origin.
+    expect(isBootstrapAllowed({ host, ...same, 'sec-fetch-dest': 'iframe' })).toBe(false);
+    expect(isBootstrapAllowed({ host, ...same, 'sec-fetch-dest': 'frame' })).toBe(false);
+    expect(isBootstrapAllowed({ host, 'sec-fetch-site': 'same-origin' })).toBe(false);
   });
 
   it('makes 32-byte tokens and compares them in constant time', () => {

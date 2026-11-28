@@ -4,8 +4,12 @@ import { C } from './palette';
 import { pixelText } from './glyphs';
 
 export type BubbleStyle = 'normal' | 'ask' | 'error' | 'done';
-/** Called when the boss clicks Allow or Deny in an ask bubble. */
-export type BubbleAction = (decision: 'allow' | 'deny') => void;
+/**
+ * What the ask bubble offers: Review (jump to the queue card, where the full request and
+ * Allow are) or Deny. Never Allow: a one-line preview is not enough to approve from.
+ */
+export type BubbleChoice = 'review' | 'deny';
+export type BubbleAction = (choice: BubbleChoice) => void;
 
 const FONT = "'Pixelify Sans', 'JetBrains Mono', monospace";
 const EDGE = 6;
@@ -78,7 +82,7 @@ export class Bubble extends Container {
   }
 
   /**
-   * Show Allow / Deny buttons (approve from the screen) with what they approve, or hide them
+   * Show Review / Deny buttons (approve from the screen) with what is asked, or hide them
    * with null. Without a preview of the command there are no buttons.
    */
   setAction(action: BubbleAction | null, preview = ''): void {
@@ -155,7 +159,7 @@ export class Bubble extends Container {
     this.buttons.removeChildren().forEach((c) => c.destroy({ children: true }));
     this.buttons.visible = visible;
     if (!visible) return;
-    const make = (label: string, fill: number, decision: 'allow' | 'deny', bx: number) => {
+    const make = (label: string, fill: number, choice: BubbleChoice, bx: number) => {
       const btn = new Container();
       const t = new Text({
         text: label,
@@ -181,12 +185,12 @@ export class Bubble extends Container {
       // An explicit click is the only way a decision is ever made.
       btn.on('pointertap', (e) => {
         e.stopPropagation();
-        this.action?.(decision);
+        this.action?.(choice);
       });
       return btn;
     };
     this.buttons.addChild(
-      make('Allow', C.ok, 'allow', x),
+      make('Review', C.ask, 'review', x),
       make('Deny', C.cream, 'deny', x + BUTTON_W + 8),
     );
   }

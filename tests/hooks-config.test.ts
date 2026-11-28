@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addApproveHook,
   addHooks,
+  APPROVE_MATCHER,
   APPROVE_TIMEOUT_S,
   buildCommand,
   HOOK_EVENTS,
@@ -134,7 +135,7 @@ describe('approve-from-screen hook (opt-in)', () => {
     const perm = hooksOf(settings).PermissionRequest ?? [];
     expect(perm).toHaveLength(2);
     expect(perm[1]).toEqual({
-      matcher: '*',
+      matcher: APPROVE_MATCHER,
       hooks: [{ type: 'command', command: APPROVE, timeout: APPROVE_TIMEOUT_S }],
     });
     expect(APPROVE_TIMEOUT_S).toBeGreaterThan(55);
@@ -158,5 +159,61 @@ describe('approve-from-screen hook (opt-in)', () => {
     expect(hasHooks(off.settings)).toBe(true);
     expect(removeHooks(both).settings).toEqual(existing);
     expect(removeApproveHook({}).removed).toBe(0);
+  });
+
+  it('removes only our hook objects from an entry the user shares with us', () => {
+    const userHook = { type: 'command', command: 'node ~/audit-perms.js' };
+    const shared = {
+      hooks: {
+        PermissionRequest: [
+          {
+            matcher: '*',
+            hooks: [
+              { type: 'command', command: APPROVE, timeout: APPROVE_TIMEOUT_S },
+              userHook,
+              { type: 'command', command: CMD, timeout: 5 },
+            ],
+          },
+        ],
+      },
+    };
+    const off = removeApproveHook(shared);
+    expect(off.removed).toBe(1);
+    expect(hooksOf(off.settings).PermissionRequest).toEqual([
+      { matcher: '*', hooks: [userHook, { type: 'command', command: CMD, timeout: 5 }] },
+    ]);
+    const all = removeHooks(shared);
+    expect(all.removed).toBe(2);
+    expect(hooksOf(all.settings).PermissionRequest).toEqual([{ matcher: '*', hooks: [userHook] }]);
+  });
+
+  it('keeps the user hooks that share an entry with ours when installing again', () => {
+    const userHook = { type: 'command', command: 'node ~/log.js' };
+    const shared = {
+      hooks: { Stop: [{ hooks: [{ type: 'command', command: CMD, timeout: 1 }, userHook] }] },
+    };
+    const stop = hooksOf(addHooks(shared, CMD).settings).Stop ?? [];
+    expect(stop).toContainEqual({ hooks: [userHook] });
+    expect(stop).toContainEqual({ hooks: [{ type: 'command', command: CMD, timeout: 5 }] });
+  });
+
+  it('does not silently rewrite an approve entry the user changed', () => {
+    const changed = {
+      hooks: {
+        PermissionRequest: [
+          { matcher: 'Bash', hooks: [{ type: 'command', command: APPROVE, timeout: 30 }] },
+        ],
+      },
+    };
+    const res = addApproveHook(changed, APPROVE);
+    expect(res).toEqual({ settings: changed, added: false, differs: true });
+    const replaced = addApproveHook(changed, APPROVE, { replace: true });
+    expect(replaced.differs).toBe(false);
+    expect(hooksOf(replaced.settings).PermissionRequest).toEqual([
+      {
+        matcher: APPROVE_MATCHER,
+        hooks: [{ type: 'command', command: APPROVE, timeout: APPROVE_TIMEOUT_S }],
+      },
+    ]);
   });
 });

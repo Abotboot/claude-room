@@ -192,8 +192,9 @@ always on. To preview that layout on your computer, open `http://localhost:4777/
 
 ### Approve from the screen (opt-in)
 
-Off by default. Turn it on to get **Allow / Deny** buttons on the boss queue card and in the
-agent's speech bubble, showing the full command or file:
+Off by default. Turn it on to get **Allow / Deny** buttons on the boss queue card, showing the
+full command or file. The agent's speech bubble offers **Review** (jumps to the card) and
+**Deny**, never Allow:
 
 ```bash
 npx claude-room install --approve-from-screen      # turn on (asks first, backup made)
@@ -220,9 +221,12 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
 
 ## Privacy & safety
 
-- **Local only.** The server listens on `127.0.0.1` and checks the `Host` and `Origin` of every
-  request, so other websites can't talk to it (DNS rebinding guard). The only exception is the
-  opt-in `--lan` phone view.
+- **Local only.** The server listens on `127.0.0.1` and checks the `Host` header of every
+  request (DNS rebinding guard). Hook posts (`/event`) must be JSON with no `Origin` at all, and
+  settings changes and the live feed accept only the exact origin of the page this server
+  served, so other websites, including pages on other localhost ports, can't talk to it. Every
+  response forbids framing (`X-Frame-Options: DENY`, `frame-ancestors 'none'`) and content
+  sniffing. The only exception is the opt-in `--lan` phone view.
 - **No telemetry**, no accounts, no network calls besides your own browser to localhost.
 - **The hooks can't change what Claude does.** The hook prints nothing, gives up after one
   second and always exits 0, so Claude Code works normally with the office closed.
@@ -252,17 +256,38 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
 ### Approve from the screen security
 
 - **Off by default, never automatic.** Only an explicit click answers. A timeout (55 s), the
-  server being down, too many waiting requests, a rate limit or any error means the hook prints
-  nothing and Claude asks in the terminal as usual.
-- **What you see is what you approve.** The full Bash command, or every field of other tools
-  (for example the path and the new text of an Edit). Hidden characters (controls, bidi
-  overrides, zero-width) are shown as `[U+XXXX]`. Anything too long to show in full can only
-  be denied on the screen; allow it in the terminal. The bubble buttons act only on the
-  request the queue card shows in full.
-- **Only this page can answer.** A fresh random secret every time the server starts, handed
-  only to a same-origin browser request (`Sec-Fetch-Site: same-origin`, no CORS headers) and
-  sent back on every decision, compared in constant time. Decisions also need the exact Origin
-  of this server, a local `Host` (DNS rebinding guard) and a JSON body.
+  server being down, a missing secret, too many waiting requests, a rate limit or any error
+  means the hook prints nothing and Claude asks in the terminal as usual. Questions
+  (`AskUserQuestion`) and plan approval (`ExitPlanMode`) always stay in the terminal.
+- **The hook and the server prove who they are to each other.** At every start the server
+  writes a fresh random secret to `~/.claude-room/server.json` (mode 0600, folder forced to 0700).
+  The hook sends a new random challenge with an HMAC of it under the secret; the server refuses
+  any request without a valid, unused proof, so nobody else can open or fake a request. The
+  server signs its answer with HMAC-SHA256 over the challenge, the decision and the request id,
+  and the hook prints a decision only if that signature checks out (constant-time compare).
+  Anything else listening on the port can never make the hook print an allow.
+- **What you see is what you approve.** Allow is only on the queue card, which shows the full
+  Bash command with every field but the description (sandbox, background and timeout flags
+  too), or every field of other tools, with the line count and no height limit. Only letters,
+  digits, punctuation, symbols, spaces and newlines are shown as they are; everything else
+  (controls, tabs, bidi and zero-width marks, odd spaces, blank-looking symbols) appears as
+  `[U+XXXX]`, also in the tool name. Runs of blank lines and long runs of spaces are shown as a
+  count. Anything too long to show in full can only be denied on the screen. The bubble only
+  offers Review and Deny. After a new request appears on the card, Allow and Deny wake up only
+  after 0.4 s, so a request that swaps in under the cursor can't take your click.
+- **Only this page can answer.** The page gets a per-launch token from `/api/bootstrap`, which
+  answers only a same-origin `fetch()` (`Sec-Fetch-Site: same-origin`, `Sec-Fetch-Dest: empty`,
+  so never a frame), with no CORS headers. Each decision sends the token back (constant-time
+  compare) and needs the exact `Origin` of this server, a local `Host`, a JSON body and the
+  same fetch metadata. No page can frame the office (`X-Frame-Options: DENY`,
+  `frame-ancestors 'none'`). We chose this bootstrap over putting the token in the URL fragment:
+  a fragment is kept in browser history and is visible in the process list of the command that
+  opens the browser, and it would only work in the one tab the CLI opened. Browsers cannot fake
+  fetch metadata, and a program that can forge headers could read `server.json` anyway (see the
+  threat model).
+- **Pending requests go only to that page.** The live feed with pending requests is sent only to
+  websocket connections whose `Origin` is exactly this server; local tools without an `Origin`
+  get the room but no requests, and pages on other localhost ports are refused.
 - **One answer, one request.** Every waiting request has its own random nonce. A decision must
   name the request and its nonce, so it applies to that exact request only, and only once.
 - **One request per agent at a time.** Answering one request leaves the agent's other waiting
@@ -270,22 +295,29 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
   ends only its own screen request. When the agent clearly moved on (a new prompt, a different
   tool, the session ended), its remaining requests are cancelled: nothing then waits for a click
   that can no longer matter, and Claude falls back to the terminal.
-- **Rate limited.** The permission, bootstrap and decision routes answer `429` to floods (60
-  requests a minute, 30 page loads a minute, 30 clicks per 10 s), and at most 32 requests wait
-  at once.
+- **Rate limited, without locking you out.** The permission, bootstrap and decision routes answer
+  `429` to floods (60 requests a minute, 30 page loads a minute, 30 clicks per 10 s), and at most
+  32 requests wait at once. Callers that fail authentication are refused before they are
+  counted, so they cannot use up your clicks.
 - **Phones are read-only.** With `--lan`, phones never see pending requests and can never fetch
-  the secret or answer. Privacy mode and replay hide the buttons too.
-- **Audit log.** Every outcome (allow, deny, timeout, cancel, and fallbacks such as `busy` or
-  `server-down`, which the hook logs itself) is one JSON line in `~/.claude-room/approvals.log`
-  (or `$CLAUDE_ROOM_HOME`): time, agent, tool, a short summary with secrets masked, never the
-  full input. The file is mode 0600 in a 0700 folder and rotates to `approvals.log.1` at 5 MB. A
-  click that cannot be logged is refused (fail closed). Rate-limited requests are not logged, so
-  a flood cannot fill the disk.
+  the token or answer. Privacy mode and replay hide the buttons too.
+- **Audit log.** Every outcome is one JSON line in `~/.claude-room/approvals.log` (or
+  `$CLAUDE_ROOM_HOME`): allow, deny, timeout, cancel (with the reason), `late` (a click after the
+  hook gave up, which changes nothing), and fallbacks such as `busy` or `server-down` (the hook
+  logs that one itself). Each line has the time, agent, tool, a short summary with secrets
+  masked, and the sha256 and length of the full input, never the input itself. The folder is
+  forced to 0700, the file is 0600 and never written through a symlink, and it rotates to
+  `approvals.log.1` at 5 MB. A click that cannot be logged is refused (fail closed).
+  Rate-limited requests are not logged, so a flood cannot fill the disk.
 - **Threat model.** Other programs running as **your user** on this machine are trusted, just
-  like they are for your `~/.claude` settings. Such a program could forge those headers, read
-  the secret and answer. If that is not acceptable for you, leave this feature off.
+  like they are for your `~/.claude` settings: they can read `server.json` and the token.
+  Machines shared by several OS users are **not supported** for this opt-in feature: another
+  user can reach the local port, so leave it off there.
 - While the hook waits, the terminal prompt may appear only after it gives up, so answer on the
   screen or turn the feature off if you prefer the terminal.
+- `install --no-approve-from-screen` and `uninstall` remove only Claude Room's own hook objects
+  (your hooks in the same entry stay) and delete `permission.mjs`. If you edited our entry by
+  hand, install tells you and asks before replacing it.
 
 ## Uninstall
 
