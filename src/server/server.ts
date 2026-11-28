@@ -1,11 +1,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { toRoomEvent } from '../shared/events';
+import { toRoomEvent, type RoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
 import { createRoom, reduce, tick } from '../shared/reducer';
 import type { RoomState } from '../shared/state';
+import { parseRangeQuery } from './events-api';
 import { serveStatic } from './static';
+import type { EventStore } from './store/types';
 
 export const DEFAULT_PORT = 4777;
 const LOG_LIMIT = 200;
@@ -20,6 +22,8 @@ export interface RoomServerOptions {
   tickMs?: number;
   now?: () => number;
   version?: string;
+  /** Where accepted events are persisted for replay. The caller owns opening/closing it. */
+  store?: EventStore | null;
 }
 
 export interface RoomServer {
@@ -67,6 +71,28 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   let state = createRoom();
   let log: LogEntry[] = [];
   const clients = new Set<WebSocket>();
+  const store = opts.store ?? null;
+  let storeWarned = false;
+
+  const persist = (event: RoomEvent) => {
+    if (!store) return;
+    try {
+      store.append(event);
+    } catch (err) {
+      // Never let a disk problem break the live office; warn once.
+      if (!storeWarned)
+        process.emitWarning(`claude-room: event store write failed: ${String(err)}`);
+      storeWarned = true;
+    }
+  };
+
+  const handleEvents = (url: URL, res: ServerResponse) => {
+    if (!store) return send(res, 503, { error: 'event store disabled' });
+    const q = parseRangeQuery(url.searchParams, now());
+    if (!q.ok) return send(res, 400, { error: q.error });
+    const { events, truncated } = store.range(q.from, q.to, q.limit);
+    send(res, 200, { from: q.from, to: q.to, events, truncated });
+  };
 
   const broadcast = (msg: ServerMessage) => {
     const data = JSON.stringify(msg);
@@ -88,6 +114,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     }
     const event = toRoomEvent(raw, now());
     if (!event) return send(res, 400, { error: 'not a Claude Code hook payload' });
+    persist(event);
     setState(reduce(state, event));
     const entry = toLogEntry(event, state);
     if (entry) {
@@ -110,6 +137,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       return send(res, 200, { ok: true, name: 'claude-room', version: opts.version ?? 'dev' });
     }
     if (url === '/api/state') return send(res, 200, state);
+    if (url === '/api/events' || url.startsWith('/api/events?')) {
+      try {
+        return handleEvents(new URL(url, 'http://localhost'), res);
+      } catch {
+        return send(res, 500, { error: 'internal error' });
+      }
+    }
     if (opts.webDir && serveStatic(opts.webDir, url, res)) return;
     send(res, 404, { error: 'not found' });
   });
