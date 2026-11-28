@@ -21,11 +21,21 @@
             Just looking? <a href="?demo">Open the demo</a>
           </p>
         </div>
-        <div class="controls" role="group" aria-label="Lighting">
-          <div class="seg">
+        <div class="controls" role="group" aria-label="View controls">
+          <div class="seg" role="group" aria-label="Lighting">
             <button type="button" data-theme="auto">Auto</button>
             <button type="button" data-theme="evening">Evening</button>
             <button type="button" data-theme="night">Night</button>
+          </div>
+          <div class="seg">
+            <button
+              type="button"
+              id="privacy-toggle"
+              aria-pressed="false"
+              title="Hide file names, commands and questions (P)"
+            >
+              Privacy
+            </button>
           </div>
         </div>
       </section>

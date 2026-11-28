@@ -33,6 +33,19 @@ npx claude-room uninstall   # remove only Claude Room's hooks
 - Runs only on your machine and listens on `127.0.0.1`.
 - No telemetry, no accounts, no network calls besides your own browser to localhost.
 - The hook never prints anything and always exits 0, so it can't change what Claude does.
+- Secret-looking values (API keys like `sk-…`, `ghp_…`, `xox…-`, `AKIA…`, Bearer tokens,
+  passwords in URLs, `API_KEY=…` style values, long hex/base64 strings) are always masked as
+  `***` before anything reaches the browser.
+- **Privacy mode** (press `P` or the Privacy button): bubbles and the sidebar show only what
+  kind of work is happening ("Editing a file", "Running a command"), and questions read
+  "Needs your OK". Handy for screen sharing. The choice is remembered in this browser.
+
+## Kiosk and stream overlay
+
+- `http://localhost:4777/?kiosk=1`: just the office, no sidebar or buttons; the mouse pointer
+  hides after 3 seconds. Good for a spare screen or TV.
+- `http://localhost:4777/?overlay=1`: transparent background with only the characters and
+  their bubbles, for an OBS browser source.
 
 ## Develop
 

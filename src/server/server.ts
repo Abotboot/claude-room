@@ -4,6 +4,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { toRoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
 import { createRoom, reduce, tick } from '../shared/reducer';
+import { redactEvent } from '../shared/redact';
 import type { RoomState } from '../shared/state';
 import { serveStatic } from './static';
 
@@ -86,8 +87,10 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     } catch (err) {
       return send(res, err instanceof BodyTooLarge ? 413 : 400, { error: 'invalid body' });
     }
-    const event = toRoomEvent(raw, now());
-    if (!event) return send(res, 400, { error: 'not a Claude Code hook payload' });
+    const parsed = toRoomEvent(raw, now());
+    if (!parsed) return send(res, 400, { error: 'not a Claude Code hook payload' });
+    // Labels are already redacted while being built; this is the last line of defense before broadcast.
+    const event = redactEvent(parsed);
     setState(reduce(state, event));
     const entry = toLogEntry(event, state);
     if (entry) {

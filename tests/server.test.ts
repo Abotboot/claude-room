@@ -105,6 +105,31 @@ describe('server', () => {
     expect(event.entry).toMatchObject({ text: 'Editing auth.service.ts', agentName: 'shop' });
   });
 
+  it('redacts secrets before they reach state, log or the browser', async () => {
+    server = await startServer({ port: 0 });
+    const port = server.port;
+    const secret = ['gh', 'p_', 'aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2'].join('');
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const raw: string[] = [];
+    await new Promise<void>((resolve) => {
+      ws.on('message', (m) => {
+        raw.push(String(m));
+        if (raw.some((x) => x.includes('"type":"event"'))) resolve();
+      });
+      ws.on(
+        'open',
+        () =>
+          void post(port, {
+            ...hooks.bashStart,
+            tool_input: { command: `GITHUB_TOKEN=${secret} gh pr list` },
+          }),
+      );
+    });
+    ws.close();
+    expect(raw.join('\n')).not.toContain(secret);
+    expect((await http(port, 'GET', '/api/state')).body).not.toContain(secret);
+  });
+
   it('rejects WebSocket connections from other websites', async () => {
     server = await startServer({ port: 0 });
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`, {
