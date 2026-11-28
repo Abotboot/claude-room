@@ -6,20 +6,13 @@ import { buntingFlags, plateLabel, tintToward } from './decor-geometry';
 /** Where the decor goes on the 1080×810 office (measured on the background art). */
 const BUNTING = { x0: 236, x1: 984, y: 13, spacing: 26, flagW: 14, flagH: 13 };
 const PLATE = { cx: 607, y: 44, h: 18, pad: 6 };
-/** The lounge rug parts not covered by the sofa and side table. */
-const RUG_PARTS: readonly (readonly [number, number, number, number])[] = [
-  [786, 690, 20, 108],
-  [806, 766, 252, 32],
-  [1050, 690, 8, 76],
-];
 
 /**
- * A project's room gets its own look: bunting along the top of the wall, a name plate and
- * the lounge rug in the project's colour. The All view shows none of it.
+ * A project's room gets its own look: bunting along the top of the wall and a name plate in
+ * the project's colour. The All view shows none of it.
  */
 export class RoomDecor extends Container {
   private readonly bunting = new Graphics();
-  private readonly rug = new Graphics();
   private readonly plate = new Graphics();
   private readonly plateText = new Text({
     text: '',
@@ -30,9 +23,8 @@ export class RoomDecor extends Container {
 
   constructor() {
     super();
-    this.rug.blendMode = 'multiply';
     this.plateText.anchor.set(0.5, 0.5);
-    this.addChild(this.rug, this.bunting, this.plate, this.plateText);
+    this.addChild(this.bunting, this.plate, this.plateText);
     this.visible = false;
   }
 
@@ -43,15 +35,8 @@ export class RoomDecor extends Container {
     this.key = key;
     this.visible = project !== null;
     if (project === null) return;
-    this.drawRug(color);
     this.drawBunting(color);
     this.drawPlate(project, color);
-  }
-
-  private drawRug(color: number): void {
-    const g = this.rug.clear();
-    const tint = tintToward(color, 0xffffff, 0.1);
-    for (const [x, y, w, h] of RUG_PARTS) g.rect(x, y, w, h).fill(tint);
   }
 
   private drawBunting(color: number): void {

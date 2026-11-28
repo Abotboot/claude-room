@@ -1,5 +1,6 @@
 import { Assets, Rectangle, Texture, type TextureSource } from 'pixi.js';
 import type { HatName } from '../../../src/shared/models';
+import type { Theme } from './office-look';
 
 /** Row order of every character sheet (see design: "one row per animation"). */
 export const ANIMS = {
@@ -49,7 +50,7 @@ export interface SpriteSet {
   readonly frameW: number;
   readonly frameH: number;
   readonly juniorH: number;
-  readonly office: { readonly evening: Texture; readonly night: Texture };
+  readonly office: Readonly<Record<Theme, Texture>>;
 }
 
 const BASE = './assets';
@@ -83,17 +84,20 @@ async function load(path: string): Promise<Texture> {
 }
 
 export async function loadSprites(): Promise<SpriteSet> {
-  const [agent, mask, junior, crown, cap, headband, courier, evening, night] = await Promise.all([
-    load('sprites/agent-neutral.png'),
-    load('sprites/agent-mask.png'),
-    load('sprites/junior.png'),
-    load('sprites/hat-crown.png'),
-    load('sprites/hat-cap.png'),
-    load('sprites/hat-headband.png'),
-    load('sprites/courier.png'),
-    load('office-evening.png'),
-    load('office-night.png'),
-  ]);
+  const [agent, mask, junior, crown, cap, headband, courier, morning, day, evening, night] =
+    await Promise.all([
+      load('sprites/agent-neutral.png'),
+      load('sprites/agent-mask.png'),
+      load('sprites/junior.png'),
+      load('sprites/hat-crown.png'),
+      load('sprites/hat-cap.png'),
+      load('sprites/hat-headband.png'),
+      load('sprites/courier.png'),
+      load('office-morning.png'),
+      load('office-day.png'),
+      load('office-evening.png'),
+      load('office-night.png'),
+    ]);
   const W = 32;
   const H = 48;
   const JH = 40;
@@ -110,7 +114,7 @@ export async function loadSprites(): Promise<SpriteSet> {
     frameW: W,
     frameH: H,
     juniorH: JH,
-    office: { evening, night },
+    office: { morning, day, evening, night },
   };
 }
 

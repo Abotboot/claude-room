@@ -53,6 +53,8 @@
           </div>
           <div class="seg" role="group" aria-label="Lighting">
             <button type="button" data-theme="auto">Auto</button>
+            <button type="button" data-theme="morning">Morning</button>
+            <button type="button" data-theme="day">Day</button>
             <button type="button" data-theme="evening">Evening</button>
             <button type="button" data-theme="night">Night</button>
           </div>
@@ -194,6 +196,21 @@
             <p class="settings-hint">
               The cost chip turns red and you get one note when today's estimate passes it.
             </p>
+          </div>
+          <h3 class="settings-sub">Office</h3>
+          <div class="settings-office">
+            <label for="office-rug">Lounge rug</label>
+            <select id="office-rug"></select>
+            <span class="label">Floor plants</span>
+            <div class="office-grid" id="office-plants"></div>
+            <span class="label">Desk items</span>
+            <div class="office-grid" id="office-desks"></div>
+            <label for="office-winter">Winter decorations</label>
+            <select id="office-winter">
+              <option value="auto">Auto (1 Dec to 6 Jan)</option>
+              <option value="on">On</option>
+              <option value="off">Off</option>
+            </select>
           </div>
           <h3 class="settings-sub">Characters</h3>
           <p id="settings-empty" class="settings-empty">

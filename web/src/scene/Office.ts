@@ -1,9 +1,11 @@
-import { Container, Graphics, Sprite, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { LAYOUT } from './layout';
 import { C } from './palette';
 import { cut, type SpriteSet } from './sprites';
 
-export type Theme = 'evening' | 'night';
+import type { Theme } from './office-look';
+
+export type { Theme };
 type MonitorMode = 'off' | 'idle' | 'code';
 
 /** Painted office background plus the few things that move: monitors, LEDs, steam, desk fronts. */
@@ -15,6 +17,10 @@ export class Office extends Container {
   private readonly modes: MonitorMode[] = [];
   private readonly fx = new Graphics();
   private elapsed = 0;
+  /** The background with patches and overlays painted in (null: the plain background). */
+  private composed: Texture | null = null;
+  private composeSeq = 0;
+  private readonly images = new Map<string, Promise<HTMLImageElement | null>>();
 
   constructor(private readonly sprites: SpriteSet) {
     super();
@@ -48,13 +54,60 @@ export class Office extends Container {
   }
 
   setTheme(theme: Theme): void {
-    const tex = this.sprites.office[theme];
+    void this.setScene(theme, []);
+  }
+
+  /**
+   * Show the room at this time of day with these kit layers (patches, then seasonal overlays,
+   * all from the same time of day) painted in. Desk fronts are cut from the result, so a
+   * customised desk item still covers seated agents correctly.
+   */
+  async setScene(theme: Theme, layers: readonly string[]): Promise<void> {
+    const seq = ++this.composeSeq;
+    const base = this.sprites.office[theme];
+    if (layers.length === 0) return this.show(base, null);
+    const images = await Promise.all([`office-${theme}.png`, ...layers].map((f) => this.image(f)));
+    if (seq !== this.composeSeq) return;
+    const [bg, ...rest] = images;
+    if (!bg) return this.show(base, null);
+    const canvas = document.createElement('canvas');
+    canvas.width = bg.naturalWidth;
+    canvas.height = bg.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return this.show(base, null);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(bg, 0, 0);
+    for (const img of rest) if (img) ctx.drawImage(img, 0, 0);
+    const tex = Texture.from(canvas);
+    tex.source.scaleMode = 'nearest';
+    this.show(tex, tex);
+  }
+
+  private show(tex: Texture, owned: Texture | null): void {
+    const old = this.composed;
+    this.composed = owned;
     this.bg.texture = tex;
     LAYOUT.desks.forEach((desk, i) => {
       const f = desk.front;
       const sprite = this.deskFronts[i];
       if (sprite) sprite.texture = cut(tex, f.x, f.y, f.w, f.h);
     });
+    old?.destroy(true);
+  }
+
+  /** Loads (once) a file from web/public/assets; a missing file is skipped, not fatal. */
+  private image(file: string): Promise<HTMLImageElement | null> {
+    let p = this.images.get(file);
+    if (!p) {
+      p = new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = `./assets/${file}`;
+      });
+      this.images.set(file, p);
+    }
+    return p;
   }
 
   /** Show or hide the painted room (hidden in the OBS overlay, where only people are drawn). */

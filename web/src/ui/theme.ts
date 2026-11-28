@@ -1,12 +1,9 @@
-import type { Theme } from '../scene/Office';
+import { autoTheme as byClock, THEMES, type Theme } from '../scene/office-look';
 
 export type ThemeChoice = Theme | 'auto';
 const KEY = 'claude-room.theme';
 
-export const autoTheme = (date = new Date()): Theme => {
-  const h = date.getHours();
-  return h >= 20 || h < 6 ? 'night' : 'evening';
-};
+export const autoTheme = (date = new Date()): Theme => byClock(date);
 
 /** Auto picks by the clock, except an empty office always looks like night. */
 export const resolveTheme = (choice: ThemeChoice, empty: boolean, date = new Date()): Theme =>
@@ -15,7 +12,9 @@ export const resolveTheme = (choice: ThemeChoice, empty: boolean, date = new Dat
 export function loadChoice(): ThemeChoice {
   try {
     const v = localStorage.getItem(KEY);
-    return v === 'evening' || v === 'night' || v === 'auto' ? v : 'auto';
+    return v === 'auto' || (THEMES as readonly string[]).includes(v ?? '')
+      ? (v as ThemeChoice)
+      : 'auto';
   } catch {
     return 'auto';
   }

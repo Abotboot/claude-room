@@ -180,7 +180,11 @@ counters, for when the office tab is hidden behind other windows.
   the mouse pointer hides after 3 seconds. Good for a spare screen or a TV.
 - `http://localhost:4777/?overlay=1`: transparent background with only the characters and
   their bubbles, for an OBS browser source.
-- Lighting: **Auto** follows the clock, or pick **Evening** or **Night**.
+- Lighting: **Auto** follows the clock (morning, day, evening, night), or pick one. An empty
+  office always shows at night.
+- Office look (gear button): choose the lounge rug, the three floor plants and the item on each
+  desk. Winter decorations (pine tree, string lights, wreath, snow) appear from 1 December to
+  6 January, or turn them on or off yourself.
 
 ### Sounds
 
@@ -310,8 +314,8 @@ settings or a running office.
 
 ## Credits
 
-- Pixel-art office, characters, hats and courier: original artwork designed for Claude Room
-  (`web/public/assets`).
+- Pixel-art office (four times of day), customisation items, winter decorations, characters,
+  hats and courier: original artwork designed for Claude Room (`web/public/assets`).
 - Sounds and the lo-fi loop: synthesized in the browser with the Web Audio API
   (`web/src/audio`). No recorded samples, so there is nothing third-party to credit.
 - Fonts: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) and

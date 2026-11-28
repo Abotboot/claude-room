@@ -37,6 +37,7 @@ import { RoomDecor } from './scene/RoomDecor';
 import { Rain } from './scene/Rain';
 import { CompactWindow } from './ui/CompactWindow';
 import { GeneralSettings } from './ui/GeneralSettings';
+import { OfficeSettings } from './ui/OfficeSettings';
 import { loadRoom, saveRoom } from './ui/room-choice';
 import { RoomPicker } from './ui/rooms';
 import { SettingsPanel } from './ui/settings';
@@ -151,7 +152,8 @@ async function boot(): Promise<void> {
     sidebar.setSelected(id);
     showTasks();
   });
-  const setOfficeEmpty = bindThemeButtons((theme) => office.setTheme(theme));
+  const officeLook = new OfficeSettings((theme, layers) => void office.setScene(theme, layers));
+  const setOfficeEmpty = bindThemeButtons((theme) => officeLook.setTheme(theme));
   bindMetersToggle((on) => director.setEnergyVisible(on));
   const rooms = createRooms(director, sidebar, decor, view.kiosk || view.overlay, (s) => {
     roomState = s;

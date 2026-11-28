@@ -6,7 +6,7 @@ const late = new Date(2026, 10, 28, 23, 0);
 
 describe('resolveTheme', () => {
   it('Auto follows the clock while people are in', () => {
-    expect(resolveTheme('auto', false, noon)).toBe('evening');
+    expect(resolveTheme('auto', false, noon)).toBe('day');
     expect(resolveTheme('auto', false, late)).toBe('night');
   });
 
