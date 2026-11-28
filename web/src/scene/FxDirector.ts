@@ -31,7 +31,11 @@ export class FxDirector {
 
   setEnabled(on: boolean): void {
     this.enabled = on;
-    if (on) return;
+    if (!on) this.clear();
+  }
+
+  /** Remove everything on screen now (effects off, or the view switched to another room). */
+  clear(): void {
     this.layer.clear();
     for (const c of this.couriers.values()) c.destroy({ children: true });
     this.couriers.clear();

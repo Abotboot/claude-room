@@ -115,6 +115,8 @@ export class Director {
       char.destroy({ children: true });
     }
     this.chars.clear();
+    // A courier on its way to an agent of the old room must not walk on into the new one.
+    this.fx.clear();
     this.committed.clear();
     this.desired = new Map();
     this.firstSync = true;
