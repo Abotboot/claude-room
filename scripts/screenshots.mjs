@@ -131,11 +131,15 @@ async function capture(browser) {
   } else say('  (skipped monitor.png: everyone was walking)');
 
   // 5. Desk zoom: click the monitor of a seated agent's desk (left of the chair).
-  const desk = await page.evaluate(() => {
-    const h = globalThis.__claudeRoom;
-    const c = h.chars().find((x) => x.seated && !x.walking);
-    return c ? { cam: h.camera(), x: c.x - 70, y: c.y + 4 } : null;
-  });
+  let desk = null;
+  for (let i = 0; i < 40 && !desk; i++) {
+    desk = await page.evaluate(() => {
+      const h = globalThis.__claudeRoom;
+      const c = h.chars().find((x) => x.seated && !x.walking);
+      return c ? { cam: h.camera(), x: c.x - 70, y: c.y + 4 } : null;
+    });
+    if (!desk) await page.waitForTimeout(500);
+  }
   if (desk) {
     const box = await page.locator('#canvas canvas').boundingBox();
     await page.mouse.click(

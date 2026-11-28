@@ -119,6 +119,15 @@ syntax highlighting and the changed lines marked, or the command it last ran.
 
 <p align="center"><img src="docs/screenshots/monitor.png" alt="Monitor zoom showing a real Edit with the added line highlighted" width="720"></p>
 
+### Desk zoom
+
+Click a desk (not the person on it) and the camera glides in. The card beside it shows who
+works there, their model, cost and context left, what they are doing, the real code or
+command on their screen, their todos as sticky notes and their latest actions. Esc or a click
+on the floor zooms back out.
+
+<p align="center"><img src="docs/screenshots/desk-zoom.png" alt="Desk zoom: one desk up close with a card showing the agent, its terminal command and latest actions" width="720"></p>
+
 ### Energy, cost and hats
 
 Read from each session's transcript in `~/.claude/projects`. The bar over a character is the
@@ -230,12 +239,16 @@ Claude asks in the terminal as usual. Nothing is ever approved automatically. Se
 
 ## Screenshots
 
-|                                                                                                  |                                                                                                                          |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| <img src="docs/screenshots/night.png" alt="The office at night" width="420">                     | <img src="docs/screenshots/privacy.png" alt="Privacy mode: bubbles only say what kind of work is happening" width="420"> |
-| Night lighting                                                                                   | Privacy mode                                                                                                             |
-| <img src="docs/screenshots/kiosk.png" alt="Kiosk mode: only the office, no sidebar" width="420"> | <img src="docs/screenshots/characters.png" alt="Character editor with name, shirt color and hat" width="420">            |
-| Kiosk mode                                                                                       | Character editor                                                                                                         |
+|                                                                                                                                                |                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/night.png" alt="The office at night" width="420">                                                                   | <img src="docs/screenshots/privacy.png" alt="Privacy mode: bubbles only say what kind of work is happening" width="420">      |
+| Night lighting                                                                                                                                 | Privacy mode                                                                                                                  |
+| <img src="docs/screenshots/kiosk.png" alt="Kiosk mode: only the office, no sidebar" width="420">                                               | <img src="docs/screenshots/characters.png" alt="Character editor with name, shirt color and hat" width="420">                 |
+| Kiosk mode                                                                                                                                     | Character editor                                                                                                              |
+| <img src="docs/screenshots/morning.png" alt="The office in morning light" width="420">                                                         | <img src="docs/screenshots/day.png" alt="The office in daylight" width="420">                                                 |
+| Morning light                                                                                                                                  | Daylight                                                                                                                      |
+| <img src="docs/screenshots/visitors.png" alt="Daylight in autumn with the office cat, a pigeon on the window ledge and a courier" width="420"> | <img src="docs/screenshots/achievements.png" alt="Achievements on the stats wall with progress bars and unlocks" width="420"> |
+| Autumn and visitors                                                                                                                            | Achievements                                                                                                                  |
 
 <p align="center"><img src="docs/screenshots/phone.png" alt="Phone view: agents and the boss queue first, the office below" width="260"><br>Phone view</p>
 

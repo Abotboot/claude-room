@@ -59,8 +59,16 @@ async function record(browser, dir) {
     deviceScaleFactor: 1,
     recordVideo: { dir, size: VIEWPORT },
   });
+  // Daylight and the visitors show the office at its liveliest, whatever the time of day.
+  await context.addInitScript(() => {
+    try {
+      localStorage.setItem('claude-room.theme', 'day');
+    } catch {
+      // no storage: Auto lighting is fine too
+    }
+  });
   const page = await context.newPage();
-  await page.goto(`http://localhost:${PORT}/?demo&test`);
+  await page.goto(`http://localhost:${PORT}/?demo&test&visitors`);
   await page.waitForFunction(() => globalThis.__claudeRoom?.chars().length > 0);
   await sleep(RECORD_MS);
   await context.close(); // flushes the video file
