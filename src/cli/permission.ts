@@ -6,7 +6,7 @@
  */
 import { request } from 'node:http';
 import { APPROVAL_WAIT_MS, hookDecisionOutput, type Decision } from '../shared/hook-output';
-import { shrinkPayload } from './shrink';
+import { permissionBody } from './shrink';
 
 const PORT = Number(process.env.CLAUDE_ROOM_PORT) || 4777;
 /** A little longer than the server's wait, so the server always answers first. */
@@ -82,7 +82,9 @@ async function main(): Promise<void> {
     if (!text.trim()) return;
     const payload = JSON.parse(text) as { hook_event_name?: unknown };
     if (payload.hook_event_name !== 'PermissionRequest') return;
-    const decision = await ask(JSON.stringify(shrinkPayload(payload)));
+    const body = permissionBody(payload);
+    if (!body) return;
+    const decision = await ask(body);
     if (decision) await print(`${JSON.stringify(hookDecisionOutput(decision))}\n`);
   } catch {
     // Intentionally silent: any problem means Claude asks in the terminal instead.

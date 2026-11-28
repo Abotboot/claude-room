@@ -1,5 +1,5 @@
 import { Container } from 'pixi.js';
-import type { Decision, PendingApproval } from '../../../src/shared/approvals';
+import { bubbleApproval, type Decision, type PendingApproval } from '../../../src/shared/approvals';
 import type { RoomState } from '../../../src/shared/state';
 import { Character } from './Character';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
@@ -20,6 +20,8 @@ export class Director {
   private readonly grid = walkableGrid(LAYOUT);
   private state: RoomState | null = null;
   private approvals: readonly PendingApproval[] = [];
+  /** Only the approval the queue card shows in full gets bubble buttons. */
+  private cardApproval: string | null = null;
   private onDecide: ((id: string, decision: Decision) => void) | null = null;
   private readonly actions = new Map<string, (d: Decision) => void>();
   /** Agents already in the office when the page opens appear in place instead of walking in. */
@@ -58,12 +60,14 @@ export class Director {
     this.firstSync = false;
   }
 
-  /** Allow / Deny buttons in the ask bubbles of agents with a pending screen approval. */
+  /** Allow / Deny in the ask bubble of the agent whose approval the queue card shows. */
   setApprovals(
     approvals: readonly PendingApproval[],
+    cardApproval: string | null,
     onDecide: (id: string, decision: Decision) => void,
   ): void {
     this.approvals = approvals;
+    this.cardApproval = cardApproval;
     this.onDecide = onDecide;
     for (const key of this.actions.keys()) {
       if (!approvals.some((a) => a.id === key)) this.actions.delete(key);
@@ -72,10 +76,13 @@ export class Director {
   }
 
   private applyApprovals(): void {
+    const decide = this.onDecide;
     for (const [id, char] of this.chars) {
-      const pending = this.approvals.find((a) => a.agentId === id);
-      const decide = this.onDecide;
-      char.bubble.setAction(pending && decide ? this.actionFor(pending.id, decide) : null);
+      const shown = decide ? bubbleApproval(this.approvals, id, this.cardApproval) : null;
+      char.bubble.setAction(
+        shown && decide ? this.actionFor(shown.id, decide) : null,
+        shown?.preview,
+      );
     }
   }
 

@@ -3,10 +3,16 @@
  * and the web page. Nothing here ever decides on its own: a decision only comes from a click.
  */
 import { z } from 'zod';
+import { previewOf } from './approval-detail';
 import type { Decision } from './hook-output';
 
-/** Longest command / path we keep for showing and auditing. */
-export const MAX_DETAIL = 4_000;
+export {
+  approvalDetail,
+  MAX_DETAIL,
+  PREVIEW_MAX,
+  sanitizeDetail,
+  type ApprovalDetail,
+} from './approval-detail';
 export { APPROVAL_WAIT_MS, hookDecisionOutput } from './hook-output';
 export type { Decision, HookDecisionOutput } from './hook-output';
 
@@ -14,8 +20,10 @@ export interface PendingApproval {
   readonly id: string;
   readonly agentId: string;
   readonly tool: string;
-  /** The full command, file path or URL the agent wants to use. */
+  /** The full command, or every field of the tool input, with hidden characters made visible. */
   readonly detail: string;
+  /** The input was too long to show in full: it can only be denied here. */
+  readonly truncated: boolean;
   readonly createdAt: number;
 }
 
@@ -27,25 +35,6 @@ export const DecisionSchema = z
   })
   .strict();
 
-const DETAIL_KEYS = ['command', 'file_path', 'notebook_path', 'url', 'query', 'pattern'] as const;
-
-const cap = (text: string) => (text.length > MAX_DETAIL ? `${text.slice(0, MAX_DETAIL)}…` : text);
-
-/** What exactly is being approved, shown in full so the boss knows what they click on. */
-export function approvalDetail(tool: string, input: unknown): string {
-  if (!input || typeof input !== 'object') return tool;
-  const record = input as Record<string, unknown>;
-  for (const key of DETAIL_KEYS) {
-    const value = record[key];
-    if (typeof value === 'string' && value) return cap(value);
-  }
-  try {
-    return cap(JSON.stringify(input));
-  } catch {
-    return tool;
-  }
-}
-
 export interface AuditRecord {
   readonly at: number;
   readonly id: string;
@@ -53,6 +42,7 @@ export interface AuditRecord {
   readonly agentId: string;
   readonly tool: string;
   readonly detail: string;
+  readonly truncated: boolean;
 }
 
 /** One JSON line per decision for the audit log in CLAUDE_ROOM_HOME. */
@@ -64,6 +54,7 @@ export function auditLine(r: AuditRecord): string {
     agent: r.agentId,
     tool: r.tool,
     detail: r.detail,
+    truncated: r.truncated,
     via: 'screen',
   })}\n`;
 }
@@ -73,4 +64,30 @@ export function approvalFor(
   agentId: string,
 ): PendingApproval | null {
   return list.find((a) => a.agentId === agentId) ?? null;
+}
+
+export function approvalsForAgent(
+  list: readonly PendingApproval[],
+  agentId: string,
+): PendingApproval[] {
+  return list.filter((a) => a.agentId === agentId);
+}
+
+export interface BubbleApproval {
+  readonly id: string;
+  readonly preview: string;
+}
+
+/**
+ * Allow / Deny in a speech bubble only for the approval the queue card shows in full right now,
+ * never for one the boss cannot read, and never for truncated input.
+ */
+export function bubbleApproval(
+  list: readonly PendingApproval[],
+  agentId: string,
+  cardApprovalId: string | null,
+): BubbleApproval | null {
+  const item = list.find((a) => a.id === cardApprovalId && a.agentId === agentId);
+  if (!item || item.truncated || !item.detail) return null;
+  return { id: item.id, preview: previewOf(item.tool, item.detail) };
 }

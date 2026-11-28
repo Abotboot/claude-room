@@ -7,6 +7,7 @@ import { toLogEntry, type LogEntry } from '../shared/log';
 import { agentKey, createRoom, reduce, resolveAsk, tick } from '../shared/reducer';
 import type { RoomState } from '../shared/state';
 import { createApprovalBroker } from './approvals';
+import { prepareAuditFile } from './audit';
 import {
   handleBootstrap,
   handleDecision,
@@ -72,6 +73,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     broker.keepOnly(new Set(state.bossQueue));
   };
 
+  if (opts.auditFile) prepareAuditFile(opts.auditFile);
   const approve: ApproveContext = {
     broker,
     token: newToken(),

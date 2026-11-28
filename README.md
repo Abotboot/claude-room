@@ -41,10 +41,22 @@ npx claude-room install --no-approve-from-screen   # turn off
 - It adds one extra `PermissionRequest` hook (`~/.claude-room/permission.mjs`). It waits up to
   55 seconds for your click. With no click, the server down, or any error it prints nothing,
   and Claude asks in the terminal as usual. Nothing is ever approved automatically.
-- Only the open Claude Room page on this machine can answer: a fresh random secret every time
-  the server starts, handed to the page only on a same-origin request, plus Host and Origin
-  checks. Each answer works once and only for a request that is still waiting.
-- Every click is logged as one JSON line in `~/.claude-room/approvals.log`.
+- What you see is what you approve: the full Bash command, or every field of other tools
+  (for example the path and the new text of an Edit). Hidden characters (controls, bidi
+  overrides, zero-width) are shown as `[U+XXXX]`. Anything too long to show in full can only
+  be denied on the screen; allow it in the terminal. The bubble buttons act only on the
+  request the queue card shows in full.
+- Web pages and other sites cannot answer: a fresh random secret every time the server starts,
+  handed only to a same-origin browser request (`Sec-Fetch-Site: same-origin`), plus Host and
+  Origin checks against DNS rebinding. Each answer works once and only for a request that is
+  still waiting.
+- Threat model: other programs running as **your user** on this machine are trusted, just
+  like they are for your `~/.claude` settings. Such a program could forge those headers, read
+  the secret and answer, or fill the 32 waiting slots (new requests then fall back to the
+  terminal). If that is not acceptable for you, leave this feature off.
+- Every click is logged as one JSON line in `~/.claude-room/approvals.log` (mode 0600, the
+  folder 0700, rotated to `approvals.log.1` at 5 MB). It holds full commands, which can contain
+  secrets. Timeouts are not logged: they change nothing.
 - While the hook waits, the terminal prompt may appear only after it gives up, so answer on
   the screen or turn the feature off if you prefer the terminal.
 

@@ -16,13 +16,19 @@ export const isSameOrigin = (origin: string | undefined, host: string | undefine
   isLocalHost(host) && origin === `http://${host}`;
 
 /**
+ * Browsers mark a fetch from the page itself with Sec-Fetch-Site: same-origin and never let
+ * a script fake it. Plain non-browser clients send nothing and are refused (they would have to
+ * forge the header on purpose: same-user local processes are trusted, see the README).
+ */
+export const isSameOriginFetch = (h: IncomingHttpHeaders): boolean =>
+  h['sec-fetch-site'] === 'same-origin';
+
+/**
  * The page gets the decision token from GET /api/bootstrap. Browsers never let another site
  * read that response (no CORS headers), and these checks refuse cross-site fetches outright.
  */
 export function isBootstrapAllowed(h: IncomingHttpHeaders): boolean {
-  if (!isLocalHost(h.host)) return false;
-  const site = h['sec-fetch-site'];
-  if (site !== undefined && site !== 'same-origin' && site !== 'none') return false;
+  if (!isLocalHost(h.host) || !isSameOriginFetch(h)) return false;
   return h.origin === undefined || isSameOrigin(h.origin, h.host);
 }
 

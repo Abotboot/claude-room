@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shrinkPayload, MAX_FIELD } from '../src/cli/shrink';
+import { permissionBody, shrinkPayload, MAX_FIELD, MAX_PERMISSION_BODY } from '../src/cli/shrink';
 
 describe('shrinkPayload', () => {
   it('drops tool_response and cuts long tool_input strings', () => {
@@ -17,5 +17,18 @@ describe('shrinkPayload', () => {
   it('passes through non-objects', () => {
     expect(shrinkPayload('x')).toBe('x');
     expect(shrinkPayload({ session_id: 's' })).toEqual({ session_id: 's' });
+  });
+});
+
+describe('permissionBody', () => {
+  it('keeps the whole tool input so the server can see everything the boss approves', () => {
+    const command = 'x'.repeat(5_000);
+    const body = permissionBody({ session_id: 's', tool_input: { command }, tool_response: 'r' });
+    expect(JSON.parse(body ?? '')).toEqual({ session_id: 's', tool_input: { command } });
+  });
+
+  it('returns null for payloads too big to send, so Claude asks in the terminal', () => {
+    const huge = { session_id: 's', tool_input: { content: 'x'.repeat(MAX_PERMISSION_BODY) } };
+    expect(permissionBody(huge)).toBeNull();
   });
 });

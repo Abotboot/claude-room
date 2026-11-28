@@ -8,7 +8,12 @@ import {
   tokenMatches,
 } from '../src/server/guards';
 
-const item = (agentId = 'sess-1') => ({ agentId, tool: 'Bash', detail: 'npm test' });
+const item = (agentId = 'sess-1') => ({
+  agentId,
+  tool: 'Bash',
+  detail: 'npm test',
+  truncated: false,
+});
 
 describe('approval broker', () => {
   beforeEach(() => void vi.useFakeTimers());
@@ -23,7 +28,14 @@ describe('approval broker', () => {
     const req = b.open(item());
     expect(req?.id).toMatch(/^[a-f0-9]{32}$/);
     expect(b.list()).toEqual([
-      { id: req?.id, agentId: 'sess-1', tool: 'Bash', detail: 'npm test', createdAt: 42 },
+      {
+        id: req?.id,
+        agentId: 'sess-1',
+        tool: 'Bash',
+        detail: 'npm test',
+        truncated: false,
+        createdAt: 42,
+      },
     ]);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(b.open(item())?.id).not.toBe(req?.id);
@@ -103,11 +115,13 @@ describe('guards', () => {
 
   it('only hands out the token to same-origin page loads', () => {
     const host = 'localhost:4777';
-    expect(isBootstrapAllowed({ host })).toBe(true);
-    expect(isBootstrapAllowed({ host, 'sec-fetch-site': 'same-origin' })).toBe(true);
+    const same = { 'sec-fetch-site': 'same-origin' };
+    expect(isBootstrapAllowed({ host })).toBe(false);
+    expect(isBootstrapAllowed({ host, 'sec-fetch-site': 'none' })).toBe(false);
+    expect(isBootstrapAllowed({ host, ...same })).toBe(true);
     expect(isBootstrapAllowed({ host, 'sec-fetch-site': 'cross-site' })).toBe(false);
-    expect(isBootstrapAllowed({ host, origin: 'http://localhost:4777' })).toBe(true);
-    expect(isBootstrapAllowed({ host, origin: 'https://evil.com' })).toBe(false);
+    expect(isBootstrapAllowed({ host, origin: 'http://localhost:4777', ...same })).toBe(true);
+    expect(isBootstrapAllowed({ host, origin: 'https://evil.com', ...same })).toBe(false);
     expect(isBootstrapAllowed({ host: 'evil.com' })).toBe(false);
   });
 

@@ -10,6 +10,7 @@ const EDGE = 6;
 const BUTTON_W = 52;
 const BUTTONS_W = BUTTON_W * 2 + 8;
 const BUTTON_ROW = 26;
+const DETAIL_ROW = 16;
 const ACCENT: Record<BubbleStyle, number> = {
   normal: C.ink,
   ask: C.ask,
@@ -35,9 +36,16 @@ export class Bubble extends Container {
     resolution: 3,
     style: { fontFamily: FONT, fontSize: 14, fill: C.ink },
   });
+  /** What is being approved; the full text is on the queue card. */
+  private readonly detailText = new Text({
+    text: '',
+    resolution: 3,
+    style: { fontFamily: FONT, fontSize: 11, fill: C.inkSoft },
+  });
   private readonly badge = new Container();
   private readonly buttons = new Container();
   private action: BubbleAction | null = null;
+  private preview = '';
   private last: [string, string | null, BubbleStyle] = ['', null, 'normal'];
   private key = '';
   private cardW = 0;
@@ -60,21 +68,26 @@ export class Bubble extends Container {
       .rect(-14, -14, 26, 26)
       .fill(C.ask);
     this.badge.addChild(box, mark);
-    this.card.addChild(this.bg, this.nameText, this.bodyText, this.buttons);
+    this.card.addChild(this.bg, this.nameText, this.bodyText, this.detailText, this.buttons);
     this.addChild(this.card, this.tail, this.badge);
   }
 
-  /** Show Allow / Deny buttons (approve from the screen) or hide them with null. */
-  setAction(action: BubbleAction | null): void {
-    if (action === this.action) return;
-    this.action = action;
+  /**
+   * Show Allow / Deny buttons (approve from the screen) with what they approve, or hide them
+   * with null. Without a preview of the command there are no buttons.
+   */
+  setAction(action: BubbleAction | null, preview = ''): void {
+    const next = preview ? action : null;
+    if (next === this.action && preview === this.preview) return;
+    this.action = next;
+    this.preview = next ? preview : '';
     this.show(...this.last);
   }
 
   show(name: string, text: string | null, style: BubbleStyle): void {
     this.last = [name, text, style];
-    const withButtons = style === 'ask' && this.action !== null;
-    const key = `${name}|${text ?? ''}|${style}|${withButtons}`;
+    const withButtons = style === 'ask' && this.action !== null && this.preview !== '';
+    const key = `${name}|${text ?? ''}|${style}|${withButtons}|${this.preview}`;
     if (key === this.key) return;
     this.key = key;
     this.badge.visible = style === 'ask';
@@ -82,13 +95,18 @@ export class Bubble extends Container {
     this.bodyText.text = text ?? '';
     this.bodyText.visible = !!text;
     const padX = 8;
+    this.detailText.text = withButtons ? this.preview : '';
+    this.detailText.visible = withButtons;
     const textW = Math.max(this.nameText.width, text ? this.bodyText.width : 0);
-    const w = Math.ceil(Math.max(textW, withButtons ? BUTTONS_W : 0)) + padX * 2;
-    const h = (text ? 38 : 22) + (withButtons ? BUTTON_ROW : 0);
+    const extraW = withButtons ? Math.max(BUTTONS_W, this.detailText.width) : 0;
+    const w = Math.ceil(Math.max(textW, extraW)) + padX * 2;
+    const extraH = withButtons ? BUTTON_ROW + DETAIL_ROW : 0;
+    const h = (text ? 38 : 22) + extraH;
     const top = -h - 12;
     this.cardW = w;
     this.nameText.position.set(padX, top + 4);
     this.bodyText.position.set(padX, top + 18);
+    this.detailText.position.set(padX, top + h - BUTTON_ROW - DETAIL_ROW + 2);
     const border = style === 'normal' ? C.ink : ACCENT[style];
     this.bg
       .clear()

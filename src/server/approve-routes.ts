@@ -4,7 +4,6 @@
  *   GET  /api/bootstrap the page fetches the per-launch token (same origin only)
  *   POST /api/decision  the page sends Allow/Deny with the token (same origin only)
  */
-import { appendFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   approvalDetail,
@@ -14,7 +13,8 @@ import {
 } from '../shared/approvals';
 import { HookPayloadSchema, toRoomEvent, type RoomEvent } from '../shared/events';
 import type { ApprovalBroker } from './approvals';
-import { isBootstrapAllowed, isSameOrigin, tokenMatches } from './guards';
+import { appendAudit } from './audit';
+import { isBootstrapAllowed, isSameOrigin, isSameOriginFetch, tokenMatches } from './guards';
 import { BodyTooLarge, readJson, send } from './http';
 import { agentKey } from '../shared/reducer';
 
@@ -54,7 +54,7 @@ export async function handlePermission(
   const request = ctx.broker.open({
     agentId: agentKey(event),
     tool,
-    detail: approvalDetail(tool, parsed.data.tool_input),
+    ...approvalDetail(tool, parsed.data.tool_input),
   });
   if (!request) return send(res, 204);
   res.on('close', () => request.cancel());
@@ -74,7 +74,9 @@ export async function handleDecision(
   res: ServerResponse,
 ) {
   const { origin, host } = req.headers;
-  if (!isSameOrigin(origin, host)) return send(res, 403, { error: 'forbidden origin' });
+  if (!isSameOrigin(origin, host) || !isSameOriginFetch(req.headers)) {
+    return send(res, 403, { error: 'forbidden origin' });
+  }
   if (!tokenMatches(ctx.token, req.headers['x-claude-room-token'])) {
     return send(res, 403, { error: 'bad token' });
   }
@@ -89,11 +91,13 @@ export async function handleDecision(
   const { id, decision } = parsed.data;
   const item = ctx.broker.list().find((a) => a.id === id);
   if (!item) return send(res, 404, { error: 'not pending' });
+  // The boss could not see all of it: only Deny here, Allow must happen in the terminal.
+  if (item.truncated && decision === 'allow') {
+    return send(res, 409, { error: 'too long to review here, answer in the terminal' });
+  }
   if (ctx.auditFile) {
     try {
-      appendFileSync(ctx.auditFile, auditLine({ ...item, at: ctx.now(), decision }), {
-        mode: 0o600,
-      });
+      appendAudit(ctx.auditFile, auditLine({ ...item, at: ctx.now(), decision }));
     } catch {
       // Fail closed: no decision without an audit line. Claude falls back to the terminal.
       return send(res, 500, { error: 'could not write the audit log' });

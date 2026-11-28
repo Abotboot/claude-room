@@ -16,7 +16,9 @@ export interface ApprovalRequest {
 }
 
 export interface ApprovalBroker {
-  open(item: Pick<PendingApproval, 'agentId' | 'tool' | 'detail'>): ApprovalRequest | null;
+  open(
+    item: Pick<PendingApproval, 'agentId' | 'tool' | 'detail' | 'truncated'>,
+  ): ApprovalRequest | null;
   /** Returns the request if it was pending (and ends it), else null. Single use. */
   decide(id: string, decision: Decision): PendingApproval | null;
   /** Ends requests for agents that are no longer waiting for the boss. */

@@ -51,6 +51,18 @@ async function boot(): Promise<void> {
   const director = new Director(actors, bubbles, office, sprites);
   const approver = createApprover((url, init) => fetch(url, init));
   const sidebar = new Sidebar((id, decision) => approver.decide(id, decision));
+  let approvals: Parameters<Sidebar['setApprovals']>[0] = [];
+  let cardApproval: string | null = null;
+  const refreshBubbles = () =>
+    director.setApprovals(
+      approvals,
+      cardApproval,
+      (id, decision) => void sidebar.decide(decision, id),
+    );
+  sidebar.onCardChange((id) => {
+    cardApproval = id;
+    refreshBubbles();
+  });
   bindThemeButtons((theme) => office.setTheme(theme));
   const handlers: FeedHandlers = {
     onState: (s) => {
@@ -60,8 +72,9 @@ async function boot(): Promise<void> {
     onLog: (entries) => sidebar.addLog(entries),
     onStatus: (s) => sidebar.setStatus(s),
     onApprovals: (items) => {
+      approvals = items;
       sidebar.setApprovals(items);
-      director.setApprovals(items, (id, decision) => void sidebar.decide(decision, id));
+      refreshBubbles();
     },
   };
 
