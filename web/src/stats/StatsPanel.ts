@@ -125,6 +125,11 @@ export class StatsPanel {
     button.addEventListener('click', () => (this.root ? this.close() : void this.open()));
   }
 
+  /** True while the dialog is on screen (it owns the Esc key then). */
+  get isOpen(): boolean {
+    return this.root !== null;
+  }
+
   async open(): Promise<void> {
     this.close();
     this.returnFocus = document.activeElement;

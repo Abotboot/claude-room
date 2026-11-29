@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="./src/monitor/monitor.css" />
     <link rel="stylesheet" href="./src/stats/stats.css" />
     <link rel="stylesheet" href="./src/phone.css" />
+    <link rel="stylesheet" href="./src/items.css" />
   </head>
   <body>
     <main class="app">
@@ -101,6 +102,18 @@
             >
               Effects
             </button>
+          </div>
+          <div class="seg items-seg">
+            <button
+              type="button"
+              id="items-toggle"
+              aria-expanded="false"
+              aria-controls="items-menu"
+              title="Every item in the office: open its card"
+            >
+              Items
+            </button>
+            <nav id="items-menu" class="items-menu" aria-label="Office items" hidden></nav>
           </div>
           <div class="seg" role="group" aria-label="Stats and export">
             <button type="button" id="stats-toggle" aria-pressed="false" title="Today's stats">

@@ -81,7 +81,7 @@ describe('GET /api/employee', () => {
     }
     const res = await http(server.port, 'GET', '/api/employee');
     expect(res.status).toBe(200);
-    expect(JSON.parse(res.body)).toEqual({ project: 'api' });
+    expect(JSON.parse(res.body)).toEqual({ project: 'api', tools: 2 });
   });
 
   it('is unavailable without a store', async () => {

@@ -1,4 +1,4 @@
-import { lastWeek, newspaper, type Week } from '../../../src/shared/newspaper';
+import { lastWeek, newspaper, WEEK_MS, type Week } from '../../../src/shared/newspaper';
 import { loadHistory } from '../replay/history';
 import { VISITOR_RULES, visitorPresent } from '../scene/visitor-schedule';
 
@@ -38,14 +38,20 @@ export class NewspaperDialog {
     private readonly hideNames: () => boolean = () => false,
   ) {}
 
+  /** True while the dialog is on screen (it owns the Esc key then). */
+  get isOpen(): boolean {
+    return this.root !== null;
+  }
+
   /** Whether this week's edition is still unread. */
   unread(now = Date.now()): boolean {
     return readEdition() !== lastWeek(now).edition;
   }
 
-  async open(): Promise<void> {
+  /** Opens last week's edition, or an older one (`weeksBack`, from the bookshelf). */
+  async open(weeksBack = 0): Promise<void> {
     this.close();
-    const week = lastWeek(Date.now());
+    const week = lastWeek(Date.now() - weeksBack * WEEK_MS);
     const root = el('div', 'stats-backdrop');
     const sheet = el('article', 'stats paper');
     sheet.setAttribute('role', 'dialog');
@@ -81,6 +87,7 @@ export class NewspaperDialog {
     }
     if (this.root !== root) return;
     sheet.replaceChildren(close, ...body);
+    if (weeksBack > 0) return;
     try {
       localStorage.setItem(READ_KEY, week.edition);
     } catch {

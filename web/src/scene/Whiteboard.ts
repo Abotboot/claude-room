@@ -71,6 +71,11 @@ export class Whiteboard extends Container {
     this.overflow = { todo: more(0), doing: more(1), done: more(2) };
   }
 
+  /** Whose list is up on the wall, or null when the board is hidden. */
+  get owner(): string | null {
+    return this.visible ? this.ownerId : null;
+  }
+
   /** Show this agent's list (or hide the board when there is none). */
   show(ownerId: string | null, todos: readonly Todo[]): void {
     const sameOwner = ownerId === this.ownerId;

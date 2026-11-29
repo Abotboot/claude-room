@@ -1,0 +1,148 @@
+/* The clickable office: item cards and the "Office items" menu. */
+
+.items-seg {
+  position: relative;
+}
+.seg button[aria-expanded='true'] {
+  background: var(--accent);
+  color: var(--ink);
+}
+.items-menu {
+  position: absolute;
+  left: -2px;
+  bottom: calc(100% + 6px);
+  min-width: 210px;
+  max-height: 60vh;
+  overflow: auto;
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 4px;
+  z-index: 8;
+}
+.items-menu[hidden] {
+  display: none;
+}
+.items-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.seg .items-entry {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: var(--ink);
+  padding: 5px 8px;
+}
+.seg .items-entry:hover,
+.seg .items-entry:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+
+/* The card: the desk card's look, on its own. */
+.item-view {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  width: 348px;
+  max-height: calc(100% - 76px);
+  overflow: auto;
+  background: var(--cream);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 12px 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  z-index: 6;
+}
+.item-view[hidden] {
+  display: none;
+}
+.item-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 10px;
+  border: 2px solid var(--ink);
+  image-rendering: pixelated;
+}
+.item-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.item-text {
+  overflow-wrap: anywhere;
+}
+.item-note {
+  color: #7a5a44;
+  text-align: right;
+  flex-shrink: 0;
+  max-width: 55%;
+  overflow-wrap: anywhere;
+}
+.item-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent-dark);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.item-link:focus-visible,
+.item-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.item-empty {
+  margin: 0;
+  color: #7a5a44;
+}
+.item-choices {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.item-choice {
+  display: grid;
+  gap: 4px;
+  font-family: var(--pixel);
+  font-size: 13px;
+}
+.item-select {
+  font: 12px var(--mono);
+  padding: 3px 4px;
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid var(--ink);
+}
+
+@media (max-width: 900px) {
+  .item-view {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 48%;
+  }
+}
+
+/* A kiosk wall display shows the cards (read-only); the stream overlay never does. */
+body.overlay .item-view {
+  display: none;
+}

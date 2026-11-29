@@ -20,6 +20,7 @@ import {
   type Rug,
   type Theme,
   type SeasonChoice,
+  type Season,
 } from '../scene/office-look';
 import {
   emptyProgress,
@@ -205,6 +206,35 @@ export class OfficeSettings {
     };
     if (this.shown === '' || this.shown.split('|')[0] !== theme) run();
     else this.pending = window.setTimeout(run, REBUILD_DELAY_MS);
+  }
+
+  /** The season shown now (auto by date, or the one picked). */
+  get currentSeason(): Season | null {
+    return seasonFor(this.season, new Date());
+  }
+
+  /** Whether the posters are up (the item cards' poster picker). */
+  get postersOn(): boolean {
+    return this.posters;
+  }
+
+  setPosters(on: boolean): void {
+    this.posters = on;
+    write(POSTERS_KEY, on ? 'on' : 'off');
+    const select = document.getElementById('office-posters') as HTMLSelectElement | null;
+    if (select) select.value = on ? 'on' : 'off';
+    this.render();
+  }
+
+  plantAt(spot: PlantSpot): Plant {
+    return this.look.plants[spot];
+  }
+
+  /** A plant picked on its card; locked plants are refused, like in the settings form. */
+  setPlant(spot: PlantSpot, plant: Plant): void {
+    if (plant !== this.look.plants[spot] && this.lockFor('plant', plant) !== null) return;
+    this.update({ ...this.look, plants: { ...this.look.plants, [spot]: plant } });
+    this.buildForm();
   }
 
   private wall(): WallItem[] {
