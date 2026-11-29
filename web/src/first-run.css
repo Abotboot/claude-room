@@ -59,6 +59,20 @@
   outline: 2px solid var(--accent-dark);
   outline-offset: 2px;
 }
+/* While the welcome shows it stands in for the empty-office note (they would overlap on smaller
+   screens); the note comes back when the welcome closes. */
+.stage.welcome-open > .empty {
+  display: none;
+}
+/* Settings open: the welcome steps aside to the right and below the panel, so the panel it
+   points at is never covered. */
+.settings:not([hidden]) ~ .welcome {
+  left: auto;
+  right: 16px;
+  transform: none;
+  z-index: 4;
+}
+
 /* The bottom-bar button a welcome step talks about. */
 .welcome-glow {
   outline: 2px solid var(--accent);
