@@ -65,7 +65,17 @@ describe('server', () => {
   it('reports health', async () => {
     server = await startServer({ port: 0 });
     const res = await http(server.port, 'GET', '/health');
-    expect(JSON.parse(res.body)).toMatchObject({ ok: true, name: 'claude-room' });
+    expect(JSON.parse(res.body)).toMatchObject({
+      ok: true,
+      name: 'claude-room',
+      background: false,
+    });
+  });
+
+  it('reports a background office on /health', async () => {
+    server = await startServer({ port: 0, background: true });
+    const res = await http(server.port, 'GET', '/health');
+    expect(JSON.parse(res.body)).toMatchObject({ ok: true, background: true });
   });
 
   it('accepts hook events and updates state', async () => {
