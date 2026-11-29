@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { githubOff, type GithubPr, type GithubView } from '../src/shared/github';
 import {
   ALL_NOTIFICATIONS,
+  CONNECTING,
   deskPrLine,
   githubRackCard,
   mailTrayCard,
@@ -55,10 +56,16 @@ const text = (c: ItemCardModel) => JSON.stringify(c);
 
 describe('GitHub rack card', () => {
   it('explains how to turn it on when it is off', () => {
-    for (const view of [null, githubOff()]) {
-      const c = githubRackCard(input({ view }));
-      expect(c.lead).toMatch(/off/);
-      expect(text(c)).toContain(TURN_ON);
+    const c = githubRackCard(input({ view: githubOff() }));
+    expect(c.lead).toMatch(/off/);
+    expect(text(c)).toContain(TURN_ON);
+  });
+
+  it('says it is connecting, not off, while the page has no view yet', () => {
+    for (const make of [githubRackCard, mailTrayCard]) {
+      const c = make(input({ view: null }));
+      expect(c.lead).toBe(CONNECTING);
+      expect(text(c)).not.toContain(TURN_ON);
     }
   });
 
@@ -134,7 +141,7 @@ describe('Mail tray card', () => {
   });
 
   it('explains how to turn it on when it is off', () => {
-    expect(text(mailTrayCard(input({ view: null })))).toContain(TURN_ON);
+    expect(text(mailTrayCard(input({ view: githubOff() })))).toContain(TURN_ON);
   });
 });
 

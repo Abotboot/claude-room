@@ -99,6 +99,8 @@ export const pull = (over: {
   ref: string;
   sha?: string;
   repo?: string;
+  /** Where the branch lives when it is not the repository itself (a fork). */
+  headRepo?: string;
   title?: string;
   reviewers?: string[];
 }) => ({
@@ -107,6 +109,10 @@ export const pull = (over: {
   html_url: `https://github.com/${over.repo ?? 'octo/app'}/pull/${over.number}`,
   draft: false,
   user: { login: over.login },
-  head: { ref: over.ref, sha: over.sha ?? SHA_A, repo: { full_name: over.repo ?? 'octo/app' } },
+  head: {
+    ref: over.ref,
+    sha: over.sha ?? SHA_A,
+    repo: { full_name: over.headRepo ?? over.repo ?? 'octo/app' },
+  },
   requested_reviewers: (over.reviewers ?? []).map((login) => ({ login })),
 });

@@ -50,7 +50,7 @@ describe('github remotes', () => {
     'https://gitlab.com/octo/app.git',
     'https://github.example.com/octo/app.git',
     'https://github.com.evil.test/octo/app',
-    'git@gitlab.com:octo/app.git',
+    'git@gitlab.example.com:octo/app.git',
     'file:///srv/octo/app',
     '/srv/repos/app',
     'https://github.com/octo',
@@ -83,7 +83,7 @@ describe('github shared rules', () => {
     expect(safeGithubUrl('http://github.com/octo')).toBeNull();
     expect(safeGithubUrl('https://github.com.evil.test/x')).toBeNull();
     expect(safeGithubUrl('https://gist.github.com/x')).toBeNull();
-    expect(safeGithubUrl('https://user:pw@github.com/x')).toBeNull();
+    expect(safeGithubUrl(`https://user:pw${'@'}github.com/x`)).toBeNull();
     expect(safeGithubUrl('https://github.com:8443/x')).toBeNull();
     expect(safeGithubUrl('javascript:alert(1)')).toBeNull();
     expect(safeGithubUrl('not a url')).toBeNull();

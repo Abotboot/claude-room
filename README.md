@@ -329,10 +329,12 @@ npx claude-room install --no-github   # turn off
 - **A mail tray** on the boss desk with the number of unread GitHub notifications. Click it for
   the latest few titles.
 - **The desk card** of an agent shows the pull request of the branch it works on, and its checks.
+  Only pull requests whose branch is in that same repository count, never a fork's branch that
+  happens to have the same name.
 
 It uses the login of the [GitHub CLI](https://cli.github.com) you already have: install `gh`
-and run `gh auth login` first. If `gh` is missing or not logged in, the rack stays dim and its
-card says how to fix it. For the notification count, gh needs the `notifications` scope
+and run `gh auth login` first. If `gh` is missing or not logged in, or GitHub refuses its login
+(revoked or expired), the rack stays dim and its card says how to fix it. For the notification count, gh needs the `notifications` scope
 (`gh auth refresh -s notifications`). Restart Claude Room after turning it on or off.
 `npx claude-room doctor` shows whether it is on.
 

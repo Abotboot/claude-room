@@ -25,6 +25,7 @@ import {
   NotificationListSchema,
   PullListSchema,
   rollupChecks,
+  type CheckRuns,
   type Notification,
   type Pull,
 } from './api-schemas';
@@ -54,11 +55,30 @@ async function pullsOf(client: GithubClient, repo: string): Promise<RepoPulls> {
   return { repo, pulls: pulls ?? [] };
 }
 
+/** Check runs come in pages of 100; a matrix build can need more than one. */
+export const CHECKS_PER_PAGE = 100;
+export const MAX_CHECK_PAGES = 3;
+
+async function checkRunsOf(
+  client: GithubClient,
+  repo: string,
+  sha: string,
+): Promise<CheckRuns | null> {
+  const path = `/repos/${repo}/commits/${sha}/check-runs?per_page=${CHECKS_PER_PAGE}`;
+  let runs = await client.get(path, CheckRunsSchema, { optional: true });
+  for (let page = 2; runs && page <= MAX_CHECK_PAGES; page += 1) {
+    if (runs.check_runs.length >= runs.total_count) break;
+    const next = await client.get(`${path}&page=${page}`, CheckRunsSchema, { optional: true });
+    if (!next || next.check_runs.length === 0) break;
+    // Anything still unread after the last page keeps the rollup from saying "passed".
+    runs = { total_count: runs.total_count, check_runs: [...runs.check_runs, ...next.check_runs] };
+  }
+  return runs;
+}
+
 async function checksOf(client: GithubClient, repo: string, sha: string) {
   const [runs, status] = await Promise.all([
-    client.get(`/repos/${repo}/commits/${sha}/check-runs?per_page=50`, CheckRunsSchema, {
-      optional: true,
-    }),
+    checkRunsOf(client, repo, sha),
     client.get(`/repos/${repo}/commits/${sha}/status`, CombinedStatusSchema, { optional: true }),
   ]);
   return rollupChecks(runs, status);
@@ -121,15 +141,16 @@ export function summarizeNotifications(list: readonly Notification[]): GithubNot
   }
   return {
     count: Math.min(unread.length, MAX_NOTE_COUNT),
-    more: unread.length >= MAX_NOTE_COUNT,
+    more: unread.length > MAX_NOTE_COUNT,
     latest,
   };
 }
 
 async function notificationsOf(client: GithubClient): Promise<GithubNotifications | null> {
   // Unread only (GitHub's default); without the notifications scope this is simply skipped.
+  // One more than we count, so exactly 50 reads as "50", not "50+".
   const list = await client.get(
-    `/notifications?per_page=${MAX_NOTE_COUNT}`,
+    `/notifications?per_page=${MAX_NOTE_COUNT + 1}`,
     NotificationListSchema,
     { optional: true },
   );
@@ -148,6 +169,8 @@ export async function collectGithub(
   ]);
   const picked = pickPulls(all, login, folders);
   const prs: GithubPr[] = [];
+  /** Pull requests whose branch is in the repository itself: only these can match a desk. */
+  const local = new Set<string>();
   for (const { repo, pull, mine } of picked) {
     const url = safeGithubUrl(pull.html_url);
     const branch = pull.head.ref;
@@ -155,10 +178,14 @@ export async function collectGithub(
     const checks = await checksOf(client, repo, pull.head.sha);
     const title = cleanText(pull.title);
     prs.push({ repo, number: pull.number, title, branch, url, draft: !!pull.draft, mine, checks });
+    if (pull.head.repo && same(pull.head.repo.full_name, repo)) local.add(prKey(repo, pull.number));
   }
   const desks: GithubDesk[] = folders.flatMap((f) => {
     if (!f.branch) return [];
-    const pr = prs.find((p) => p.repo === f.repo && p.branch === f.branch);
+    // A fork's PR can share a branch name (say main) with a clone: never link those.
+    const pr = prs.find(
+      (p) => p.repo === f.repo && p.branch === f.branch && local.has(prKey(p.repo, p.number)),
+    );
     return [
       { cwd: f.cwd, repo: f.repo, branch: f.branch, pr: pr ? prKey(pr.repo, pr.number) : null },
     ];

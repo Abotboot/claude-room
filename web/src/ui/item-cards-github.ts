@@ -16,6 +16,7 @@ export interface GithubCardInput {
 }
 
 export const TURN_ON = 'npx claude-room install --github';
+export const CONNECTING = 'Connecting to the office…';
 export const ALL_NOTIFICATIONS = 'https://github.com/notifications';
 const RACK = 'GitHub rack';
 const TRAY = 'Mail tray';
@@ -41,7 +42,9 @@ function notReady(title: string, what: string, input: GithubCardInput): ItemCard
   if (where === 'phone')
     return card(title, { lead: 'GitHub details stay on the computer running the office.' });
   if (where === 'demo') return card(title, { lead: 'The demo does not connect to GitHub.' });
-  if (!view || view.state === 'off') return turnOn(title, what);
+  // No view yet: the page is (re)connecting; only the server's own "off" means it is off.
+  if (!view) return card(title, { lead: CONNECTING });
+  if (view.state === 'off') return turnOn(title, what);
   if (view.state === 'unavailable')
     return card(title, { lead: view.message ?? 'GitHub is not available right now.' });
   if (view.state === 'loading') return card(title, { lead: view.message ?? 'Asking GitHub…' });

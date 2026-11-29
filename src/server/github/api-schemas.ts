@@ -82,7 +82,11 @@ function runState(run: CheckRuns['check_runs'][number]): CheckState {
   return FAILED.has(run.conclusion) ? 'failure' : 'success';
 }
 
-/** Check runs (GitHub Actions and apps) and commit statuses (older CI) as one state. */
+/**
+ * Check runs (GitHub Actions and apps) and commit statuses (older CI) as one state. When GitHub
+ * has more runs than we read, an unread one may have failed or still be running, so a partial
+ * list is never reported as all passed.
+ */
 export function rollupChecks(runs: CheckRuns | null, status: CombinedStatus | null): CheckState {
   const states: CheckState[] = (runs?.check_runs ?? []).map(runState);
   if (status && status.total_count > 0) {
@@ -90,5 +94,6 @@ export function rollupChecks(runs: CheckRuns | null, status: CombinedStatus | nu
       status.state === 'success' ? 'success' : status.state === 'pending' ? 'pending' : 'failure',
     );
   }
-  return combineChecks(states);
+  const partial = !!runs && runs.total_count > runs.check_runs.length;
+  return combineChecks(partial ? [...states, 'pending'] : states);
 }

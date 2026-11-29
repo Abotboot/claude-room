@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { tmpdir } from 'node:os';
-import { notificationUrl, summarizeNotifications } from '../src/server/github/collect';
+import {
+  collectGithub,
+  MAX_CHECK_PAGES,
+  notificationUrl,
+  summarizeNotifications,
+} from '../src/server/github/collect';
+import { createGithubClient } from '../src/server/github/client';
 import {
   GithubAuthFailed,
   GithubUnavailable,
@@ -22,7 +28,7 @@ const repoOf = (cwd: string, remote: string, branch: string) => ({
 const anyFolder = () => true;
 
 const PULLS = '/repos/octo/app/pulls?state=open&per_page=50&sort=updated&direction=desc';
-const checks = (sha: string) => `/repos/octo/app/commits/${sha}/check-runs?per_page=50`;
+const checks = (sha: string) => `/repos/octo/app/commits/${sha}/check-runs?per_page=100`;
 const status = (sha: string) => `/repos/octo/app/commits/${sha}/status`;
 
 function api() {
@@ -49,7 +55,7 @@ function api() {
     [checks(SHA_B)]: {
       body: { total_count: 1, check_runs: [{ status: 'in_progress', conclusion: null }] },
     },
-    '/notifications?per_page=50': {
+    '/notifications?per_page=51': {
       body: [
         {
           unread: true,
@@ -131,6 +137,82 @@ describe('gh source', () => {
     await expect(source.load(['/work/app'])).rejects.toBeInstanceOf(GithubAuthFailed);
     expect(run.calls.filter((c) => c.startsWith('gh ')).length).toBe(2);
   });
+
+  it('treats a token GitHub refuses at sign-in as logged out, and asks gh again', async () => {
+    const run = fakeRunner({ 'gh auth token --hostname github.com': TOKEN });
+    const source = createGhSource({ run, fetch: fakeGithub({ '/user': { status: 401 } }) });
+    await expect(source.load([])).rejects.toBeInstanceOf(GithubAuthFailed);
+    await expect(source.load([])).rejects.toBeInstanceOf(GithubAuthFailed);
+    expect(run.calls.filter((c) => c.startsWith('gh ')).length).toBe(2);
+  });
+});
+
+describe('pull requests and desks', () => {
+  const folder = (cwd: string, branch: string) => ({ cwd, repo: 'octo/app', branch });
+  const run = (status: string, conclusion: string | null) => ({ status, conclusion });
+  const ok = run('completed', 'success');
+  const page = (n: number, total: number, runs: unknown[]) => ({
+    [`${checks(SHA_A)}${n > 1 ? `&page=${n}` : ''}`]: {
+      body: { total_count: total, check_runs: runs },
+    },
+  });
+  const collect = (table: Parameters<typeof fakeGithub>[0], branch = 'feat/cart') => {
+    const gh = fakeGithub({
+      [PULLS]: { body: [pull({ number: 1, login: 'me', ref: branch })] },
+      ...table,
+    });
+    const client = createGithubClient(TOKEN, gh);
+    return { gh, data: collectGithub(client, 'me', [folder('/work/app', branch)]) };
+  };
+
+  it('reads every page of check runs, so a failure past the first is seen', async () => {
+    const { data } = collect({
+      ...page(
+        1,
+        150,
+        Array.from({ length: 100 }, () => ok),
+      ),
+      ...page(2, 150, [...Array.from({ length: 49 }, () => ok), run('completed', 'failure')]),
+    });
+    expect((await data).prs[0]!.checks).toBe('failure');
+  });
+
+  it('never says checks passed when some runs were not read', async () => {
+    const many = Array.from({ length: 100 }, () => ok);
+    const table = Object.assign(
+      {},
+      ...Array.from({ length: MAX_CHECK_PAGES }, (_, i) => page(i + 1, 1000, many)),
+    );
+    const { data, gh } = collect(table);
+    expect((await data).prs[0]!.checks).toBe('pending');
+    expect(gh.requests.filter((r) => r.url.includes('/check-runs')).length).toBe(MAX_CHECK_PAGES);
+    // A page that cannot be read also leaves the rest unknown.
+    const short = collect(
+      page(
+        1,
+        60,
+        Array.from({ length: 50 }, () => ok),
+      ),
+    );
+    expect((await short.data).prs[0]!.checks).toBe('pending');
+  });
+
+  it('links a desk only to a pull request whose branch is in that repository', async () => {
+    const gh = fakeGithub({
+      [PULLS]: {
+        body: [
+          pull({ number: 12, login: 'me', ref: 'main', headRepo: 'me/app-fork' }),
+          pull({ number: 13, login: 'me', ref: 'feat/cart' }),
+        ],
+      },
+    });
+    const data = await collectGithub(createGithubClient(TOKEN, gh), 'me', [
+      folder('/work/main', 'main'),
+      folder('/work/cart', 'feat/cart'),
+    ]);
+    expect(data.prs.map((p) => p.number)).toEqual([12, 13]);
+    expect(data.desks.map((d) => d.pr)).toEqual([null, 'octo/app#13']);
+  });
 });
 
 describe('agent folders', () => {
@@ -193,5 +275,12 @@ describe('notifications', () => {
     expect(s.count).toBe(50);
     expect(s.more).toBe(true);
     expect(s.latest).toHaveLength(5);
+  });
+
+  it('says exactly 50 when there are exactly 50, and 50+ only past that', () => {
+    const fifty = summarizeNotifications(Array.from({ length: 50 }, () => n(null)));
+    expect(fifty).toMatchObject({ count: 50, more: false });
+    const more = summarizeNotifications(Array.from({ length: 51 }, () => n(null)));
+    expect(more).toMatchObject({ count: 50, more: true });
   });
 });

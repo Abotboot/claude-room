@@ -5,7 +5,7 @@
  */
 import { githubOff, type GithubView } from '../../shared/github';
 import type { GithubData } from './collect';
-import { GithubRateLimited, GithubUnavailable } from './errors';
+import { GithubAuthFailed, GithubRateLimited, GithubUnavailable, NOT_LOGGED_IN } from './errors';
 import type { GithubSource } from './source';
 
 export const POLL_MS = 3 * 60_000;
@@ -83,9 +83,11 @@ export function createGithubPoller(opts: PollerOptions): GithubPoller {
 
   const failed = (err: unknown) => {
     const now = clock.now();
-    if (err instanceof GithubUnavailable) {
+    // A refused token (revoked or expired) needs a new login, not a network retry.
+    if (err instanceof GithubUnavailable || err instanceof GithubAuthFailed) {
       dueAt = now + UNAVAILABLE_RETRY_MS;
-      return set({ ...githubOff(), state: 'unavailable', message: err.message });
+      const message = err instanceof GithubAuthFailed ? NOT_LOGGED_IN : err.message;
+      return set({ ...githubOff(), state: 'unavailable', message });
     }
     failures += 1;
     const wait =

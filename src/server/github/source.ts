@@ -51,9 +51,9 @@ export function createGhSource(opts: GhSourceOptions): GithubSource {
 
   return {
     async load(cwds) {
-      const { client, login } = await connect();
-      const folders = await resolveFolders(opts.run, cwds, opts.usable);
       try {
+        const { client, login } = await connect();
+        const folders = await resolveFolders(opts.run, cwds, opts.usable);
         return await collectGithub(client, login, folders);
       } catch (err) {
         // A refused token (logged out, rotated) is read again from gh next time.

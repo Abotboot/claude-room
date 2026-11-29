@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { GithubData } from '../src/server/github/collect';
 import {
+  GithubAuthFailed,
   GithubFailed,
   GithubRateLimited,
   GithubUnavailable,
   NO_GH,
+  NOT_LOGGED_IN,
 } from '../src/server/github/errors';
 import {
   backoffMs,
@@ -129,6 +131,19 @@ describe('github poller', () => {
     await clock.advance(1);
     expect(source.calls).toBe(2);
     expect(views.every((v) => v.prs.length === 0)).toBe(true);
+  });
+
+  it('asks for a new login when GitHub refuses the token, not a network retry', async () => {
+    const { clock, source, poller } = setup([
+      new GithubAuthFailed('GitHub refused the gh login'),
+      DATA,
+    ]);
+    poller.setViewers(1);
+    await clock.advance(0);
+    expect(poller.view()).toMatchObject({ state: 'unavailable', message: NOT_LOGGED_IN });
+    await clock.advance(UNAVAILABLE_RETRY_MS);
+    expect(source.calls).toBe(2);
+    expect(poller.view().state).toBe('ready');
   });
 
   it('stops for good', async () => {
