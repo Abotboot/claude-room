@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { AA_LARGE, AA_TEXT, contrast } from '../web/src/look/contrast';
 import { PAGE_THEMES } from '../web/src/look/page-theme';
 
-const read = (rel: string): string => readFileSync(join(__dirname, '../web/src', rel), 'utf8');
+/** Windows checks files out with CRLF line endings; the rule matching below expects LF. */
+const read = (rel: string): string =>
+  readFileSync(join(__dirname, '../web/src', rel), 'utf8').replace(/\r\n/g, '\n');
 
 /** The declarations of one top-level rule, e.g. rule(css, '.swatch'). */
 function rule(css: string, selector: string): string {
