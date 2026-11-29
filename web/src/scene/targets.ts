@@ -1,6 +1,7 @@
 import type { Agent, RoomState } from '../../../src/shared/state';
 import type { Layout, Point, SpotKind } from './layout';
 import { idleWander } from './wander';
+import { commandKind, type CommandKind } from '../../../src/shared/celebrations';
 
 export type Pose =
   | 'sit-type'
@@ -30,6 +31,26 @@ export interface Target {
 
 type Want = { place: 'seat' | 'queue' | 'door' | SpotKind; pose: Pose };
 
+/** Commands that run something (tests, builds, installs, git sync) are worth the walk. */
+const RACK_KINDS: ReadonlySet<CommandKind> = new Set([
+  'tests',
+  'build',
+  'install',
+  'push',
+  'pull',
+  'merge',
+]);
+
+/**
+ * Everyday shell commands (git status, ls, cd …) are typed at the desk; only commands that run
+ * something send the agent to the server rack. With no command known (privacy), stay seated.
+ */
+function goesToRack(agent: Agent): boolean {
+  if (agent.detail?.kind !== 'bash') return false;
+  const kind = commandKind(agent.detail.command);
+  return kind !== null && RACK_KINDS.has(kind);
+}
+
 export function wantFor(agent: Agent): Want {
   switch (agent.status) {
     case 'leaving':
@@ -54,7 +75,9 @@ export function wantFor(agent: Agent): Want {
     case 'searching':
       return { place: 'bookshelf', pose: 'read' };
     case 'terminal':
-      return { place: 'terminal', pose: 'terminal' };
+      return goesToRack(agent)
+        ? { place: 'terminal', pose: 'terminal' }
+        : { place: 'seat', pose: 'sit-type' };
     case 'browsing':
       return { place: 'window', pose: 'browse' };
     case 'planning':

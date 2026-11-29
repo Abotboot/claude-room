@@ -17,6 +17,7 @@ export class Office extends Container {
   private readonly screens: Graphics[] = [];
   private readonly modes: MonitorMode[] = [];
   private readonly screenKeys: string[] = [];
+  private fxKey = '';
   private readonly fx = new Graphics();
   private elapsed = 0;
   /** The background with patches and overlays painted in (null: the plain background). */
@@ -229,6 +230,13 @@ export class Office extends Container {
 
   private drawFx(): void {
     const t = this.elapsed;
+    // LEDs, the rack light and the steam move in steps: redraw only when a step changes.
+    const key =
+      [0, 400, 900].map((d) => Math.floor((t + d) / 400) % 2).join('') +
+      (Math.floor(t / 500) % 2) +
+      [0, 700, 1400].map((d) => Math.floor((((t + d) % 2100) / 2100) * 6)).join('');
+    if (key === this.fxKey) return;
+    this.fxKey = key;
     const g = this.fx.clear();
     const leds: Array<[number, number, number]> = [
       [1050, 46, 0],

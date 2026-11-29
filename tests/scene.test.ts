@@ -80,7 +80,37 @@ describe('wantFor', () => {
     [{ status: 'idle' }, 'seat', 'sit-idle'],
     [{ activity: { kind: 'reading', label: '' } }, 'bookshelf', 'read'],
     [{ activity: { kind: 'searching', label: '' } }, 'bookshelf', 'read'],
-    [{ activity: { kind: 'terminal', label: '' } }, 'terminal', 'terminal'],
+    // Everyday commands are typed at the desk; the server rack is for running things.
+    [{ activity: { kind: 'terminal', label: '' } }, 'seat', 'sit-type'],
+    [
+      {
+        activity: { kind: 'terminal', label: '' },
+        detail: { kind: 'bash', command: 'git status', description: null, truncated: false },
+      },
+      'seat',
+      'sit-type',
+    ],
+    [
+      {
+        activity: { kind: 'terminal', label: '' },
+        detail: { kind: 'bash', command: 'pnpm test', description: null, truncated: false },
+      },
+      'terminal',
+      'terminal',
+    ],
+    [
+      {
+        activity: { kind: 'terminal', label: '' },
+        detail: {
+          kind: 'bash',
+          command: 'cd app && npm install',
+          description: null,
+          truncated: false,
+        },
+      },
+      'terminal',
+      'terminal',
+    ],
     [{ activity: { kind: 'browsing', label: '' } }, 'window', 'browse'],
     [{ activity: { kind: 'planning', label: '' } }, 'whiteboard', 'plan'],
     [{ activity: { kind: 'thinking', label: '' } }, 'seat', 'sit-think'],

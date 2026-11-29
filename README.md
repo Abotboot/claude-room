@@ -256,6 +256,11 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
 
 ## Privacy & safety
 
+- **Strict page policy.** The page runs only its own scripts (no inline scripts, no `eval`)
+  and may only connect to this server: a content security policy enforces it.
+- **Hide project names.** In privacy mode, the gear button can also hide project names: each
+  project shows as a stable code name such as "Project 716", in tabs, bubbles, the log, toasts
+  and notifications, because a repo folder name can name a client.
 - **Local only.** The server listens on `127.0.0.1` and checks the `Host` header of every
   request (DNS rebinding guard). Hook posts (`/event`) must be JSON with no `Origin` at all, and
   settings changes and the live feed accept only the exact origin of the page this server
