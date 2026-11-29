@@ -12,7 +12,6 @@ import { createApprover } from './net/approver';
 import { createMessenger } from './net/messenger';
 import { createPageToken } from './net/page-token';
 import { putConfig } from './net/config';
-import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
 import { Office } from './scene/Office';
@@ -65,7 +64,7 @@ import { bindSoundControls } from './ui/soundControls';
 import { TasksPanel } from './ui/tasks';
 import { ConversationPanel } from './ui/ConversationPanel';
 import { EmployeePortrait } from './scene/EmployeePortrait';
-import { bindThemeButtons, loadChoice } from './ui/theme';
+import { bindThemeButtons, loadChoice, resolveTheme } from './ui/theme';
 import { applySavedPageTheme, bindLookSettings } from './look/PageLook';
 import { MoodFilter } from './look/mood-filter';
 import { mountItems, windowView, type MountedItems } from './ui/mountItems';
@@ -94,7 +93,8 @@ async function boot(): Promise<void> {
   document.body.classList.toggle('phone', phone.phone);
   const app = new Application();
   const [sprites] = await Promise.all([
-    loadSprites(),
+    // Only the time of day the page opens on is loaded now; the others when first shown.
+    loadSprites(resolveTheme(loadChoice(), false)),
     document.fonts.load("14px 'Pixelify Sans'").catch(() => []),
     app.init({
       background: C.bg,
@@ -337,7 +337,7 @@ async function boot(): Promise<void> {
     sceneLayers = layers;
     mounted?.setLayers(layers);
     void office.setScene(theme, layers);
-  });
+  }, sprites.firstTheme);
   const holidayParam = params.get('holiday');
   officeLook.forcedHoliday = HOLIDAYS.find((h) => h === holidayParam) ?? null;
   achievements?.onChange((p) => officeLook.setProgress(p));
@@ -368,7 +368,7 @@ async function boot(): Promise<void> {
     window.setTimeout(() => void pickEmployee(), 5_000);
     window.setInterval(() => void pickEmployee(), 6 * 60 * 60_000);
   }
-  let shownTheme: Theme = 'evening';
+  let shownTheme: Theme = sprites.firstTheme;
   const setOfficeEmpty = bindThemeButtons((theme) => {
     shownTheme = theme;
     officeLook.setTheme(theme);
@@ -660,7 +660,11 @@ async function boot(): Promise<void> {
       },
     });
   }
-  if (demo) startDemo(handlers);
+  // The demo script (and its copy of the reducer) loads only for ?demo.
+  if (demo)
+    void import('./net/demo')
+      .then((m) => m.startDemo(handlers))
+      .catch(() => handlers.onStatus('offline'));
   else connectLive(handlers);
   // Phones have no event history (the server keeps it to this computer).
   if (params.has('replay') && !phone.phone) void replay.enter();

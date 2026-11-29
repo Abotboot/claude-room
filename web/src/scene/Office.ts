@@ -74,7 +74,7 @@ export class Office extends Container {
     boss.anchor.set(0.5);
     boss.position.set(LAYOUT.bossLabel.x, LAYOUT.bossLabel.y);
     this.addChild(boss);
-    this.setTheme('evening');
+    this.setTheme(sprites.firstTheme);
   }
 
   setTheme(theme: Theme): void {
@@ -88,7 +88,13 @@ export class Office extends Container {
    */
   async setScene(theme: Theme, layers: readonly string[]): Promise<void> {
     const seq = ++this.composeSeq;
-    const base = this.sprites.office[theme];
+    let base: Texture;
+    try {
+      base = await this.sprites.office(theme);
+    } catch {
+      return; // the picture could not load: keep the room as it is
+    }
+    if (seq !== this.composeSeq) return;
     if (layers.length === 0) return this.show(base, null);
     this.forgetOtherThemes(theme);
     const [images, bounds] = await Promise.all([

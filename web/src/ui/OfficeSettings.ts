@@ -125,10 +125,15 @@ export class OfficeSettings {
   private readonly events = new Map<string, number>();
   private shown = '';
   private pending = 0;
-  private theme: Theme = 'evening';
+  private theme: Theme;
   private earned: readonly string[] = [];
 
-  constructor(private readonly apply: (theme: Theme, layers: string[]) => void) {
+  /** `firstTheme`: the time of day the page opens on, so the first picture is the right one. */
+  constructor(
+    private readonly apply: (theme: Theme, layers: string[]) => void,
+    firstTheme: Theme = 'evening',
+  ) {
+    this.theme = firstTheme;
     this.buildForm();
     this.bindSeason();
     // Seasons and events start and end on their own, even if the page stays open for days.

@@ -12,7 +12,6 @@ import { loadHistory } from '../replay/history';
 import { download } from './download';
 import { ACHIEVEMENTS, type Progress } from '../../../src/shared/achievements';
 import { reportCard, reportFileName } from './report';
-import { reportImage } from './reportImage';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag);
@@ -203,7 +202,9 @@ export class StatsPanel {
     b.addEventListener('click', () => {
       const day = new Date();
       b.disabled = true;
-      reportImage(reportCard(stats, cost, day, this.isPrivate()))
+      // The image painter loads on the first save.
+      import('./reportImage')
+        .then((m) => m.reportImage(reportCard(stats, cost, day, this.isPrivate())))
         .then((blob) => download(blob, reportFileName(day)))
         .catch(() => (b.title = 'Could not save the image'))
         .finally(() => (b.disabled = false));
