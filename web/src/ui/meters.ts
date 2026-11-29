@@ -17,12 +17,13 @@ function save(on: boolean): void {
   }
 }
 
-/** Wire the Meters button (energy bars over agents); calls apply() now and on every change. */
+/** Wire the energy bars switch (in settings); calls apply() now and on every change. */
 export function bindMetersToggle(apply: (on: boolean) => void): void {
   let on = load();
   const button = document.getElementById('meters-toggle');
   const render = () => {
     button?.setAttribute('aria-pressed', String(on));
+    if (button) button.textContent = on ? 'On' : 'Off';
     apply(on);
   };
   button?.addEventListener('click', () => {

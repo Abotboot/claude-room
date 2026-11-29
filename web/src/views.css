@@ -281,7 +281,7 @@ body.compact {
   color: var(--muted);
 }
 
-/* Settings: the General section above the character editor. */
+/* Settings: the switch sections (sound, privacy, office, opt-ins). */
 .settings-general {
   border-bottom: 1px dashed var(--card-rule);
   padding-bottom: 10px;

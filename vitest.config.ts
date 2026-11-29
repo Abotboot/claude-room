@@ -52,6 +52,7 @@ export default defineConfig({
         'web/src/scene/scene-size.ts',
         'web/src/scene/layout.ts',
         'web/src/scene/targets.ts',
+        'web/src/ui/welcome-steps.ts',
       ],
       exclude: ['src/cli/index.ts', 'src/cli/ui.ts'],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },

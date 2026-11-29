@@ -32,10 +32,12 @@ const button = (text: string, attrs: Record<string, string>): HTMLButtonElement 
 };
 
 /**
- * Character editor: per-project display name, shirt color and hat override. Changes are
+ * The settings panel and its character editor: per-project display name, shirt color and hat override. Changes are
  * saved through `save` (the server in live mode) and come back to every tab over the socket.
  */
 export class SettingsPanel {
+  /** Called each time the panel opens (the Opt-ins part asks the office again). */
+  onOpen: () => void = () => {};
   private config: RoomConfig = emptyConfig();
   private projects: string[] = [];
   private project = '';
@@ -59,6 +61,8 @@ export class SettingsPanel {
     });
     $('settings-save').addEventListener('click', () => void this.commit(this.draft));
     $('settings-reset').addEventListener('click', () => void this.commit({}));
+    for (const b of this.panel.querySelectorAll<HTMLButtonElement>('[data-section]'))
+      b.addEventListener('click', () => this.jump(b.dataset.section ?? ''));
   }
 
   setConfig(config: RoomConfig): void {
@@ -80,8 +84,17 @@ export class SettingsPanel {
     if (open) {
       this.refreshProjects();
       this.pick(this.project);
-      this.select.focus();
+      this.panel.scrollTop = 0;
+      // The first control, at the top: the character editor is now the last part.
+      this.panel.querySelector<HTMLButtonElement>('[data-section]')?.focus();
+      this.onOpen();
     } else this.gear.focus();
+  }
+
+  /** Scrolls only the panel (scrollIntoView would also shift the page behind it). */
+  private jump(sectionId: string): void {
+    const heading = document.getElementById(sectionId);
+    if (heading) this.panel.scrollTo({ top: heading.offsetTop - 8 });
   }
 
   private refreshProjects(): void {

@@ -89,6 +89,13 @@ async function demoPage(browser, query = '', viewport = VIEWPORT) {
   return page;
 }
 
+/** Lighting lives in the settings panel: open it, pick the time of day, close it again. */
+async function lighting(page, theme) {
+  await page.locator('#settings-toggle').click();
+  await page.locator(`#settings button[data-theme="${theme}"]`).click();
+  await page.locator('#settings-close').click();
+}
+
 const shot = (page, name) => page.screenshot({ path: join(OUT, `${name}.png`) });
 
 async function capture(browser) {
@@ -101,12 +108,12 @@ async function capture(browser) {
 
   // 2. Night, morning and day lighting.
   for (const theme of ['night', 'morning', 'day']) {
-    await page.locator(`button[data-theme="${theme}"]`).click();
+    await lighting(page, theme);
     await page.waitForTimeout(800);
     await shot(page, theme);
     say(`  ${theme}.png`);
   }
-  await page.locator('button[data-theme="evening"]').click();
+  await lighting(page, 'evening');
 
   // 3. Privacy mode.
   await page.keyboard.press('p');
@@ -153,8 +160,9 @@ async function capture(browser) {
     say('  desk-zoom.png');
   } else say('  (skipped desk-zoom.png: nobody was seated)');
 
-  // 6. Character editor.
+  // 6. Character editor (the last part of the settings panel).
   await page.locator('#settings-toggle').click();
+  await page.locator('[data-section="settings-sec-characters"]').click();
   await page.waitForTimeout(500);
   await shot(page, 'characters');
   say('  characters.png');
@@ -162,7 +170,7 @@ async function capture(browser) {
 
   // 7. Daylight with autumn and the visitors (cat, pigeon, window cleaner).
   const visit = await demoPage(browser, '&visitors');
-  await visit.locator('button[data-theme="day"]').click();
+  await lighting(visit, 'day');
   await visit.waitForTimeout(14_000);
   await shot(visit, 'visitors');
   await visit.close();

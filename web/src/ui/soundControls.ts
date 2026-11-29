@@ -1,6 +1,6 @@
 import { clampVolume, loadPrefs, savePrefs, type SoundPrefs } from '../audio/prefs';
 
-/** Wire the sound / lo-fi buttons and the volume slider. Sound starts off unless remembered. */
+/** Wire the bar's sound button and the volume and lo-fi controls in settings. Sound starts off unless remembered. */
 export function bindSoundControls(apply: (prefs: SoundPrefs) => void): SoundPrefs {
   let prefs = loadPrefs();
   const sound = document.getElementById('sound-toggle') as HTMLButtonElement | null;
@@ -13,6 +13,7 @@ export function bindSoundControls(apply: (prefs: SoundPrefs) => void): SoundPref
     sound?.setAttribute('aria-pressed', String(prefs.enabled));
     if (label) label.textContent = prefs.enabled ? 'Sound on' : 'Sound off';
     lofi?.setAttribute('aria-pressed', String(prefs.lofi));
+    if (lofi) lofi.textContent = prefs.lofi ? 'On' : 'Off';
     if (volume) volume.value = String(Math.round(prefs.volume * 100));
     if (extras) extras.hidden = !prefs.enabled;
   };

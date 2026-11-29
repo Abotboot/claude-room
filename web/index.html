@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="./src/stats/stats.css" />
     <link rel="stylesheet" href="./src/phone.css" />
     <link rel="stylesheet" href="./src/items.css" />
+    <link rel="stylesheet" href="./src/first-run.css" />
   </head>
   <body>
     <main class="app">
@@ -25,15 +26,24 @@
         <div id="canvas"></div>
         <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
         <div id="empty" class="empty" hidden>
-          <h2>Connect your first agent</h2>
+          <h2>Your office is empty</h2>
+          <p>Agents walk in here when Claude Code runs with Claude Room's hooks installed.</p>
           <ol class="steps">
             <li>Run <code>npx claude-room</code> once. It adds the hooks and opens this page.</li>
-            <li>Start or use <b>Claude Code</b> in any project. Your agents walk in here.</li>
+            <li>Start <b>Claude Code</b> in any project. Your first agent walks in.</li>
           </ol>
-          <p class="hint">
-            Already set up? Run <code>npx claude-room doctor</code> to check.<br />
-            Just looking? <a href="?demo">Open the demo</a>
-          </p>
+          <details class="empty-help">
+            <summary>Nobody coming in? Check your setup</summary>
+            <ol class="steps">
+              <li>Run <code>npx claude-room doctor</code>.</li>
+              <li>Every line with a <b>→</b> says what to run or change to fix it.</li>
+              <li>
+                Restart Claude Code sessions that were already open: hooks are read when a session
+                starts.
+              </li>
+            </ol>
+          </details>
+          <p class="hint">Just looking? <a href="?demo">Open the demo</a></p>
         </div>
         <div class="controls" role="group" aria-label="View controls">
           <div class="seg" role="group" aria-label="Sound">
@@ -44,25 +54,6 @@
               </svg>
               <span class="label">Sound off</span>
             </button>
-            <span id="sound-extras" class="sound-extras" hidden>
-              <input
-                id="sound-volume"
-                type="range"
-                min="0"
-                max="100"
-                step="5"
-                value="50"
-                aria-label="Volume"
-              />
-              <button type="button" id="lofi-toggle" aria-pressed="false">Lo-fi</button>
-            </span>
-          </div>
-          <div class="seg" role="group" aria-label="Lighting">
-            <button type="button" data-theme="auto">Auto</button>
-            <button type="button" data-theme="morning">Morning</button>
-            <button type="button" data-theme="day">Day</button>
-            <button type="button" data-theme="evening">Evening</button>
-            <button type="button" data-theme="night">Night</button>
           </div>
           <div class="seg">
             <button
@@ -72,14 +63,6 @@
               title="Hide file names, commands and questions (P)"
             >
               Privacy
-            </button>
-            <button
-              type="button"
-              id="meters-toggle"
-              aria-pressed="true"
-              title="Energy bars (context window left) over each agent"
-            >
-              Meters
             </button>
             <button type="button" id="replay-toggle" aria-pressed="false">Replay</button>
             <button
@@ -98,14 +81,6 @@
                 <path fill="currentColor" d="M3 0h2v1h1v1h1v3h1v1H0V5h1V2h1V1h1zM3 7h2v1H3z" />
               </svg>
               Bell
-            </button>
-            <button
-              type="button"
-              id="fx-toggle"
-              aria-pressed="true"
-              title="Confetti, bells and MCP couriers"
-            >
-              Effects
             </button>
           </div>
           <div class="seg items-seg">
@@ -149,8 +124,8 @@
               type="button"
               id="settings-toggle"
               class="gear"
-              aria-label="Character editor"
-              title="Character editor"
+              aria-label="Settings"
+              title="Settings: look, sound, privacy, opt-ins and characters"
               aria-controls="settings"
               aria-expanded="false"
             >
@@ -160,6 +135,7 @@
                   d="M7 1h2v2h2v1h1v1h1v2h2v2h-2v2h-1v1h-1v1H9v2H7v-2H5v-1H4v-1H3V9H1V7h2V5h1V4h1V3h2zm0 4v1H6v1H5v2h1v1h1v1h2v-1h1V9h1V7h-1V6H9V5z"
                 />
               </svg>
+              <span class="gear-label">Settings</span>
             </button>
           </div>
         </div>
@@ -190,51 +166,25 @@
             <h2>Settings</h2>
             <button type="button" id="settings-close" class="close" aria-label="Close">×</button>
           </header>
-          <div class="settings-general">
-            <div class="settings-row">
-              <span>Sound</span>
-              <button type="button" id="settings-sound" class="switch" aria-pressed="false">
-                Off
-              </button>
-            </div>
-            <div class="settings-row">
-              <span>Stuck alerts</span>
-              <button type="button" id="settings-stuck" class="switch" aria-pressed="true">
-                On
-              </button>
-            </div>
-            <div class="settings-row">
-              <span>Focus mode</span>
-              <button type="button" id="settings-focus" class="switch" aria-pressed="false">
-                Off
-              </button>
-            </div>
-            <div class="settings-row">
-              <span>Hide project names in privacy mode</span>
-              <button type="button" id="settings-hide-names" class="switch" aria-pressed="false">
-                Off
-              </button>
-            </div>
-            <div class="settings-row">
-              <span>Privacy mode</span>
-              <button type="button" id="settings-privacy" class="switch" aria-pressed="false">
-                Off
-              </button>
-            </div>
-            <label for="settings-limit">Daily cost limit (USD)</label>
-            <input
-              id="settings-limit"
-              type="text"
-              inputmode="decimal"
-              placeholder="No limit"
-              autocomplete="off"
-            />
-            <p class="settings-hint">
-              The cost chip turns red and you get one note when today's estimate passes it.
-            </p>
-          </div>
-          <h3 class="settings-sub">Look</h3>
+          <nav class="settings-nav" aria-label="Settings sections">
+            <button type="button" data-section="settings-sec-look">Look</button>
+            <button type="button" data-section="settings-sec-sound">Sound</button>
+            <button type="button" data-section="settings-sec-privacy">Privacy</button>
+            <button type="button" data-section="settings-sec-office">Office</button>
+            <button type="button" data-section="settings-sec-optins">Opt-ins</button>
+            <button type="button" data-section="settings-sec-characters">Characters</button>
+          </nav>
+          <h3 class="settings-sub" id="settings-sec-look">Look</h3>
           <div class="settings-look">
+            <span class="label" id="look-lighting-label">Lighting</span>
+            <div class="seg lighting" role="group" aria-labelledby="look-lighting-label">
+              <button type="button" data-theme="auto">Auto</button>
+              <button type="button" data-theme="morning">Morning</button>
+              <button type="button" data-theme="day">Day</button>
+              <button type="button" data-theme="evening">Evening</button>
+              <button type="button" data-theme="night">Night</button>
+            </div>
+            <p class="settings-hint">Auto follows the clock. An empty office shows at night.</p>
             <label for="look-page">Page theme</label>
             <select id="look-page"></select>
             <label for="look-mood">Office colours</label>
@@ -243,15 +193,6 @@
               Colours sit on top of the time of day, seasons and holidays. Speech bubbles keep their
               own colours.
             </p>
-          </div>
-          <h3 class="settings-sub">Office</h3>
-          <div class="settings-office">
-            <label for="office-rug">Lounge rug</label>
-            <select id="office-rug"></select>
-            <span class="label">Floor plants</span>
-            <div class="office-grid" id="office-plants"></div>
-            <span class="label">Desk items</span>
-            <div class="office-grid" id="office-desks"></div>
             <label for="office-season">Season decorations</label>
             <select id="office-season">
               <option value="auto">Auto (follows the calendar)</option>
@@ -266,18 +207,104 @@
               <option value="auto">Auto (New Year, Valentine's, Halloween, Diwali)</option>
               <option value="off">Off</option>
             </select>
-            <label for="office-posters">Wall posters</label>
-            <select id="office-posters">
-              <option value="on">On</option>
-              <option value="off">Off</option>
-            </select>
-            <label for="office-employee">Employee of the month</label>
-            <select id="office-employee">
-              <option value="on">On (replaces the trophy shelf)</option>
-              <option value="off">Off</option>
-            </select>
+            <span class="label">Decor</span>
+            <div class="settings-office">
+              <label for="office-rug">Lounge rug</label>
+              <select id="office-rug"></select>
+              <span class="label">Floor plants</span>
+              <div class="office-grid" id="office-plants"></div>
+              <span class="label">Desk items</span>
+              <div class="office-grid" id="office-desks"></div>
+              <label for="office-posters">Wall posters</label>
+              <select id="office-posters">
+                <option value="on">On</option>
+                <option value="off">Off</option>
+              </select>
+              <label for="office-employee">Employee of the month</label>
+              <select id="office-employee">
+                <option value="on">On (replaces the trophy shelf)</option>
+                <option value="off">Off</option>
+              </select>
+            </div>
           </div>
-          <h3 class="settings-sub">Characters</h3>
+          <h3 class="settings-sub" id="settings-sec-sound">Sound</h3>
+          <div class="settings-general">
+            <div class="settings-row">
+              <span>Sound</span>
+              <button type="button" id="settings-sound" class="switch" aria-pressed="false">
+                Off
+              </button>
+            </div>
+            <div id="sound-extras" class="sound-extras" hidden>
+              <div class="settings-row">
+                <label for="sound-volume">Volume</label>
+                <input id="sound-volume" type="range" min="0" max="100" step="5" value="50" />
+              </div>
+              <div class="settings-row">
+                <span>Lo-fi music</span>
+                <button type="button" id="lofi-toggle" class="switch" aria-pressed="false">
+                  Off
+                </button>
+              </div>
+            </div>
+          </div>
+          <h3 class="settings-sub" id="settings-sec-privacy">Privacy</h3>
+          <div class="settings-general">
+            <div class="settings-row">
+              <span>Privacy mode (P)</span>
+              <button type="button" id="settings-privacy" class="switch" aria-pressed="false">
+                Off
+              </button>
+            </div>
+            <div class="settings-row">
+              <span>Hide project names in privacy mode</span>
+              <button type="button" id="settings-hide-names" class="switch" aria-pressed="false">
+                Off
+              </button>
+            </div>
+            <p class="settings-hint">
+              Privacy mode hides file names, commands and questions. Good for screen sharing.
+            </p>
+          </div>
+          <h3 class="settings-sub" id="settings-sec-office">Office</h3>
+          <div class="settings-general">
+            <div class="settings-row">
+              <span>Energy bars over agents</span>
+              <button type="button" id="meters-toggle" class="switch" aria-pressed="true">
+                On
+              </button>
+            </div>
+            <div class="settings-row">
+              <span>Effects (confetti, bells, couriers)</span>
+              <button type="button" id="fx-toggle" class="switch" aria-pressed="true">On</button>
+            </div>
+            <div class="settings-row">
+              <span>Focus mode</span>
+              <button type="button" id="settings-focus" class="switch" aria-pressed="false">
+                Off
+              </button>
+            </div>
+            <div class="settings-row">
+              <span>Stuck alerts</span>
+              <button type="button" id="settings-stuck" class="switch" aria-pressed="true">
+                On
+              </button>
+            </div>
+            <label for="settings-limit">Daily cost limit (USD)</label>
+            <input
+              id="settings-limit"
+              type="text"
+              inputmode="decimal"
+              placeholder="No limit"
+              autocomplete="off"
+            />
+            <p class="settings-hint">
+              The cost chip turns red and you get one note when today's estimate passes it.
+            </p>
+          </div>
+          <h3 class="settings-sub" id="settings-sec-optins">Opt-ins</h3>
+          <div id="settings-optins" class="settings-general"></div>
+          <h3 class="settings-sub" id="settings-sec-characters">Characters</h3>
           <p id="settings-empty" class="settings-empty">
             No projects yet. Settings appear once an agent walks in.
           </p>

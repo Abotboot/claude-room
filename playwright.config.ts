@@ -30,7 +30,22 @@ export default defineConfig({
     { name: 'office', testIgnore: /approve\.spec\.ts/ },
     { name: 'approve', testMatch: /approve\.spec\.ts/, dependencies: ['office'] },
   ],
-  use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 1440, height: 810 } },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    viewport: { width: 1440, height: 810 },
+    // The first-visit welcome is seen already, so it never sits over what a spec clicks.
+    // welcome.spec.ts starts from a fresh browser to test it.
+    storageState: {
+      cookies: [],
+      // The shared server, and the offices busy.spec (4797) and recovery.spec (4798) start.
+      origins: [PORT, 4797, 4798]
+        .flatMap((port) => [`http://localhost:${port}`, `http://127.0.0.1:${port}`])
+        .map((origin) => ({
+          origin,
+          localStorage: [{ name: 'claude-room.welcomed', value: '1' }],
+        })),
+    },
+  },
   webServer: {
     command: `node dist/cli.js start --no-open --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/health`,
