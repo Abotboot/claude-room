@@ -1,4 +1,10 @@
-import { optInRows, parseOptIns, type OptIns, type OptInRow } from '../../../src/shared/opt-ins';
+import {
+  backgroundNote,
+  optInRows,
+  parseOptIns,
+  type OptIns,
+  type OptInRow,
+} from '../../../src/shared/opt-ins';
 
 /** Where the status comes from: the live office, or nowhere (the demo has no office). */
 export type OptInsSource = 'live' | 'demo';
@@ -6,7 +12,6 @@ export type OptInsSource = 'live' | 'demo';
 const DEMO_NOTE = 'The demo has no office to ask. Each one is turned on from the terminal:';
 const FAILED_NOTE = 'Could not ask the office. Run npx claude-room doctor to check each one.';
 const LIVE_NOTE = 'Turned on or off from the terminal (it asks first and makes a backup):';
-const BACKGROUND_NOTE = 'Running in the background.';
 
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -66,9 +71,9 @@ export class OptInsSection {
     const list = el('ul', 'optins');
     list.append(...optInRows(status).map(rowFor));
     const head = el('p', 'settings-hint', note);
-    if (status?.background !== true) return this.box.replaceChildren(head, list);
     // Started by the hook or at login: say so, since no terminal shows it.
-    const background = el('p', 'settings-hint optins-background', BACKGROUND_NOTE);
-    this.box.replaceChildren(background, head, list);
+    const background = backgroundNote(status);
+    if (background === null) return this.box.replaceChildren(head, list);
+    this.box.replaceChildren(el('p', 'settings-hint optins-background', background), head, list);
   }
 }

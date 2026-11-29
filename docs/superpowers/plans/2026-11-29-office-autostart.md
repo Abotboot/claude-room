@@ -154,7 +154,7 @@
 **Interfaces:**
 - Produces:
   - `notifyOncePerDay(opts: { file: string; today: string; port: number; platform: NodeJS.Platform; run: (cmd: string, args: string[]) => void }): boolean`. On darwin, when the file does not hold `today`, it runs `osascript -e 'display notification "Claude Room is running at http://localhost:<port>" with title "Claude Room"'`, writes `today` and returns true. Otherwise it returns false. It never throws. `office.ts` calls it after the server listens.
-  - `OptIns` gains `autostart: boolean` and `background: boolean`. `OPT_IN_KEYS` gains `'autostart'` (name `Office starts by itself`, flag `autostart`, after text `Takes effect with your next Claude Code session.`). `OptInsSection` shows `Running in the background.` when `background` is true.
+  - `OptIns` gains `autostart: boolean` and `background: boolean`. `OPT_IN_KEYS` gains `'autostart'` (name `Office starts by itself`, flag `autostart`, after text `Takes effect with your next Claude Code session.`). `OptInsSection` shows `Running in the background.` when `background` is true. This replaces the spec's "page footer" (the page has none; see spec point 5); the line comes from the pure `backgroundNote(status)` in `src/shared/opt-ins.ts`.
   - `DoctorFacts.autostart: { on: boolean; appVersion: string | null; loginItem: boolean }`. The `doctorChecks` line is ok when it is off, or when it is on and the app copy matches the version. It fails with the fix `npx claude-room install --autostart` when it is on and the copy is missing or old.
 - [x] **Step 1: Write the failing tests:**
   - It notifies once, then not again the same day, then again the next day. It does nothing on linux. A throwing `run` returns false.

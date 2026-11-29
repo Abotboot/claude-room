@@ -1,7 +1,7 @@
 import { request } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startServer, type RoomServer } from '../src/server/server';
-import { optInRows, parseOptIns } from '../src/shared/opt-ins';
+import { backgroundNote, optInRows, parseOptIns } from '../src/shared/opt-ins';
 
 let server: RoomServer | null = null;
 afterEach(async () => {
@@ -74,6 +74,13 @@ describe('opt-in rows for the settings panel', () => {
     expect(optInRows(null)[3]?.command).toBe(
       'npx claude-room install --autostart (or --no-autostart)',
     );
+  });
+
+  it('says "Running in the background." only for an office started in the background', () => {
+    const base = { approve: false, messages: false, github: false, autostart: true };
+    expect(backgroundNote({ ...base, background: true })).toBe('Running in the background.');
+    expect(backgroundNote({ ...base, background: false })).toBeNull();
+    expect(backgroundNote(null)).toBeNull();
   });
 
   it('gives both commands while the status is unknown', () => {

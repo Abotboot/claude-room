@@ -90,3 +90,18 @@ test('one settings panel holds the rarely used switches and shows the opt-ins', 
   await page.locator('#meters-toggle').click();
   await expect(page.locator('#meters-toggle')).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('an office started in the background says so in the settings panel', async ({ page }) => {
+  // The e2e office runs from a terminal, so answer /api/opt-ins as a background office would.
+  await page.route('**/api/opt-ins', (route) =>
+    route.fulfill({
+      json: { approve: false, messages: true, github: false, autostart: true, background: true },
+    }),
+  );
+  await page.goto('/?test');
+  await ready(page);
+  await page.locator('#settings-toggle').click();
+  const panel = page.locator('#settings');
+  await expect(panel.locator('.optins-background')).toHaveText('Running in the background.');
+  await expect(panel.locator('[data-optin="autostart"] .optin-state')).toHaveText('On');
+});

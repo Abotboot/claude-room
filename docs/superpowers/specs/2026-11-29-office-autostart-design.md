@@ -58,7 +58,10 @@ there whenever Claude Code is used.
    (`~/Library/LaunchAgents/…claude-room.plist`) that runs the same copy at login;
    `--no-start-at-login` and `uninstall` remove it.
 5. **See and stop it.** `claude-room status` (running or not, since when, port, autostart and
-   login state) and `claude-room stop`. The office page footer says "Running in the background".
+   login state) and `claude-room stop`. The page says "Running in the background" at the top of
+   the settings panel's Opt-ins section. (Changed from "the page footer": the office page has
+   no footer, a lasting line on the main view would also show in kiosk and stream views, and
+   the status comes from /api/opt-ins, which answers this computer only.)
 6. **Tell the user once a day.** On the first autostart of the day, a macOS notification:
    "Claude Room is running at localhost:4777". No browser tab opens on its own.
 7. **Safety.** Never autostart when `CLAUDE_ROOM_HOME` or `CLAUDE_CONFIG_DIR` points somewhere

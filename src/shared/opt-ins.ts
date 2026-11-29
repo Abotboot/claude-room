@@ -73,3 +73,14 @@ export function parseOptIns(raw: unknown): OptIns | null {
   const parsed = OptInsSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
 }
+
+/** Shown at the top of the Opt-ins section for an office started by the hook or at login. */
+export const BACKGROUND_NOTE = 'Running in the background.';
+
+/**
+ * The line saying this office runs in the background, or null. It lives in the settings panel,
+ * not on the main view: the office page has no footer, and kiosk and stream views stay clean.
+ * The phone never gets it, since /api/opt-ins answers this computer only.
+ */
+export const backgroundNote = (status: OptIns | null): string | null =>
+  status?.background === true ? BACKGROUND_NOTE : null;
