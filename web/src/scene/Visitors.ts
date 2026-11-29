@@ -3,7 +3,7 @@ import { tileCenter, toTile, type Point } from './layout';
 import type { Theme } from './office-look';
 import { findPath } from './pathfinding';
 import { VISITOR_ANIMS, type VisitorAnim, type VisitorFrames } from './sprites';
-import { visitorPresent, type VisitorKind } from './visitor-schedule';
+import { isScheduled, visitorPresent, type VisitorKind } from './visitor-schedule';
 
 const SCALE = 2;
 const SPEED = 95; // px per second, about as quick as the agents
@@ -19,6 +19,18 @@ const LEDGES: readonly Point[] = [
   { x: 836, y: 108 },
 ];
 const CLEANER_AT: Point = { x: 776, y: 112 };
+/** People come in through the door, like the agents. */
+const DOOR: Point = { x: 56, y: 150 };
+/** The kit's anchors: under the coffee counter or in the server corner, with a wrench. */
+const PLUMBER_SPOTS: readonly Point[] = [
+  { x: 936, y: 176 },
+  { x: 1020, y: 280 },
+];
+const MAIL_AT: Point = { x: 536, y: 336 }; // first spot in the boss's queue
+const CLIENT_AT: Point = { x: 600, y: 300 }; // right of the boss desk, facing it
+const KINDS: readonly VisitorKind[] = ['cat', 'pigeon', 'cleaner', 'mail', 'plumber', 'client'];
+const INDOOR = new Set<VisitorKind>(['cat', 'mail', 'plumber', 'client']);
+const CHECK_MS = 5_000;
 /** The two window panes; outside visitors are clipped to them (the frame stays in front). */
 const PANES = [
   { x: 670, y: 18, w: 102, h: 88 },
@@ -103,8 +115,9 @@ class Visitor extends Sprite {
 }
 
 /**
- * Visitors: the office cat (inside, among the actors) and, outside the window, a pigeon and
- * the window cleaner. When they come is decided by the clock (visitor-schedule.ts).
+ * Visitors: inside, among the actors, the office cat, the mail carrier, the plumber (called
+ * when an agent is stuck) and a client (called for an office party); outside the window a
+ * pigeon and the window cleaner. Scheduled ones come by the clock (visitor-schedule.ts).
  */
 export class Visitors {
   /** Outside the window: add above the office background, below the rain. */
@@ -113,6 +126,8 @@ export class Visitors {
   private enabled = true;
   private theme: Theme = 'evening';
   private sinceCheck = Number.POSITIVE_INFINITY;
+  /** Called visitors (plumber, client) and until when they stay. */
+  private readonly calls = new Map<VisitorKind, number>();
 
   constructor(
     private readonly actors: Container,
@@ -138,13 +153,28 @@ export class Visitors {
     this.sinceCheck = Number.POSITIVE_INFINITY;
   }
 
+  /** Asks someone over for a while (the plumber for a stuck agent, the client for a party). */
+  call(kind: VisitorKind, ms: number): void {
+    const until = Date.now() + ms;
+    if ((this.calls.get(kind) ?? 0) >= until) return;
+    this.calls.set(kind, until);
+    if (!this.here.has(kind)) this.sinceCheck = CHECK_MS;
+  }
+
+  private wanted(kind: VisitorKind, now: number): boolean {
+    if (!this.enabled) return false;
+    if (this.always) return true;
+    if ((this.calls.get(kind) ?? 0) > now) return true;
+    return isScheduled(kind) && visitorPresent(kind, now, this.theme);
+  }
+
   update(dtMs: number): void {
     this.sinceCheck += dtMs;
-    if (this.sinceCheck >= 5_000) {
+    if (this.sinceCheck >= CHECK_MS) {
       this.sinceCheck = 0;
       const now = Date.now();
-      for (const kind of ['cat', 'pigeon', 'cleaner'] as const) {
-        const want = this.enabled && (this.always || visitorPresent(kind, now, this.theme));
+      for (const kind of KINDS) {
+        const want = this.wanted(kind, now);
         const v = this.here.get(kind);
         if (want && !v) this.arrive(kind, now);
         else if (!want && v && v.phase !== 'out') this.leave(v);
@@ -161,9 +191,18 @@ export class Visitors {
 
   private arrive(kind: VisitorKind, now: number): void {
     const pick = <T>(list: readonly T[]): T => list[Math.floor(now / 60_000) % list.length] as T;
-    if (kind === 'cat') {
-      const v = new Visitor(kind, this.frames.cat, CAT_DOOR);
-      v.path = this.route(CAT_DOOR, pick(CAT_SPOTS));
+    if (INDOOR.has(kind)) {
+      const from = kind === 'cat' ? CAT_DOOR : DOOR;
+      const to =
+        kind === 'cat'
+          ? pick(CAT_SPOTS)
+          : kind === 'plumber'
+            ? pick(PLUMBER_SPOTS)
+            : kind === 'mail'
+              ? MAIL_AT
+              : CLIENT_AT;
+      const v = new Visitor(kind, this.frames[kind], from);
+      v.path = this.route(from, to);
       this.actors.addChild(v);
       this.here.set(kind, v);
       return;
@@ -185,6 +224,7 @@ export class Visitors {
   private leave(v: Visitor): void {
     v.phase = 'out';
     if (v.kind === 'cat') v.path = this.route(v.position, CAT_DOOR);
+    else if (INDOOR.has(v.kind)) v.path = this.route(v.position, DOOR);
     else if (v.kind === 'cleaner') v.path = [{ x: v.x, y: v.y - 60 }];
     else v.path = [{ x: v.x + 40, y: v.y }];
   }
@@ -200,8 +240,10 @@ export class Visitors {
     if (v.kind === 'cat') {
       v.holdLast = 2;
       v.setAnim('action');
-    } else if (v.kind === 'cleaner') v.setAnim('action');
-    else v.setAnim(Math.floor(Date.now() / 3_000) % 2 === 0 ? 'action' : 'idle');
+    } else if (v.kind === 'pigeon')
+      v.setAnim(Math.floor(Date.now() / 3_000) % 2 === 0 ? 'action' : 'idle');
+    // The window cleaner wipes, the plumber fixes, the mail carrier hands over, the client shakes hands.
+    else v.setAnim('action');
   }
 
   /**

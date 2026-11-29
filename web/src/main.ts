@@ -51,7 +51,7 @@ import { DeskView } from './ui/DeskView';
 import { CompactWindow } from './ui/CompactWindow';
 import { GeneralSettings } from './ui/GeneralSettings';
 import { OfficeSettings } from './ui/OfficeSettings';
-import { clutterFor } from './scene/office-look';
+import { HOLIDAYS, clutterFor } from './scene/office-look';
 import { AchievementTracker } from './ui/AchievementTracker';
 import { emptyProgress } from '../../src/shared/achievements';
 import { loadRoom, saveRoom } from './ui/room-choice';
@@ -61,6 +61,9 @@ import { Sidebar } from './ui/sidebar';
 import { Selection, taskAgent, wallAgent } from './ui/selection';
 import { bindSoundControls } from './ui/soundControls';
 import { TasksPanel } from './ui/tasks';
+import { EmployeePortrait } from './scene/EmployeePortrait';
+import { MONTH_MS, employeeOfTheMonth } from '../../src/shared/employee';
+import { loadHistory } from './replay/history';
 import { bindThemeButtons } from './ui/theme';
 import { parseViewMode } from './ui/viewMode';
 
@@ -275,11 +278,37 @@ async function boot(): Promise<void> {
     showTasks();
   });
   const officeLook = new OfficeSettings((theme, layers) => void office.setScene(theme, layers));
+  const holidayParam = params.get('holiday');
+  officeLook.forcedHoliday = HOLIDAYS.find((h) => h === holidayParam) ?? null;
   achievements?.onChange((p) => officeLook.setProgress(p));
-  director.fx.onDecor = (name, ms) => officeLook.showEvent(name, ms);
+  director.fx.onDecor = (name, ms) => {
+    officeLook.showEvent(name, ms);
+    // A merge party brings a client over to shake hands at the boss desk.
+    if (name === 'party') visitors.call('client', ms);
+  };
+  // Employee of the month: the busiest project of the last 30 days, framed on the wall.
+  const portrait = view.overlay || phone.phone ? null : new EmployeePortrait(sprites);
+  let employee: string | null = null;
+  const showEmployee = () => portrait?.setLook(employee ? director.projectLook(employee) : null);
+  if (portrait) {
+    world.addChildAt(portrait, world.getChildIndex(actors));
+    officeLook.onFrame = (framed) => portrait.setFramed(framed);
+    const pickEmployee = async () => {
+      const now = Date.now();
+      try {
+        employee = employeeOfTheMonth(await loadHistory(now - MONTH_MS, now), now);
+      } catch {
+        employee = null; // history is off: the frame stays empty
+      }
+      showEmployee();
+    };
+    window.setTimeout(() => void pickEmployee(), 5_000);
+    window.setInterval(() => void pickEmployee(), 6 * 60 * 60_000);
+  }
   const setOfficeEmpty = bindThemeButtons((theme) => {
     officeLook.setTheme(theme);
     visitors.setTheme(theme);
+    portrait?.setTheme(theme);
   });
   bindMetersToggle((on) => director.setEnergyVisible(on));
   let shownRoom: string | null = null;
@@ -435,6 +464,7 @@ async function boot(): Promise<void> {
     if (latest) rooms.show(latest);
     sidebar.setConfig(config);
     settings.setConfig(config);
+    showEmployee();
   };
   // The demo has no server to save to: changes only apply to this tab.
   const save = demo
@@ -455,6 +485,8 @@ async function boot(): Promise<void> {
       compact.update(forShow(s));
       settings.setState(s);
       if (!replay.active) showState(s);
+      // A stuck agent gets the plumber over (stays a minute after the last stuck update).
+      if (Object.values(s.agents).some((a) => a.stuck)) visitors.call('plumber', 60_000);
     },
     onLog: (entries) => {
       liveLog = [...liveLog, ...entries].slice(-LOG_KEEP);

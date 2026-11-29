@@ -12,8 +12,8 @@ import { emptyProgress } from '../src/shared/achievements';
 const at = (m: number, d: number) => new Date(2026, m, d, 12);
 
 describe('seasonFor', () => {
-  it('auto: autumn 22 Sep – 30 Nov, winter 1 Dec – 6 Jan, otherwise none', () => {
-    expect(seasonFor('auto', at(8, 21))).toBeNull();
+  it('auto: autumn 22 Sep – 30 Nov, winter 1 Dec – 6 Jan, plain after that', () => {
+    expect(seasonFor('auto', at(8, 21))).toBe('summer');
     expect(seasonFor('auto', at(8, 22))).toBe('autumn');
     expect(seasonFor('auto', at(10, 30))).toBe('autumn');
     expect(seasonFor('auto', at(11, 1))).toBe('winter');

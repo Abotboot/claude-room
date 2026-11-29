@@ -16,9 +16,23 @@ export const DESK_ITEMS = ['default', 'mug', 'plant', 'figurine', 'photo'] as co
 export const DESKS = 6;
 export const WINTER = ['winter-pine', 'string-lights', 'door-wreath', 'window-snow'] as const;
 export const AUTUMN = ['autumn-leaves', 'scarf-coat-rack', 'pumpkin'] as const;
+export const SPRING = ['blossom-branch', 'birds', 'flower-pots'] as const;
+export const SUMMER = ['desk-fan', 'sunshade', 'ice-cream-cart'] as const;
 /** Kept for older callers: the winter overlays. */
 export const SEASONAL = WINTER;
-export type Season = 'autumn' | 'winter';
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
+const SEASON_LAYERS: Readonly<Record<Season, readonly string[]>> = {
+  spring: SPRING,
+  summer: SUMMER,
+  autumn: AUTUMN,
+  winter: WINTER,
+};
+export const HOLIDAYS = ['new-year', 'valentines', 'halloween', 'diwali'] as const;
+export type Holiday = (typeof HOLIDAYS)[number];
+export type HolidayChoice = 'auto' | 'off';
+export const WALL_ITEMS = ['employee-of-the-month', 'poster-1', 'poster-2', 'poster-3'] as const;
+export type WallItem = (typeof WALL_ITEMS)[number];
 export type SeasonChoice = 'auto' | Season | 'off';
 export type Upgrade = 'trophy-shelf' | 'bookshelf-big' | 'coffee-machine-deluxe' | 'plant-boss-big';
 export type OfficeEvent = 'party' | 'pizza-box';
@@ -58,14 +72,47 @@ export const isWinter = (d: Date): boolean =>
 export const wantWinter = (choice: WinterChoice, d: Date): boolean =>
   choice === 'on' || (choice === 'auto' && isWinter(d));
 
-/** Autumn 22 Sep – 30 Nov, winter 1 Dec – 6 Jan, unless a season (or off) is picked. */
+/**
+ * Spring 1 Mar – 31 May, summer 1 Jun – 21 Sep, autumn 22 Sep – 30 Nov, winter 1 Dec – 6 Jan
+ * (the rest of January and February stay plain), unless a season (or off) is picked.
+ */
 export function seasonFor(choice: SeasonChoice, d: Date): Season | null {
   if (choice === 'off') return null;
   if (choice !== 'auto') return choice;
   if (isWinter(d)) return 'winter';
   const m = d.getMonth();
-  const autumn = (m === 8 && d.getDate() >= 22) || m === 9 || m === 10;
-  return autumn ? 'autumn' : null;
+  if (m >= 2 && m <= 4) return 'spring';
+  if (m >= 5 && (m < 8 || (m === 8 && d.getDate() < 22))) return 'summer';
+  return m === 8 || m === 9 || m === 10 ? 'autumn' : null;
+}
+
+/** Diwali (Lakshmi Puja) follows the lunar calendar: [month (0-based), day] per year. */
+const DIWALI: Readonly<Record<number, readonly [number, number]>> = {
+  2025: [9, 21],
+  2026: [10, 8],
+  2027: [9, 29],
+  2028: [9, 17],
+  2029: [10, 5],
+  2030: [9, 26],
+};
+const DAY_MS = 24 * 60 * 60_000;
+
+function nearDiwali(d: Date): boolean {
+  const date = DIWALI[d.getFullYear()];
+  if (!date) return false;
+  const day = new Date(d.getFullYear(), date[0], date[1], 12).getTime();
+  return Math.abs(new Date(d).setHours(12, 0, 0, 0) - day) <= 2.5 * DAY_MS;
+}
+
+/** New Year 31 Dec – 2 Jan, Valentine's 10–14 Feb, Halloween 25–31 Oct, Diwali ±2 days. */
+export function holidayFor(choice: HolidayChoice, d: Date): Holiday | null {
+  if (choice === 'off') return null;
+  const m = d.getMonth();
+  const day = d.getDate();
+  if ((m === 11 && day === 31) || (m === 0 && day <= 2)) return 'new-year';
+  if (m === 1 && day >= 10 && day <= 14) return 'valentines';
+  if (m === 9 && day >= 25) return 'halloween';
+  return nearDiwali(d) ? 'diwali' : null;
 }
 
 /** The office grows with real work; upgrades are never chosen, only earned. */
@@ -110,18 +157,54 @@ export interface Decor {
   readonly upgrades: readonly string[];
   readonly events: readonly string[];
   readonly clutter: readonly string[];
+  /** Posters and the employee-of-the-month frame the viewer put up. */
+  readonly wall?: readonly WallItem[];
+  readonly holiday?: Holiday | null;
 }
 
-/** Every layer over the background in the kit's order: patches, upgrades, events, clutter, seasonal. */
+/** Wall items a New Year banner hangs over. */
+const UNDER_BANNER = new Set(['employee-of-the-month', 'trophy-shelf', 'poster-1', 'poster-3']);
+
+/**
+ * Every layer over the background in the kit's order: patches, upgrades, events, clutter,
+ * wall, seasonal, holiday. Pieces that would overlap give way (the kit's conflicts list):
+ * the employee frame hangs where the trophy shelf would, the deluxe coffee machine keeps its
+ * wall from poster 2, Halloween brings its own pumpkin, a party owns the top of the wall and
+ * the New Year banner covers the frame, the shelf and posters 1 and 3.
+ */
 export function officeLayers(theme: Theme, look: OfficeLook, decor: Decor): string[] {
-  const files = layerFiles(theme, look, false);
-  for (const u of decor.upgrades) files.push(`kit/upgrades/${theme}/${u}.png`);
-  for (const e of decor.events) files.push(`kit/events/${theme}/${e}.png`);
-  for (const c of decor.clutter) files.push(`kit/clutter/${theme}/${c}.png`);
-  const season = decor.season === 'winter' ? WINTER : decor.season === 'autumn' ? AUTUMN : [];
-  for (const s of season) files.push(`kit/seasonal/${theme}/${s}.png`);
-  return files;
+  const party = decor.events.includes('party');
+  const holiday = party ? null : (decor.holiday ?? null);
+  const banner = holiday === 'new-year';
+  const wall = WALL_ITEMS.filter((w) => decor.wall?.includes(w)).filter(
+    (w) =>
+      !(banner && UNDER_BANNER.has(w)) &&
+      !(w === 'poster-2' && decor.upgrades.includes('coffee-machine-deluxe')),
+  );
+  const upgrades = decor.upgrades.filter(
+    (u) => u !== 'trophy-shelf' || (!banner && !decor.wall?.includes('employee-of-the-month')),
+  );
+  const season = decor.season ? SEASON_LAYERS[decor.season] : [];
+  const seasonal = season.filter(
+    (s) => holiday !== 'halloween' || (s !== 'pumpkin' && s !== 'blossom-branch'),
+  );
+  return [
+    ...layerFiles(theme, look, false),
+    ...upgrades.map((u) => `kit/upgrades/${theme}/${u}.png`),
+    ...decor.events.map((e) => `kit/events/${theme}/${e}.png`),
+    ...decor.clutter.map((c) => `kit/clutter/${theme}/${c}.png`),
+    ...wall.map((w) => `kit/wall/${theme}/${w}.png`),
+    ...seasonal.map((s) => `kit/seasonal/${theme}/${s}.png`),
+    ...(holiday ? [`kit/holidays/${theme}/${holiday}.png`] : []),
+  ];
 }
+
+/** Where the employee-of-the-month portrait goes (room pixels): one 32×48 frame. */
+export const PORTRAIT_SLOT = { x: 446, y: 20, w: 32, h: 48 } as const;
+
+/** Whether these layers hang the employee-of-the-month frame (so the portrait shows). */
+export const hasEmployeeFrame = (layers: readonly string[]): boolean =>
+  layers.some((l) => l.endsWith('/employee-of-the-month.png'));
 
 /** Image layers on top of the background, bottom first: patches, then winter overlays. */
 export function layerFiles(theme: Theme, look: OfficeLook, winter: boolean): string[] {
