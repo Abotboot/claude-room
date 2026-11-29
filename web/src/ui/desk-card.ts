@@ -7,6 +7,8 @@ import type { Screen } from '../monitor/screen';
 import { metaText } from './sidebar-meta';
 import { resumeCommand } from '../../../src/shared/resume';
 import { MOOD_TEXT, moodOf, quirkOf } from '../../../src/shared/personality';
+import type { GithubPr } from '../../../src/shared/github';
+import { deskPrLine } from './item-cards-github';
 
 export const RECENT_MAX = 6;
 
@@ -26,6 +28,8 @@ export interface DeskCard {
   /** "Coffee lover · happy": the worker's quirk and how it feels right now. */
   readonly personality: string | null;
   readonly screen: Screen;
+  /** The pull request for the agent's branch (GitHub in the office), or null. */
+  readonly pr: { readonly text: string; readonly url: string } | null;
   readonly todos: readonly Todo[];
   readonly recent: readonly { readonly at: number; readonly text: string }[];
 }
@@ -47,6 +51,8 @@ export function deskCard(
   log: readonly LogEntry[],
   isPrivate: boolean,
   now = Date.now(),
+  /** The pull request for a folder's branch; never asked in privacy mode. */
+  prFor: (cwd: string) => GithubPr | null = () => null,
 ): DeskCard {
   const agent = Object.values(state.agents).find(
     (a) => a.deskIndex === desk && a.status !== 'leaving',
@@ -64,6 +70,7 @@ export function deskCard(
       resume: null,
       personality: null,
       screen: monitorScreen({ detail: null }, isPrivate),
+      pr: null,
       todos: [],
       recent: [],
     };
@@ -86,6 +93,7 @@ export function deskCard(
         ? `${quirkOf(agent.project).label} · ${MOOD_TEXT[moodOf(agent, now)]}`
         : null,
     screen: monitorScreen(agent, isPrivate),
+    pr: isPrivate ? null : deskPrLine(prFor(agent.cwd)),
     todos: agent.todos,
     recent,
   };

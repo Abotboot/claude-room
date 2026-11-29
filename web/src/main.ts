@@ -72,6 +72,15 @@ import { mountItems, windowView, type MountedItems } from './ui/mountItems';
 import { formatUsd } from '../../src/shared/pricing';
 import type { Theme } from './scene/office-look';
 import { parseViewMode } from './ui/viewMode';
+import {
+  loadFocus,
+  loadHideNames,
+  loadStuckAlerts,
+  saveFocus,
+  saveHideNames,
+  saveStuckAlerts,
+} from './ui/local-prefs';
+import { mountGithub } from './ui/mountGithub';
 
 const LOG_KEEP = 200;
 
@@ -140,6 +149,9 @@ async function boot(): Promise<void> {
     scene.addChildAt(prop, scene.getChildIndex(actors));
     setInterval(() => prop.setUnread(paper.unread()), 60 * 60_000);
   }
+
+  // GitHub in the office: the rack and mail tray (never in the stream overlay).
+  const github = view.overlay ? null : mountGithub(scene, actors);
 
   // Camera: fits the whole office, or glides into one desk (click a desk to zoom in).
   const NARROW = 900;
@@ -431,7 +443,11 @@ async function boot(): Promise<void> {
   function renderDesk(): void {
     if (focusDesk === null || !latest) return;
     // The room's own state: in a project room, desks are numbered within that room.
-    deskView.show(deskCard(roomState ?? latest, focusDesk, viewLog(shownLog), privacy));
+    const hidden = privacy || phone.forcePrivacy;
+    const prFor = (cwd: string) => (hidden ? null : (github?.prFor(cwd) ?? null));
+    deskView.show(
+      deskCard(roomState ?? latest, focusDesk, viewLog(shownLog), privacy, Date.now(), prFor),
+    );
   }
   function zoomDesk(desk: number | null): void {
     focusDesk = desk;
@@ -561,6 +577,8 @@ async function boot(): Promise<void> {
         picture: () => windowView(app, world, [bubbles, ...(mounted ? [mounted.layer] : [])]),
         // Esc closes the dialog on top (monitor, newspaper, stats) before the card under it.
         escBlocked: () => monitor.isOpen || paperOpen() || statsPanel.isOpen,
+        github: () => github?.view() ?? null,
+        githubWhere: phone.phone ? 'phone' : demo ? 'demo' : 'local',
       },
       {
         opened: () => {
@@ -615,6 +633,11 @@ async function boot(): Promise<void> {
       approvals = items;
       refreshApprovals();
     },
+    onGithub: (v) => {
+      github?.set(v);
+      mounted?.items.refresh();
+      renderDesk();
+    },
   };
 
   if (params.has('test')) {
@@ -633,6 +656,7 @@ async function boot(): Promise<void> {
         selected: () => selection.id,
         wall: () => whiteboard.owner,
         mood: () => ({ mood: mood.mood, matrix: mood.matrix }),
+        github: () => github?.snapshot() ?? null,
       },
     });
   }
@@ -651,6 +675,7 @@ async function boot(): Promise<void> {
     rain.update(t.deltaMS);
     if (!view.overlay) visitors.update(t.deltaMS);
     whiteboard.update(t.deltaMS);
+    github?.props.update(t.deltaMS);
     director.update(t.deltaMS);
     sound?.tick(() => director.snapshot());
     replay.frame(t.deltaMS);
@@ -702,54 +727,6 @@ function createRooms(
     if (last) show(last);
   });
   return { show };
-}
-
-const STUCK_KEY = 'claude-room.stuck-alerts';
-function loadStuckAlerts(): boolean {
-  try {
-    return localStorage.getItem(STUCK_KEY) !== '0';
-  } catch {
-    return true;
-  }
-}
-function saveStuckAlerts(on: boolean): void {
-  try {
-    localStorage.setItem(STUCK_KEY, on ? '1' : '0');
-  } catch {
-    // Not remembered in a private window.
-  }
-}
-
-const HIDE_NAMES_KEY = 'claude-room.hide-names';
-function loadHideNames(): boolean {
-  try {
-    return localStorage.getItem(HIDE_NAMES_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-function saveHideNames(on: boolean): void {
-  try {
-    localStorage.setItem(HIDE_NAMES_KEY, on ? '1' : '0');
-  } catch {
-    // Not remembered in a private window.
-  }
-}
-
-const FOCUS_KEY = 'claude-room.focus';
-function loadFocus(): boolean {
-  try {
-    return localStorage.getItem(FOCUS_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-function saveFocus(on: boolean): void {
-  try {
-    localStorage.setItem(FOCUS_KEY, on ? '1' : '0');
-  } catch {
-    // Not remembered in a private window.
-  }
 }
 
 boot().catch((err: unknown) => {

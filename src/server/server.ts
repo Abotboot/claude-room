@@ -26,7 +26,9 @@ import { handleConfigPut } from './config-api';
 import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
 import { newToken } from './guards';
-import { isHookPost, readJson, SECURITY_HEADERS, send } from './http';
+import { isHookPost, isSameOriginOrNone, readJson, SECURITY_HEADERS, send } from './http';
+import { agentCwds, createGithubFeed, type GithubOptions } from './github/feed';
+import type { GithubView } from '../shared/github';
 import { createChallengeGuard } from './hook-auth';
 import { createRateLimiter, type RateRule } from './rate-limit';
 import { toolCallKey } from './tool-key';
@@ -101,6 +103,11 @@ export interface RoomServerOptions {
     pollMs?: number;
     limits?: Partial<Record<InboxRoute, RateRule>>;
   } | null;
+  /**
+   * GitHub in the office (opt-in). Only code can pass a source: the CLI passes the gh source
+   * when the user turned the feature on, tests pass a fake one. Off when omitted.
+   */
+  github?: GithubOptions | null;
 }
 
 export interface RoomServer {
@@ -123,7 +130,8 @@ export type ServerMessage =
   | { type: 'state'; state: RoomState }
   | { type: 'event'; entry: LogEntry }
   | { type: 'note'; note: Note }
-  | { type: 'config'; config: RoomConfig };
+  | { type: 'config'; config: RoomConfig }
+  | { type: 'github'; github: GithubView };
 
 export async function startServer(opts: RoomServerOptions = {}): Promise<RoomServer> {
   const host = opts.host ?? '127.0.0.1';
@@ -200,6 +208,16 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       c.send(data[feed]);
     }
   };
+
+  const github = createGithubFeed(opts.github ?? null, {
+    cwds: () => agentCwds(state),
+    onUpdate: (view) => broadcast({ type: 'github', github: view }),
+  });
+  /** GitHub data is for the page on this computer only (phones get the "off" view). */
+  const handleGithub = (req: IncomingMessage, res: ServerResponse) =>
+    isSameOriginOrNone(req)
+      ? send(res, 200, github.view())
+      : send(res, 403, { error: 'forbidden origin' });
 
   const auditFile = opts.auditFile ?? null;
   if (auditFile) prepareAuditFile(auditFile);
@@ -411,6 +429,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         return send(res, 500, { error: 'internal error' });
       }
     }
+    if (viewer === 'local' && url === '/api/github') return handleGithub(req, res);
     if (viewer === 'local' && url === '/api/approvals')
       return handleApprovalsList(approve, req, res);
     if (viewer === 'local' && url.startsWith('/api/hook-hello'))
@@ -432,8 +451,14 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       viewer === 'phone' ? 'phone' : req.headers.origin === undefined ? 'tool' : 'page';
     wss.handleUpgrade(req, socket, head, (ws) => {
       clients.set(ws, feed);
-      ws.on('close', () => clients.delete(ws));
+      ws.on('close', () => {
+        clients.delete(ws);
+        if (feed === 'page') github.pageClosed();
+      });
       ws.send(encode({ type: 'hello', state, log, config, approvals: broker.list() }, feed));
+      ws.send(encode({ type: 'github', github: github.view() }, feed));
+      // GitHub is polled only while a page on this computer is open.
+      if (feed === 'page') github.pageOpened();
     });
   });
 
@@ -456,6 +481,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         tailer?.close();
         broker.closeAll();
         messages?.inbox.closeAll();
+        github.close();
         for (const c of clients.keys()) c.terminate();
         wss.close();
         server.close(() => resolve());

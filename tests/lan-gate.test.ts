@@ -128,6 +128,11 @@ describe('lan routes', () => {
     expect(lanRouteAllowed('GET', '/api/events?from=0')).toBe(false);
     expect(lanRouteAllowed('GET', '/api/employee')).toBe(false);
   });
+
+  it('never lets a phone read GitHub in the office', () => {
+    expect(lanRouteAllowed('GET', '/api/github')).toBe(false);
+    expect(lanRouteAllowed('GET', '/api/github?x=1')).toBe(false);
+  });
 });
 
 describe('same origin', () => {

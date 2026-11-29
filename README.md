@@ -134,19 +134,21 @@ Everything in the office opens something. Point at an item to see its name, clic
 small card (Esc or × closes it). The **Items** button lists the same cards for the keyboard
 and screen readers.
 
-| Item                  | What its card shows                                                                                                                      |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Clock                 | The time, how long agents were at work today, the first and latest activity, and when the room turns to morning, day, evening and night. |
-| Window                | A bigger view out of the window, with the time of day, rain and season decorations.                                                      |
-| Whiteboard            | Every agent's tasks in one place (To do, Doing, Done), and a link to put any agent's list up on the wall.                                |
-| Boss desk             | Approvals and questions waiting for you.                                                                                                 |
-| Employee of the month | Which project earned the frame and why (its tool calls in the last 30 days).                                                             |
-| Bookshelf             | Past days: open the replay or read the last four weekly newspapers.                                                                      |
-| Trophy shelf          | Your achievements (once the shelf is earned).                                                                                            |
-| Door                  | Who came in and who left today.                                                                                                          |
-| Couch                 | Who is on a break, and for how long.                                                                                                     |
-| Coffee machine        | Today's estimated cost and coffee breaks (memory tidy-ups), and who is at the machine.                                                   |
-| Posters and plants    | A quick picker to put the posters up or down and choose each plant.                                                                      |
+| Item                  | What its card shows                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Clock                 | The time, how long agents were at work today, the first and latest activity, and when the room turns to morning, day, evening and night.         |
+| Window                | A bigger view out of the window, with the time of day, rain and season decorations.                                                              |
+| Whiteboard            | Every agent's tasks in one place (To do, Doing, Done), and a link to put any agent's list up on the wall.                                        |
+| Boss desk             | Approvals and questions waiting for you.                                                                                                         |
+| Employee of the month | Which project earned the frame and why (its tool calls in the last 30 days).                                                                     |
+| Bookshelf             | Past days: open the replay or read the last four weekly newspapers.                                                                              |
+| Trophy shelf          | Your achievements (once the shelf is earned).                                                                                                    |
+| Door                  | Who came in and who left today.                                                                                                                  |
+| Couch                 | Who is on a break, and for how long.                                                                                                             |
+| Coffee machine        | Today's estimated cost and coffee breaks (memory tidy-ups), and who is at the machine.                                                           |
+| Posters and plants    | A quick picker to put the posters up or down and choose each plant.                                                                              |
+| GitHub rack           | Your open pull requests with their checks, and pull requests waiting for your review (see [GitHub in the office](#github-in-the-office-opt-in)). |
+| Mail tray             | How many GitHub notifications are unread, the latest few titles and a link to all of them.                                                       |
 
 Cards only show what the rest of the page already shows: privacy mode keeps hiding questions,
 task names and costs, and **Hide project names** hides them here too. In kiosk mode and on a
@@ -310,6 +312,30 @@ It adds one extra `Stop` hook (`~/.claude-room/message.mjs`) that runs in the ba
 every turn. Restart Claude Room and your Claude sessions after turning it on. See
 [Messages from the screen security](#messages-from-the-screen-security).
 
+### GitHub in the office (opt-in)
+
+Off by default. Turn it on to see your GitHub work in the room:
+
+```bash
+npx claude-room install --github      # turn on (asks first)
+npx claude-room install --no-github   # turn off
+```
+
+- **A server rack** by the right wall, its lights showing CI: **green** when every check on
+  your pull requests passed, **amber** while checks are still running, **red** when one failed,
+  and dim when the feature is off. Click it for your open pull requests (with their checks),
+  the pull requests of the branches your agents work on, and pull requests waiting for your
+  review. Every row links to the page on github.com, in a new tab.
+- **A mail tray** on the boss desk with the number of unread GitHub notifications. Click it for
+  the latest few titles.
+- **The desk card** of an agent shows the pull request of the branch it works on, and its checks.
+
+It uses the login of the [GitHub CLI](https://cli.github.com) you already have: install `gh`
+and run `gh auth login` first. If `gh` is missing or not logged in, the rack stays dim and its
+card says how to fix it. For the notification count, gh needs the `notifications` scope
+(`gh auth refresh -s notifications`). Restart Claude Room after turning it on or off.
+`npx claude-room doctor` shows whether it is on.
+
 ## Screenshots
 
 |                                                                                                                                                |                                                                                                                               |
@@ -340,7 +366,9 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
   served, so other websites, including pages on other localhost ports, can't talk to it. Every
   response forbids framing (`X-Frame-Options: DENY`, `frame-ancestors 'none'`) and content
   sniffing. The only exception is the opt-in `--lan` phone view.
-- **No telemetry**, no accounts, no network calls besides your own browser to localhost.
+- **No telemetry**, no accounts, no network calls besides your own browser to localhost. The
+  one exception is the opt-in [GitHub in the office](#github-in-the-office-security), which
+  asks `api.github.com` about your pull requests only after you turn it on.
 - **The event hook can't change what Claude does.** It prints nothing, gives up after one
   second and always exits 0, so Claude Code works normally with the office closed. Only the
   two opt-in hooks below answer Claude: approve from the screen and messages from the screen.
@@ -475,6 +503,37 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
   once.
 - **Threat model:** the same as approve from the screen. Programs running as your user are
   trusted. Machines shared by several OS users are not supported.
+
+### GitHub in the office security
+
+- **Off by default.** Only `npx claude-room install --github` turns it on (after asking), and
+  `--no-github` turns it off. The choice is saved in `~/.claude-room/github.json` (or
+  `$CLAUDE_ROOM_HOME`); the page and the network can't change it.
+- **What is fetched, from where.** Only from `https://api.github.com`, with GET requests:
+  your login (`/user`), the open pull requests of the repositories your agents work in (up to
+  50 per repository, at most 8 repositories), the checks and commit statuses of the pull
+  requests shown (at most 20), and your unread notifications (up to 50; the card shows five
+  titles). Nothing is ever sent to GitHub but these requests.
+- **Which repositories.** Only the ones your agents work in: Claude Room runs
+  `git -C <folder> remote get-url origin` and asks git for the current branch, for
+  each agent's folder (no shell, fixed arguments). Only `github.com` remotes are used, and the
+  owner and repository names are checked against a strict pattern before they go into a
+  request. Other hosts are ignored.
+- **How often.** Every 3 minutes, and only while an office page is open on this computer.
+  Errors wait longer each time (up to 30 minutes), a rate limit waits until GitHub says so,
+  and a missing or logged-out `gh` is checked again every 10 minutes.
+- **Your token.** Claude Room asks `gh auth token` for it and keeps it in memory only. It is
+  never written to disk, logged, sent to the page or put in a URL (it goes in the
+  `Authorization` header to `api.github.com` only).
+- **This computer only.** The live feed sends it only to the office page on this computer:
+  phones (`--lan`) and local tools without an `Origin` get the "off" view. `/api/github`
+  refuses phones and other websites (programs running as your user are trusted, as for
+  approve from the screen). Privacy mode hides titles, repositories and links (the rack lights and the unread
+  count stay).
+- **Untrusted text.** Titles and branch names come from GitHub, so they are checked, cut to
+  200 characters and shown as plain text. Links open in a new tab with
+  `rel="noopener noreferrer"` and must start with `https://github.com/`.
+- **Turn it off** with `npx claude-room install --no-github`, then restart Claude Room.
 
 ## Uninstall
 

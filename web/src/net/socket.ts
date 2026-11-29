@@ -3,6 +3,7 @@ import { parseConfig, type RoomConfig } from '../../../src/shared/config';
 import type { LogEntry } from '../../../src/shared/log';
 import type { Note } from '../../../src/shared/notes';
 import type { RoomState } from '../../../src/shared/state';
+import { parseGithubView, type GithubView } from '../../../src/shared/github';
 
 export interface FeedHandlers {
   onState(state: RoomState): void;
@@ -12,6 +13,8 @@ export interface FeedHandlers {
   onConfig(config: RoomConfig): void;
   /** Pending screen approvals (only when the opt-in permission hook is installed). */
   onApprovals(items: PendingApproval[]): void;
+  /** GitHub in the office (this computer only); null when the connection drops. */
+  onGithub?(view: GithubView | null): void;
 }
 
 type Message =
@@ -26,7 +29,8 @@ type Message =
   | { type: 'state'; state: RoomState }
   | { type: 'event'; entry: LogEntry }
   | { type: 'note'; note: Note }
-  | { type: 'config'; config: unknown };
+  | { type: 'config'; config: unknown }
+  | { type: 'github'; github: unknown };
 
 /** WebSocket feed with automatic reconnect (backoff up to 5s). */
 export function connectLive(handlers: FeedHandlers): () => void {
@@ -62,10 +66,13 @@ export function connectLive(handlers: FeedHandlers): () => void {
       else if (msg.type === 'state') handlers.onState(msg.state);
       else if (msg.type === 'event') handlers.onLog([msg.entry]);
       else if (msg.type === 'note') handlers.onNote(msg.note);
+      // Validated again here: anything malformed is dropped, never drawn.
+      else if (msg.type === 'github') handlers.onGithub?.(parseGithubView(msg.github));
     };
     ws.onclose = () => {
       handlers.onStatus('offline');
       handlers.onApprovals([]);
+      handlers.onGithub?.(null);
       if (stopped) return;
       timer = setTimeout(open, retry);
       retry = Math.min(retry * 2, 5_000);

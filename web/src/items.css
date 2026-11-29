@@ -104,6 +104,9 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
+a.item-link {
+  display: inline;
+}
 .item-link:focus-visible,
 .item-select:focus-visible {
   outline: 2px solid var(--accent);

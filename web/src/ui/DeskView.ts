@@ -2,6 +2,7 @@ import type { Todo } from '../../../src/shared/todos';
 import type { DeskCard } from './desk-card';
 
 import { copyButton } from './copy';
+import { safeGithubUrl } from '../../../src/shared/github';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag);
@@ -16,6 +17,19 @@ const COLUMN: Record<Todo['status'], string> = {
   in_progress: 'Doing',
   completed: 'Done',
 };
+
+/** The agent's pull request (GitHub in the office): a github.com link in a new tab. */
+function prLine(pr: DeskCard['pr']): HTMLElement[] {
+  const href = pr ? safeGithubUrl(pr.url) : null;
+  if (!pr || !href) return [];
+  const p = el('p', 'desk-pr');
+  const a = el('a', 'item-link', pr.text);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  p.append(a);
+  return [p];
+}
 
 /**
  * The card beside a zoomed-in desk: who works there, the screen, their todos as sticky notes
@@ -75,6 +89,7 @@ export class DeskView {
       doing,
       ...(thought ? [thought] : []),
       ...(stuck ? [stuck] : []),
+      ...prLine(card.pr),
       screen,
     ];
     if (card.agentId) {

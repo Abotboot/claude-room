@@ -1,3 +1,4 @@
+import { safeGithubUrl } from '../../../src/shared/github';
 import { focusKeys, type FocusKeys } from './focus-keys';
 import type { CardChoice, CardSection, ItemCardModel } from './item-card';
 
@@ -24,6 +25,16 @@ function button(text: string, cls: string, onClick: () => void, key: string): HT
   b.dataset.focus = key;
   b.addEventListener('click', onClick);
   return b;
+}
+
+/** A github.com link in a new tab that learns nothing about this page. */
+function link(text: string, href: string, key: string): HTMLAnchorElement {
+  const a = el('a', 'item-link', text);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.dataset.focus = key;
+  return a;
 }
 
 /**
@@ -119,9 +130,12 @@ export class ItemCard {
     for (const r of s.rows) {
       const li = el('li', 'item-row');
       const action = r.action;
-      const main = action
-        ? button(r.text, 'item-link', () => this.handlers.onAction(action), keys(`row:${action}`))
-        : el('span', 'item-text', r.text);
+      const href = r.href ? safeGithubUrl(r.href) : null;
+      const main = href
+        ? link(r.text, href, keys(`link:${href}`))
+        : action
+          ? button(r.text, 'item-link', () => this.handlers.onAction(action), keys(`row:${action}`))
+          : el('span', 'item-text', r.text);
       li.append(main);
       if (r.note) li.append(el('span', 'item-note', r.note));
       list.append(li);

@@ -20,6 +20,8 @@ import {
   type EmployeeInfo,
 } from './item-cards-room';
 import { clockCard, coffeeCard, doorCard, windowCard, type Today } from './item-cards-time';
+import { githubRackCard, mailTrayCard, type GithubWhere } from './item-cards-github';
+import type { GithubView } from '../../../src/shared/github';
 
 /** What the item cards read from the page. Everything is already privacy-filtered. */
 export interface ItemsView {
@@ -43,6 +45,10 @@ export interface ItemsView {
   readonly plant: (spot: PlantSpot) => Plant;
   readonly picture: (kind: 'window') => HTMLElement | null;
   readonly escBlocked: () => boolean;
+  /** GitHub in the office: the latest feed (null until one arrives). */
+  readonly github: () => GithubView | null;
+  /** Phones and the demo never get GitHub data. */
+  readonly githubWhere: GithubWhere;
 }
 
 /** What the cards' buttons and pickers do. */
@@ -172,6 +178,11 @@ export class OfficeItems {
         return trophyCard(v.progress(), v.readOnly);
       case 'poster':
         return posterCard(v.posters(), v.readOnly);
+      case 'github-rack':
+      case 'mail-tray': {
+        const input = { view: v.github(), where: v.githubWhere, privacy: v.privacy() };
+        return spot.kind === 'github-rack' ? githubRackCard(input) : mailTrayCard(input);
+      }
       case 'plant': {
         const where = spot.spot ?? 'right';
         return plantCard({

@@ -1,3 +1,5 @@
+import { RACK_FOOTPRINT } from './github-spots';
+
 /**
  * Floor plan for the designed office background (1080×810, 2× pixel art).
  * Everything is in world pixels; the walk grid is derived from it.
@@ -104,6 +106,7 @@ export const LAYOUT: Layout = {
     r(930, 396, 44, 98),
     r(844, 684, 218, 70), // sofa
     r(802, 708, 46, 64), // side table
+    RACK_FOOTPRINT, // GitHub rack
   ],
   walkableExtra: [r(26, 128, 60, 30)], // door mat
 };
