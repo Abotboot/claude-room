@@ -8,6 +8,8 @@ import type { Theme } from './office-look';
 
 export type { Theme };
 import type { MonitorMode } from './screen-mode';
+import type { World } from '../worlds/recipe';
+import { worldCanvas } from '../worlds/world-canvas';
 
 /** Painted office background plus the few things that move: monitors, LEDs, steam, desk fronts. */
 export class Office extends Container {
@@ -26,6 +28,10 @@ export class Office extends Container {
   private readonly images = new Map<string, Promise<HTMLImageElement | null>>();
   /** Each kit layer's painted box (from the kit manifest): only that part is drawn. */
   private bounds: Promise<Readonly<Record<string, readonly number[]>>> | null = null;
+  /** A drawn world, or null for the painted Classic office. */
+  private world: World | null = null;
+  /** The last scene asked for, so a world switch can redraw it. */
+  private lastScene: { theme: Theme; layers: readonly string[] } | null = null;
   /** Called with a desk index when someone clicks a desk (not a person on it). */
   onDesk: (desk: number) => void = () => {};
   /** Called when someone clicks the floor (anything that isn't a desk or a person). */
@@ -87,7 +93,9 @@ export class Office extends Container {
    * customised desk item still covers seated agents correctly.
    */
   async setScene(theme: Theme, layers: readonly string[]): Promise<void> {
+    this.lastScene = { theme, layers };
     const seq = ++this.composeSeq;
+    if (this.world) return this.showWorld(this.world, theme);
     let base: Texture;
     try {
       base = await this.sprites.office(theme);
@@ -122,6 +130,24 @@ export class Office extends Container {
       const h = Math.min(img.naturalHeight - y, (b[3] ?? 0) - y + 2);
       if (w > 0 && h > 0) ctx.drawImage(img, x, y, w, h, x, y, w, h);
     });
+    const tex = Texture.from(canvas);
+    tex.source.scaleMode = 'nearest';
+    this.show(tex, tex);
+  }
+
+  /**
+   * Switch worlds: a drawn world replaces the painted pictures and ignores the Classic-only kit
+   * layers (seasons, holidays, upgrades, posters, clutter); null brings the painted office back.
+   */
+  setWorld(world: World | null): void {
+    this.world = world;
+    const scene = this.lastScene ?? { theme: this.sprites.firstTheme, layers: [] };
+    void this.setScene(scene.theme, scene.layers);
+  }
+
+  private showWorld(world: World, theme: Theme): void {
+    const canvas = worldCanvas(world, theme);
+    if (!canvas) return; // no 2D canvas here: keep the room as it is
     const tex = Texture.from(canvas);
     tex.source.scaleMode = 'nearest';
     this.show(tex, tex);
