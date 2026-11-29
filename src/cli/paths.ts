@@ -29,3 +29,5 @@ export const officeLogPath = () => join(roomDir(), 'office.log');
 export const autostartLockPath = () => join(roomDir(), 'autostart.lock');
 /** The day (YYYY-MM-DD) of the last "Claude Room is running" notification. */
 export const notifiedPath = () => join(roomDir(), 'notified');
+/** Written when the hook started the office and it never answered (see autostart.ts). */
+export const autostartFailedPath = () => join(roomDir(), 'autostart.failed');

@@ -3,7 +3,7 @@
  * It is bundled into emit.mjs, so it uses only Node built-ins (no zod), never prints and never
  * throws. Claude Code must not notice it.
  */
-import { spawn } from 'node:child_process';
+import { spawn as nodeSpawn } from 'node:child_process';
 import {
   closeSync,
   existsSync,
@@ -14,6 +14,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -22,6 +23,14 @@ export const LOCK_STALE_MS = 30_000;
 /** How long the hook keeps trying to deliver once it has started the office. */
 export const RETRY_WINDOW_MS = 2_000;
 export const RETRY_EVERY_MS = 200;
+/**
+ * After a start that did not answer in time, sessions skip the start (and the 2 s wait) for
+ * this long, so a port held by another program or an office that crashes at once never makes
+ * every session slower.
+ */
+export const FAILED_BACKOFF_MS = 5 * 60_000;
+/** Written when the hook started the office and it never answered; see FAILED_BACKOFF_MS. */
+export const FAILED_STAMP = 'autostart.failed';
 
 const roomOf = (home: string) => join(home, '.claude-room');
 
@@ -138,20 +147,35 @@ export function takeLock(file: string, now: number): boolean {
   return isStale(file, now) && replaceStale(file, now);
 }
 
+/** The spawn options the office gets: on its own, hidden, and run from the app folder. */
+export function officeSpawnOptions(appDir: string, port: number, fd: number) {
+  return {
+    detached: true,
+    // Windows gives a detached console child its own window: hide it.
+    windowsHide: true,
+    cwd: appDir,
+    stdio: ['ignore', fd, fd] as ['ignore', number, number],
+    env: { ...process.env, CLAUDE_ROOM_PORT: String(port) },
+  };
+}
+
+export type Spawn = typeof nodeSpawn;
+
 /**
  * Starts app/office.mjs on its own, with its output in the log. It runs from the app folder,
  * not the folder of the session that started it. Never throws.
  */
-export function launchOffice(appDir: string, port: number, log: string): void {
+export function launchOffice(
+  appDir: string,
+  port: number,
+  log: string,
+  spawn: Spawn = nodeSpawn,
+): void {
   let fd: number | null = null;
   try {
     fd = openSync(log, 'a', 0o600);
-    const child = spawn(process.execPath, [join(appDir, 'office.mjs'), '--port', String(port)], {
-      detached: true,
-      cwd: appDir,
-      stdio: ['ignore', fd, fd],
-      env: { ...process.env, CLAUDE_ROOM_PORT: String(port) },
-    });
+    const args = [join(appDir, 'office.mjs'), '--port', String(port)];
+    const child = spawn(process.execPath, args, officeSpawnOptions(appDir, port, fd));
     child.on('error', () => undefined);
     child.unref();
   } catch {
@@ -160,6 +184,24 @@ export function launchOffice(appDir: string, port: number, log: string): void {
     if (fd !== null) closeSync(fd);
   }
 }
+
+/** True while a start that failed is recent enough to skip trying again. */
+export function failedRecently(file: string, now: number): boolean {
+  try {
+    // The file clock can run a little ahead of Date.now(), so a stamp "from the future" counts.
+    return Math.abs(now - statSync(file).mtimeMs) < FAILED_BACKOFF_MS;
+  } catch {
+    return false;
+  }
+}
+
+const markFailed = (file: string): void => {
+  try {
+    writeFileSync(file, `${new Date().toISOString()}\n`, { mode: 0o600 });
+  } catch {
+    // Without the stamp the next session just tries again.
+  }
+};
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -183,20 +225,28 @@ export async function retrySend(
 /**
  * After a SessionStart could not be delivered: start the office (one hook only, thanks to the
  * lock) and keep trying to deliver for up to 2 s. Hooks that lost the lock still retry, so
- * every session that started at once gets its first event in.
+ * every session that started at once gets its first event in. When a start did not answer,
+ * sessions skip all of this for a few minutes (FAILED_BACKOFF_MS).
  */
 export async function autostartAndRetry(opts: {
   env: NodeJS.ProcessEnv;
   home: string;
   port: number;
   send: (timeoutMs: number) => Promise<boolean>;
+  spawn?: Spawn;
+  windowMs?: number;
 }): Promise<boolean> {
   if (!shouldAutostart(opts.env, opts.home, readOrNull)) return false;
   const room = roomOf(opts.home);
+  const failed = join(room, FAILED_STAMP);
+  if (failedRecently(failed, Date.now())) return false;
   const lock = join(room, 'autostart.lock');
   const mine = takeLock(lock, Date.now());
-  if (mine) launchOffice(join(room, 'app'), opts.port, join(room, 'office.log'));
-  const sent = await retrySend(opts.send, { windowMs: RETRY_WINDOW_MS, everyMs: RETRY_EVERY_MS });
+  if (mine) launchOffice(join(room, 'app'), opts.port, join(room, 'office.log'), opts.spawn);
+  const windowMs = opts.windowMs ?? RETRY_WINDOW_MS;
+  const sent = await retrySend(opts.send, { windowMs, everyMs: RETRY_EVERY_MS });
   if (sent && mine) rmSync(lock, { force: true });
+  if (sent) rmSync(failed, { force: true });
+  else if (mine) markFailed(failed);
   return sent;
 }

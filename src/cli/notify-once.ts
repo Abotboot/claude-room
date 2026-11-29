@@ -38,7 +38,7 @@ const lastDay = (file: string): string | null => {
  * A command that cannot start is ignored; it never throws and never keeps the office alive.
  */
 export function runDetached(cmd: string, args: string[]): void {
-  const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+  const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true });
   child.on('error', () => undefined);
   child.unref();
 }

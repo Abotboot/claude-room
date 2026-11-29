@@ -13,10 +13,14 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   autostartAndRetry,
+  FAILED_BACKOFF_MS,
+  failedRecently,
   launchOffice,
+  officeSpawnOptions,
+  type Spawn,
   replaceStale,
   retrySend,
   shouldAutostart,
@@ -232,5 +236,78 @@ describe('launchOffice and autostartAndRetry', () => {
     });
     expect(sent).toBe(true);
     expect(existsSync(join(home, '.claude-room', 'autostart.lock'))).toBe(false);
+  });
+
+  it('launchOffice spawns detached with no window on Windows', () => {
+    const child = { on: vi.fn(), unref: vi.fn() };
+    const spawn = vi.fn(() => child) as unknown as Spawn;
+    const app = join(home, '.claude-room', 'app');
+    launchOffice(app, 4999, join(home, 'office.log'), spawn);
+    const [cmd, args, options] = (spawn as unknown as ReturnType<typeof vi.fn>).mock.calls[0] ?? [];
+    expect(cmd).toBe(process.execPath);
+    expect(args).toEqual([join(app, 'office.mjs'), '--port', '4999']);
+    expect(options).toMatchObject({ detached: true, windowsHide: true, cwd: app });
+    expect(child.unref).toHaveBeenCalledOnce();
+    expect(officeSpawnOptions(app, 1, 3).windowsHide).toBe(true);
+  });
+
+  const room = () => join(home, '.claude-room');
+  const failedStamp = () => join(room(), 'autostart.failed');
+
+  it('a start that never answers is remembered, and later sessions skip at once', async () => {
+    stub('process.exit(1);\n');
+    writeFileSync(join(room(), 'autostart.json'), ON);
+    const spawn = vi.fn(() => ({ on: vi.fn(), unref: vi.fn() })) as unknown as Spawn;
+    const first = await autostartAndRetry({
+      env: {},
+      home,
+      port: 4999,
+      send: async () => false,
+      spawn,
+      windowMs: 50,
+    });
+    expect(first).toBe(false);
+    expect(existsSync(failedStamp())).toBe(true);
+    // The next session neither starts the office again nor waits.
+    rmSync(join(room(), 'autostart.lock'), { force: true });
+    let calls = 0;
+    const started = Date.now();
+    const again = await autostartAndRetry({
+      env: {},
+      home,
+      port: 4999,
+      send: async () => (++calls, false),
+      spawn,
+    });
+    expect(again).toBe(false);
+    expect(calls).toBe(0);
+    expect(Date.now() - started).toBeLessThan(200);
+    expect(spawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries again once the failed start is old, and clears the stamp when it works', async () => {
+    stub('// office');
+    writeFileSync(join(room(), 'autostart.json'), ON);
+    writeFileSync(failedStamp(), 'x');
+    const old = (Date.now() - FAILED_BACKOFF_MS - 1_000) / 1000;
+    utimesSync(failedStamp(), old, old);
+    const spawn = vi.fn(() => ({ on: vi.fn(), unref: vi.fn() })) as unknown as Spawn;
+    const sent = await autostartAndRetry({
+      env: {},
+      home,
+      port: 4999,
+      send: async () => true,
+      spawn,
+    });
+    expect(sent).toBe(true);
+    expect(spawn).toHaveBeenCalledOnce();
+    expect(existsSync(failedStamp())).toBe(false);
+  });
+
+  it('failedRecently is false for a missing stamp and for one past the back-off', () => {
+    expect(failedRecently(failedStamp(), Date.now())).toBe(false);
+    writeFileSync(failedStamp(), 'x');
+    expect(failedRecently(failedStamp(), Date.now())).toBe(true);
+    expect(failedRecently(failedStamp(), Date.now() + FAILED_BACKOFF_MS + 1)).toBe(false);
   });
 });
