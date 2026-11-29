@@ -48,6 +48,7 @@ import { NewspaperDialog } from './ui/NewspaperDialog';
 import { LAYOUT, walkableGrid } from './scene/layout';
 import { konamiStep } from './scene/rare';
 import { cameraFor, deskRect, stepCamera, type Camera } from './scene/camera';
+import { countNodes } from './scene/scene-size';
 import { deskCard } from './ui/desk-card';
 import { DeskView } from './ui/DeskView';
 import { CompactWindow } from './ui/CompactWindow';
@@ -621,9 +622,10 @@ async function boot(): Promise<void> {
         Object.values(s.agents).some((a) => a.stuck !== null),
       );
     },
-    onLog: (entries) => {
-      liveLog = [...liveLog, ...entries].slice(-LOG_KEEP);
+    onLog: (entries, replace) => {
+      liveLog = (replace ? entries : [...liveLog, ...entries]).slice(-LOG_KEEP);
       if (replay.active) return;
+      if (replace) return showLog(liveLog);
       shownLog = liveLog;
       sidebar.addLog(viewLog(entries));
     },
@@ -658,6 +660,8 @@ async function boot(): Promise<void> {
       wall: () => whiteboard.owner,
       mood: () => ({ mood: mood.mood, matrix: mood.matrix }),
       github: () => github?.snapshot() ?? null,
+      // How many things are on the stage: the soak script watches it for leaks.
+      sceneSize: () => countNodes(app.stage),
     };
     Object.assign(window, { __claudeRoom: testHook });
   }
