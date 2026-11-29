@@ -63,6 +63,8 @@ export interface Skin {
 /** Where a drawn world's people come from (see worlds/people-sheets.ts); null: the painted ones. */
 export interface PeopleSource {
   skinFor(agentId: string, helper: boolean): Skin | null;
+  /** Everyone not in `live` has left the room: their drawn frames may be freed. */
+  keep(live: ReadonlySet<string>): void;
 }
 
 export interface SpriteSet {

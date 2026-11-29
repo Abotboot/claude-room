@@ -1,12 +1,13 @@
 /**
  * The drawn people of one world as textures: each look is drawn once from the painted Classic
- * sheets (see draw-people.ts) and kept until the world changes. Visitors and the courier are
+ * sheets (see draw-people.ts) and kept while someone in the room wears it. Visitors and the courier are
  * not drawn per world: they keep their painted Classic sprites in every world.
  */
 import { Texture, type TextureSource } from 'pixi.js';
 import { slice, type PeopleSource, type Skin, type SpriteSet } from '../scene/sprites';
 import { drawPerson } from './draw-people';
-import { lookKey, personLook } from './people-look';
+import { lookKey, personLook, type PersonLook } from './people-look';
+import { SkinCache } from './skin-cache';
 import type { Figures } from './recipe';
 import type { Sheet } from './sheet';
 
@@ -43,9 +44,19 @@ function toTexture(sheet: Sheet): Texture | null {
   return tex;
 }
 
+/** Both drawn sheets of one look, freed together. */
+interface Drawn {
+  readonly skin: Skin;
+  readonly textures: readonly Texture[];
+}
+
+const freeDrawn = (d: Drawn): void => {
+  for (const tex of d.textures) tex.destroy(true);
+};
+
 export class WorldPeople implements PeopleSource {
-  private readonly skins = new Map<string, Skin>();
-  private readonly owned: Texture[] = [];
+  /** Each look drawn once and freed when the last person wearing it leaves the room. */
+  private readonly cache = new SkinCache<Drawn>(freeDrawn);
   private bases: Bases | null | undefined;
 
   constructor(
@@ -56,9 +67,21 @@ export class WorldPeople implements PeopleSource {
   /** This agent's drawn frames, or null where they cannot be drawn (the painted ones are used). */
   skinFor(agentId: string, helper: boolean): Skin | null {
     const look = personLook(agentId, this.figures, helper ? 'helper' : 'agent');
-    const key = lookKey(look);
-    const hit = this.skins.get(key);
-    if (hit) return hit;
+    const drawn = this.cache.get(agentId, lookKey(look), () => this.draw(look, helper));
+    return drawn?.skin ?? null;
+  }
+
+  /** Everyone not in `live` has left the room: looks nobody wears any more are freed. */
+  keep(live: ReadonlySet<string>): void {
+    this.cache.keep(live);
+  }
+
+  /** Frees every drawn sheet; call once nobody shows them any more. */
+  destroy(): void {
+    this.cache.clear();
+  }
+
+  private draw(look: PersonLook, helper: boolean): Drawn | null {
     const bases = this.readBases();
     if (!bases) return null;
     const s = this.sprites;
@@ -67,22 +90,17 @@ export class WorldPeople implements PeopleSource {
       : drawPerson(bases.agent, bases.mask, s.frameH, look);
     const body = toTexture(drawn.body);
     const mask = drawn.mask ? toTexture(drawn.mask) : null;
-    if (!body || (drawn.mask && !mask)) return null;
-    this.owned.push(...(mask ? [body, mask] : [body]));
+    if (!body || (drawn.mask && !mask)) {
+      // Half drawn: free what was made, or it would leak for every new wearer.
+      body?.destroy(true);
+      return null;
+    }
     const h = helper ? s.juniorH : s.frameH;
     const skin: Skin = {
       frames: slice(body.source, s.frameW, h),
       mask: mask ? slice(mask.source, s.frameW, h) : null,
     };
-    this.skins.set(key, skin);
-    return skin;
-  }
-
-  /** Frees every drawn sheet; call once nobody shows them any more. */
-  destroy(): void {
-    for (const tex of this.owned) tex.destroy(true);
-    this.owned.length = 0;
-    this.skins.clear();
+    return { skin, textures: mask ? [body, mask] : [body] };
   }
 
   private readBases(): Bases | null {
