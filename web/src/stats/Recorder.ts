@@ -1,5 +1,6 @@
 import type { Application } from 'pixi.js';
 import type { Capturable, Capture } from './capture';
+import { chunkFailureText, loadChunk } from '../net/lazy';
 import { download } from './download';
 import {
   nextFormat,
@@ -64,6 +65,8 @@ export class CanvasRecorder {
     private readonly button: HTMLButtonElement,
     private readonly formatButton: HTMLButtonElement,
     private readonly replay: () => ReplayState,
+    /** Shows a short message to the person (a toast). */
+    private readonly notify: (text: string) => void = () => {},
   ) {
     this.mime = supportedMime(app.canvas as Capturable);
     if (!this.mime) this.format = 'gif'; // GIF needs only a 2D canvas
@@ -118,13 +121,15 @@ export class CanvasRecorder {
     const replaying = this.replay().active;
     const limit = recordLimitMs(this.format, replaying);
     try {
-      const { startGif, startWebm } = await import('./capture');
+      const { startGif, startWebm } = await loadChunk(() => import('./capture'));
       this.capture =
         this.format === 'gif' || !this.mime
           ? startGif(this.app)
           : startWebm(this.app.canvas as Capturable, this.mime);
-    } catch {
-      this.button.title = 'Recording could not start';
+    } catch (err) {
+      const text = chunkFailureText(err, 'record', 'Recording could not start');
+      this.button.title = text;
+      this.notify(text);
       return;
     } finally {
       this.starting = false;
