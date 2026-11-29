@@ -12,7 +12,7 @@ import { childrenOf } from './links';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
 import type { Office } from './Office';
 import { FxDirector } from './FxDirector';
-import { SHIRTS, pickBy } from './palette';
+import { ShirtPicker } from './shirts';
 import { findPath } from './pathfinding';
 import type { PeopleSource, SpriteSet } from './sprites';
 import { assignTargets, type Target } from './targets';
@@ -45,7 +45,8 @@ export class Director {
   /** Who sits at each desk, worked out once per state instead of every frame. */
   private deskOwners: ReadonlyMap<number, string> = new Map();
   private config: RoomConfig = emptyConfig();
-  private shirts: readonly number[] = SHIRTS;
+  /** One shirt colour per project, shared with the activity log. */
+  private readonly shirts = new ShirtPicker();
   /** A drawn world's people; null draws the painted Classic people. */
   private people: PeopleSource | null = null;
   private approvals: readonly PendingApproval[] = [];
@@ -168,8 +169,13 @@ export class Director {
 
   /** The world's shirt colours (one per project unless the editor picks one): restyle everyone. */
   setShirts(shirts: readonly number[]): void {
-    this.shirts = shirts.length > 0 ? shirts : SHIRTS;
+    this.shirts.setShirts(shirts);
     this.setConfig(this.config);
+  }
+
+  /** The shirt colour a project wears by default (two projects share one only when none is free). */
+  shirtFor(project: string): number {
+    return this.shirts.shirtFor(project);
   }
 
   /** The world's people (null: the painted ones): everyone in the room is redrawn in place. */
@@ -199,7 +205,7 @@ export class Director {
   /** A project's colour and display name (character editor settings win over defaults). */
   roomLook(project: string): { color: number; name: string } {
     const look = resolveLook(this.config, project, {
-      shirt: pickBy(this.shirts, project),
+      shirt: this.shirts.shirtFor(project),
       hat: null,
     });
     return { color: look.shirt, name: look.name ?? project };
@@ -207,13 +213,13 @@ export class Director {
 
   /** How a project's main worker looks, without the model hat (for portraits). */
   projectLook(project: string): Look {
-    return resolveLook(this.config, project, { shirt: pickBy(this.shirts, project), hat: null });
+    return resolveLook(this.config, project, { shirt: this.shirts.shirtFor(project), hat: null });
   }
 
   private lookFor(agent: Agent): Look {
     // The model hat is the default; the editor's hat override (incl. 'none') wins.
     return resolveLook(this.config, agent.project, {
-      shirt: pickBy(this.shirts, agent.project),
+      shirt: this.shirts.shirtFor(agent.project),
       hat: agent.parentId === null ? hatFor(agent.model) : null,
     });
   }

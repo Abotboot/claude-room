@@ -95,7 +95,8 @@ export class Sidebar {
   private room = ALL_ROOMS;
   private view: RoomView | undefined;
   private config: RoomConfig = emptyConfig();
-  private shirts: readonly number[] = SHIRTS;
+  /** A project's shirt colour (the room's choice, so the log tags match the people). */
+  private shirtOf: (project: string) => number = (project) => pickBy(SHIRTS, project);
   private approvals: readonly PendingApproval[] = [];
   /** The approval the Allow / Deny buttons currently act on. */
   private shownApproval: string | null = null;
@@ -124,9 +125,9 @@ export class Sidebar {
     setInterval(tick, 1000);
   }
 
-  /** The world's shirt colours, for the log's project tags. */
-  setShirts(shirts: readonly number[]): void {
-    this.shirts = shirts.length > 0 ? shirts : SHIRTS;
+  /** Where the log's project tags get their colour from (the room's shirt for each project). */
+  setShirtOf(shirtOf: (project: string) => number): void {
+    this.shirtOf = shirtOf;
   }
 
   setConfig(config: RoomConfig): void {
@@ -283,7 +284,7 @@ export class Sidebar {
       const head = el('div', '');
       const tag = el('span', 'tag', e.project);
       const shirt = resolveLook(this.config, e.project, {
-        shirt: pickBy(this.shirts, e.project),
+        shirt: this.shirtOf(e.project),
         hat: null,
       }).shirt;
       tag.style.setProperty('--c', shirtHex(shirt));

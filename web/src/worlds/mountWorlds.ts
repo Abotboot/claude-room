@@ -51,10 +51,10 @@ export function mountWorlds(d: WorldDeps): MountedWorlds {
     fx.setWorld(entry.world);
     const shirts = entry.world?.people.shirts ?? SHIRTS;
     d.director.setShirts(shirts);
-    d.sidebar.setShirts(shirts);
     document.documentElement.dataset.world = entry.id;
     if (picked) d.changed(entry.world === null);
   };
+  d.sidebar.setShirtOf((project) => d.director.shirtFor(project));
   apply(current, false);
   bindWorldPicker(current, d.phone, (entry) => apply(entry, true));
   return { fx, classic: () => current.world === null };
