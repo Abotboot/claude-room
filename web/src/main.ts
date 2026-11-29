@@ -41,6 +41,8 @@ import { resumeCommand } from '../../src/shared/resume';
 import { RoomDecor } from './scene/RoomDecor';
 import { Rain } from './scene/Rain';
 import { Visitors } from './scene/Visitors';
+import { NewspaperProp } from './scene/NewspaperProp';
+import { NewspaperDialog } from './ui/NewspaperDialog';
 import { LAYOUT, walkableGrid } from './scene/layout';
 import { konamiStep } from './scene/rare';
 import { cameraFor, deskRect, stepCamera, type Camera } from './scene/camera';
@@ -109,6 +111,15 @@ async function boot(): Promise<void> {
     bubbles,
   );
   app.stage.addChild(world);
+
+  // The weekly newspaper on the boss desk (not on phones, which have no history, or the overlay).
+  if (!view.overlay && !phone.phone) {
+    const paper = new NewspaperDialog(() => prop.setUnread(false));
+    const prop = new NewspaperProp(() => void paper.open());
+    prop.setUnread(paper.unread());
+    world.addChildAt(prop, world.getChildIndex(actors));
+    setInterval(() => prop.setUnread(paper.unread()), 60 * 60_000);
+  }
 
   // Camera: fits the whole office, or glides into one desk (click a desk to zoom in).
   const NARROW = 900;

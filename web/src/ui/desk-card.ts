@@ -6,6 +6,7 @@ import { monitorScreen } from '../monitor/view';
 import type { Screen } from '../monitor/screen';
 import { metaText } from './sidebar-meta';
 import { resumeCommand } from '../../../src/shared/resume';
+import { MOOD_TEXT, moodOf, quirkOf } from '../../../src/shared/personality';
 
 export const RECENT_MAX = 6;
 
@@ -22,6 +23,8 @@ export interface DeskCard {
   readonly thought: string | null;
   /** `cd … && claude --resume …`, or null (privacy mode, or it can't be built safely). */
   readonly resume: string | null;
+  /** "Coffee lover · happy": the worker's quirk and how it feels right now. */
+  readonly personality: string | null;
   readonly screen: Screen;
   readonly todos: readonly Todo[];
   readonly recent: readonly { readonly at: number; readonly text: string }[];
@@ -43,6 +46,7 @@ export function deskCard(
   desk: number,
   log: readonly LogEntry[],
   isPrivate: boolean,
+  now = Date.now(),
 ): DeskCard {
   const agent = Object.values(state.agents).find(
     (a) => a.deskIndex === desk && a.status !== 'leaving',
@@ -58,6 +62,7 @@ export function deskCard(
       stuck: null,
       thought: null,
       resume: null,
+      personality: null,
       screen: monitorScreen({ detail: null }, isPrivate),
       todos: [],
       recent: [],
@@ -76,6 +81,10 @@ export function deskCard(
     stuck: agent.stuck ? `Looks stuck: ${agent.stuck.text}` : null,
     thought: agent.thought,
     resume: isPrivate ? null : resumeCommand(agent.cwd, agent.sessionId),
+    personality:
+      agent.parentId === null
+        ? `${quirkOf(agent.project).label} · ${MOOD_TEXT[moodOf(agent, now)]}`
+        : null,
     screen: monitorScreen(agent, isPrivate),
     todos: agent.todos,
     recent,

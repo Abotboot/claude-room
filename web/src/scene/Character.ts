@@ -9,6 +9,8 @@ import { C } from './palette';
 import { ANIMS, type AnimName, type Frames, type SpriteSet } from './sprites';
 import type { Pose } from './targets';
 import { pixelText } from './glyphs';
+import { moodOf, type Mood } from '../../../src/shared/personality';
+import { drawMood } from './moodIcon';
 
 const SCALE = 2;
 const SPEED_PX_PER_SEC = 150;
@@ -65,6 +67,10 @@ export class Character extends Container {
   /** "62% context left", shown above the energy bar while the pointer is on the character. */
   private readonly energyTip: Text;
   private hovering = false;
+  /** Tiny pixel mood icon by the head: a heart (happy), a cloud (grumpy), a z (sleepy). */
+  private readonly moodIcon = new Graphics();
+  private mood: Mood = 'calm';
+  private sinceMood = 0;
   /** The hover bubble shows a thought: the context label would sit under it, so it hides. */
   private showingThought = false;
   /** "stuck?" over the head while the stuck detector flags this agent. */
@@ -152,6 +158,7 @@ export class Character extends Container {
       this.energy,
       this.energyTip,
       this.stuckTag,
+      this.moodIcon,
     );
     this.stuckTag.anchor.set(0, 1);
     this.stuckTag.visible = false;
@@ -228,6 +235,14 @@ export class Character extends Container {
     this.applyMeta(agent);
     this.refreshText();
     this.stuckTag.visible = !!agent.stuck;
+    this.refreshMood();
+  }
+
+  private refreshMood(): void {
+    const mood = moodOf(this.agent, Date.now());
+    if (mood === this.mood) return;
+    this.mood = mood;
+    drawMood(this.moodIcon, mood);
   }
 
   private refreshText(): void {
@@ -305,6 +320,12 @@ export class Character extends Container {
     this.energyTip.y = this.energy.y - ENERGY_BAR.h - ENERGY_BAR.pad * 2 - 2;
     // Beside the chest: speech bubbles sit above the head and would cover it.
     this.stuckTag.position.set(16, this.drop - 52);
+    this.moodIcon.position.set(-22, this.drop - 90);
+    this.sinceMood += dtMs;
+    if (this.sinceMood >= 1_000) {
+      this.sinceMood = 0;
+      this.refreshMood();
+    }
     this.ring.y = this.drop;
     this.nameTag.y = this.drop + 2;
     this.zIndex = this.y + this.drop;
