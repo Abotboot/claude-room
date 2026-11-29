@@ -23,7 +23,21 @@ async function arrive(request: APIRequestContext, session: string, cwd = CWD) {
       tool_input: { todos: [{ content: 'Write tests', status: 'pending', activeForm: 'W' }] },
     },
   });
-  return () => request.post('/event', { data: { ...base, hook_event_name: 'SessionEnd' } });
+  // Leaving frees the desk only once the agent is out of the door: the next spec needs desks.
+  return async () => {
+    await request.post('/event', { data: { ...base, hook_event_name: 'SessionEnd' } });
+    await expect
+      .poll(
+        async () => {
+          const state = (await (await request.get('/api/state')).json()) as {
+            agents: Record<string, { sessionId: string }>;
+          };
+          return Object.values(state.agents).some((a) => a.sessionId === session);
+        },
+        { timeout: 20_000 },
+      )
+      .toBe(false);
+  };
 }
 
 /** What has focus: its name (as a screen reader would start to read it) and its focus ring. */
