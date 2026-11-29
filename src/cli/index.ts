@@ -7,8 +7,8 @@ import {
   setMessages,
   start,
   uninstall,
-  type Flags,
 } from './commands';
+import { parseArgs } from './args';
 import { setGithub } from './github-cmd';
 import { red } from './ui';
 
@@ -43,41 +43,11 @@ GitHub in the office (off by default, uses your gh login):
   npx claude-room install --no-github                Turn it off again
 `;
 
-function parse(argv: string[]): { command: string; flags: Flags } {
-  const portIdx = argv.indexOf('--port');
-  const port =
-    portIdx >= 0 ? Number(argv[portIdx + 1]) : Number(process.env.CLAUDE_ROOM_PORT) || DEFAULT_PORT;
-  if (!Number.isInteger(port) || port < 1 || port > 65535)
-    throw new Error('--port must be 1-65535');
-  const positional = argv.filter((a, i) => !a.startsWith('-') && argv[i - 1] !== '--port');
-  return {
-    command: positional[0] ?? 'start',
-    flags: {
-      yes: argv.includes('--yes') || argv.includes('-y'),
-      project: argv.includes('--project'),
-      open: !argv.includes('--no-open'),
-      port,
-      lan: argv.includes('--lan'),
-      approve: argv.includes('--no-approve-from-screen')
-        ? false
-        : argv.includes('--approve-from-screen')
-          ? true
-          : null,
-      messages: argv.includes('--no-messages-from-screen')
-        ? false
-        : argv.includes('--messages-from-screen')
-          ? true
-          : null,
-      github: argv.includes('--no-github') ? false : argv.includes('--github') ? true : null,
-    },
-  };
-}
-
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   if (argv.includes('--help') || argv.includes('-h')) return void console.log(HELP);
   if (argv.includes('--version') || argv.includes('-v')) return void console.log(pkg.version);
-  const { command, flags } = parse(argv);
+  const { command, flags } = parseArgs(argv, process.env);
   switch (command) {
     case 'start':
       return start(flags, pkg.version);
