@@ -3,6 +3,7 @@
  * step that fixes it, and every opt-in says how to turn it on or off. Pure, so it is easy to test;
  * doctor.ts gathers the facts and prints the lines.
  */
+import { compareVersions } from '../shared/versions';
 
 export type CheckStatus = 'ok' | 'fail' | 'info';
 
@@ -223,9 +224,18 @@ function githubChecks(f: DoctorFacts): Check[] {
   ];
 }
 
+/**
+ * The app copy against this Claude Room. A newer copy (an older doctor run after a newer
+ * install) is fine: suggesting `install` here would put the older version back.
+ */
+function copyState(appVersion: string | null, version: string): 'missing' | 'old' | 'fine' {
+  if (appVersion === null) return 'missing';
+  return compareVersions(appVersion, version) < 0 ? 'old' : 'fine';
+}
+
 function autostartChecks(f: DoctorFacts): Check[] {
   const a = f.autostart;
-  const copy = a.appVersion === null ? 'missing' : a.appVersion === a.version ? 'fine' : 'old';
+  const copy = copyState(a.appVersion, a.version);
   const problem = `the copy of the office is ${copy}`;
   if (!a.on) {
     const off = ok('Office starts by itself: off', 'Turn on: npx claude-room install --autostart');

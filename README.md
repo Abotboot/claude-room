@@ -443,7 +443,7 @@ is running at http://localhost:4777". Open that address to see it. The settings 
 "Running in the background." for an office started this way, and lists "Office starts by
 itself" with the command that turns it on or off. `npx claude-room doctor` says whether it is
 on, and tells you to run `npx claude-room install --autostart` when the private copy is missing
-or older than Claude Room.
+or older than the Claude Room you ran doctor with. A newer copy is fine and is left alone.
 
 It never starts an office for a test or a throwaway office: it stays off when
 `CLAUDE_ROOM_HOME` or `CLAUDE_CONFIG_DIR` points somewhere else, or when

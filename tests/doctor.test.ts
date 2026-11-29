@@ -88,6 +88,14 @@ describe('doctor checks', () => {
     const old = only({ autostart: { ...healthy.autostart, on: true, appVersion: '1.0.0' } });
     expect(old.text).toMatch(/copy of the office is old/);
     expect(old.fix).toBe('Run: npx claude-room install --autostart');
+    // An older doctor (say a cached npx) must not call a newer copy old, nor offer a downgrade.
+    const newer = line({ autostart: { ...healthy.autostart, on: true, appVersion: '9.0.0' } });
+    expect(newer.status).toBe('ok');
+    expect(newer.fix).toBe('Turn off: npx claude-room install --no-autostart');
+    const newerLogin = run({
+      autostart: { ...healthy.autostart, loginItem: true, appVersion: '9.0.0' },
+    });
+    expect(fails(newerLogin)).toEqual([]);
 
     // Start at login runs the same copy, so it needs it too.
     const login = only({ autostart: { ...healthy.autostart, loginItem: true } });
