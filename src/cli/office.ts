@@ -4,13 +4,12 @@
  * Usage: node office.mjs [--port <n>]. No questions, no hook setup, no browser.
  * The flag rules live in args.ts (unit-tested); this file only starts the office.
  */
-import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import pkg from '../../package.json';
 import { officeFlags } from './args';
 import { usesDefaultFolders } from './autostart';
 import { start } from './commands';
-import { notifyOncePerDay, todayStamp } from './notify-once';
+import { notifyOncePerDay, runDetached, todayStamp } from './notify-once';
 import { notifiedPath } from './paths';
 
 async function main(): Promise<void> {
@@ -24,7 +23,8 @@ async function main(): Promise<void> {
     today: todayStamp(),
     port: flags.port,
     platform: process.platform,
-    run: (cmd, args) => void execFileSync(cmd, args, { stdio: 'ignore', timeout: 5_000 }),
+    // Never blocks: the hook that started this office is still sending its first event.
+    run: runDetached,
   });
 }
 

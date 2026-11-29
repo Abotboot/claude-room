@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { notifyOncePerDay, todayStamp } from '../src/cli/notify-once';
+import { notifyOncePerDay, runDetached, todayStamp } from '../src/cli/notify-once';
 
 let dir = '';
 let file = '';
@@ -64,5 +64,32 @@ describe('notifyOncePerDay', () => {
 
   it('stamps the local day as YYYY-MM-DD', () => {
     expect(todayStamp(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+  });
+});
+
+describe('runDetached', () => {
+  it('returns at once, so a slow osascript never blocks the office', async () => {
+    const mark = join(dir, 'done');
+    const script = `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(mark)}, 'x'), 300)`;
+    const began = Date.now();
+    runDetached(process.execPath, ['-e', script]);
+    expect(Date.now() - began).toBeLessThan(250);
+    expect(existsSync(mark)).toBe(false);
+    // It still runs to the end on its own.
+    const until = Date.now() + 5_000;
+    while (!existsSync(mark) && Date.now() < until) await new Promise((r) => setTimeout(r, 25));
+    expect(existsSync(mark)).toBe(true);
+  });
+
+  it('ignores a command that does not exist instead of throwing', async () => {
+    expect(() => runDetached(join(dir, 'no-such-command'), [])).not.toThrow();
+    // The spawn error arrives later; it must not become an uncaught error.
+    await new Promise((r) => setTimeout(r, 50));
+  });
+
+  it('is what the background office uses for the daily notice', () => {
+    const office = readFileSync(join(__dirname, '../src/cli/office.ts'), 'utf8');
+    expect(office).toMatch(/run: runDetached/);
+    expect(office).not.toMatch(/execFileSync|spawnSync/);
   });
 });
