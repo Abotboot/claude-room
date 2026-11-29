@@ -35,31 +35,53 @@ export const greenhouse: WorldRecipe = {
 Every part is optional; anything missing uses the default (`web/src/worlds/defaults.ts`).
 Colours are `"#rrggbb"` or a palette name.
 
-| Part       | Settings                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| `wall`     | `pattern` (`panels`, `planks`, `logs`, `brick`, `neon-grid`, `plain`), `base`, `accent`, `trim` (skirting)        |
-| `floor`    | `pattern` (`tiles`, `wood`, `carpet`, `grid`, `metal`), `base`, `accent`                                          |
-| `window`   | `outside` (`city`, `stars-planet`, `forest-snow`, `rain-neon`), `frame`, `sky` per time of day: `[top, bottom]`   |
-| `desks`    | `top`, `front`                                                                                                    |
-| `chairs`   | `seat`, `frame`                                                                                                   |
-| `monitors` | `frame` (the screens themselves are drawn live)                                                                   |
-| `plants`   | `pot`, `leaf`                                                                                                     |
-| `lamps`    | `pole`, `shade`, `glow`                                                                                           |
-| `shelves`  | `wood`, `books` (a list of colours)                                                                               |
-| `board`    | `frame` (the notes are drawn live)                                                                                |
-| `rug`      | `pattern` (`plain`, `stripes`, `diamonds`), `base`, `accent`                                                      |
-| `door`     | `wood`, `handle`                                                                                                  |
-| `clock`    | `face`, `rim`                                                                                                     |
-| `machines` | `body`, `light` (coffee machine, server rack, terminal, radiator)                                                 |
-| `sofa`     | `base`, `cushion`                                                                                                 |
-| `extras`   | any of `blinking-lights`, `steam`, `floating-screens`, `fireplace-glow` (drawn and animated by code)              |
-| `lighting` | per `morning`, `day`, `evening`, `night`: `ambient` colour, `ambientStrength`, `lampGlow`, `windowLight` (0 to 1) |
-| `people`   | `shirts`: the shirt colours people get, one per project (the character editor still wins)                         |
+| Part       | Settings                                                                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wall`     | `pattern` (`panels`, `planks`, `logs`, `brick`, `neon-grid`, `plain`), `base`, `accent`, `trim` (skirting)                                                                            |
+| `floor`    | `pattern` (`tiles`, `wood`, `carpet`, `grid`, `metal`), `base`, `accent`                                                                                                              |
+| `window`   | `outside` (`city`, `stars-planet`, `forest-snow`, `rain-neon`), `frame`, `sky` per time of day: `[top, bottom]`                                                                       |
+| `desks`    | `top`, `front`                                                                                                                                                                        |
+| `chairs`   | `seat`, `frame`                                                                                                                                                                       |
+| `monitors` | `frame` (the screens themselves are drawn live)                                                                                                                                       |
+| `plants`   | `pot`, `leaf`                                                                                                                                                                         |
+| `lamps`    | `pole`, `shade`, `glow`                                                                                                                                                               |
+| `shelves`  | `wood`, `books` (a list of colours)                                                                                                                                                   |
+| `board`    | `frame` (the notes are drawn live)                                                                                                                                                    |
+| `rug`      | `pattern` (`plain`, `stripes`, `diamonds`), `base`, `accent`                                                                                                                          |
+| `door`     | `wood`, `handle`                                                                                                                                                                      |
+| `clock`    | `face`, `rim`                                                                                                                                                                         |
+| `machines` | `body`, `light` (coffee machine, server rack, terminal, radiator)                                                                                                                     |
+| `sofa`     | `base`, `cushion`                                                                                                                                                                     |
+| `extras`   | any of `blinking-lights`, `steam`, `floating-screens`, `fireplace-glow` (drawn and animated by code)                                                                                  |
+| `lighting` | per `morning`, `day`, `evening`, `night`: `ambient` colour, `ambientStrength`, `lampGlow`, `windowLight` (0 to 1)                                                                     |
+| `people`   | `shirts` (one per project; the character editor still wins), and drawn people: `skins`, `hairColours`, `hairStyles`, `bottoms`, `pattern`, `gear`, `accents`, `helperTop` (see below) |
 
 `checkRecipe()` in `web/src/worlds/validate.ts` checks a recipe and never throws: each mistake
 becomes a plain note (for example `wall.pattern: "wallpaper" is not one of panels, planks, …;
 using panels.`) and that value falls back to its default, so a half-written world still draws.
 `tests/worlds-recipe.test.ts` checks every shipped recipe has no notes.
+
+### Drawn people
+
+A `people` part with anything besides `shirts` draws the world's own people
+(`web/src/worlds/draw-people.ts`). Each person is the painted Classic sheet re-drawn by code,
+so every animation, pose and hat lines up exactly as before:
+
+- `skins`, `hairColours`, `bottoms` (trousers), `accents`: lists of colours. Each agent picks
+  one of each by a stable hash of its id, so the same agent always looks the same.
+- `hairStyles`: any of `short`, `buzz`, `bun`, `long`, also picked per agent.
+- `pattern`: the shirt print, `plain`, `stripes`, `check` or `zip`. The shirt colour itself
+  stays the project colour (tinted live), so the character editor still works.
+- `gear`: `helmet` (a glass helmet, a see-through visor in the accent colour and a collar),
+  `winter` (a beanie with a bobble and a scarf in the accent colour), `neon` (a solid glowing
+  visor and glowing jacket trim) or `none`.
+- `helperTop`: the shirt colour of helpers (subagents).
+
+Missing fields come from `DEFAULT_FIGURES` in `defaults.ts`. A world with no `people` part, or
+one with only `shirts`, keeps the painted Classic people. Model hats are drawn on top as usual.
+Visitors and the courier are not drawn per world: they keep their painted Classic sprites in
+every world. Each look is drawn once into a texture (`web/src/worlds/people-sheets.ts`) and
+kept until the world changes; Classic always uses the painted sheets untouched.
 
 What drawn worlds leave out: seasons, holidays, upgrades, wall posters, the employee of the
 month and desk clutter are Classic-only kit layers, so they show in Classic only. The rug,
@@ -199,7 +221,8 @@ The floor everywhere else must look walkable: people walk on a 15 px grid over i
 ## Sprites (shared, not per theme)
 
 People, hats, couriers and visitors live in `web/public/assets/sprites/` (32 × 48 frames,
-192 px wide sheets). They are shared by every theme. A theme does not need new sprites, but
+192 px wide sheets). They are shared by every painted theme (a drawn world can re-draw its
+people from them, see "Drawn people" above). A theme does not need new sprites, but
 its floor and furniture colours should keep them readable: avoid large areas of the shirt
 colours (`SHIRTS` in `web/src/scene/palette.ts`) right where people stand.
 

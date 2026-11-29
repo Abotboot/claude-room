@@ -256,8 +256,9 @@ The **Look** part of the settings panel has these choices, remembered in this br
 - **Office world** swaps the whole room: **Classic** (the painted office, the default),
   **Snowy cabin**, **Space station** or **Neon loft**. The drawn worlds put every desk, monitor
   and item in the same place, so people, bubbles, item cards and approvals work the same. Their
-  people get the world's shirt colours. Seasons, holidays, posters and upgrades show in Classic
-  only. Add `?world=cabin` to the address to try one without saving it.
+  people are drawn to match: their own skin, hair and clothes per agent, and the world's gear
+  (space helmets, winter beanies and scarves, neon visors). Seasons, holidays, posters and
+  upgrades show in Classic only. Add `?world=cabin` to the address to try one without saving it.
 
 - **Page theme** colours the sidebar, cards, the conversation drawer, settings and the bottom
   bar: **Cream** (the original look, the default), **Dark** or **High contrast** (black, white
