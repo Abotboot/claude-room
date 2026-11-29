@@ -82,6 +82,7 @@ const PLANT_VALUES = new Set<string>(['default', 'fern', 'cactus', 'monstera']);
 export class OfficeItems {
   private readonly card: ItemCard;
   private current: Hotspot | null = null;
+  private listed: readonly Hotspot[] = [];
   /** Today as fetched: names are hidden only when a card is built, so the cache never leaks. */
   private today: { at: number; value: DaySummary | string } | null = null;
   private todayLoading = false;
@@ -111,8 +112,14 @@ export class OfficeItems {
     return this.current?.id ?? null;
   }
 
+  /** One entry per item, as the Items menu lists them (the command palette offers these). */
+  get list(): readonly Hotspot[] {
+    return this.listed;
+  }
+
   setSpots(spots: readonly Hotspot[]): void {
-    this.menu?.render(menuItems(spots));
+    this.listed = menuItems(spots);
+    this.menu?.render(this.listed);
     // An item that left the room closes its card; taking the posters down keeps their picker
     // open, so they can go straight back up.
     const gone = this.current && !spots.some((s) => s.id === this.current?.id);

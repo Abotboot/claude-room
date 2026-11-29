@@ -74,6 +74,7 @@ import {
   saveStuckAlerts,
 } from './ui/local-prefs';
 import { mountGithub } from './ui/mountGithub';
+import { mountPalette } from './ui/mountPalette';
 import { scrollBehavior } from './ui/motion';
 import { OptInsSection } from './ui/OptInsSection';
 import { showWelcome, welcomeSeen } from './ui/Welcome';
@@ -530,6 +531,17 @@ async function boot(): Promise<void> {
     const items = mounted.items;
     window.setInterval(() => items.refresh(), 5_000);
   }
+
+  // Ctrl+K / Cmd+K and "?": not on the wall display or the stream overlay (no controls there).
+  if (!view.overlay && !view.kiosk)
+    mountPalette({
+      agents: () => (latest ? Object.values(latest.agents) : []),
+      monitor: pick,
+      conversation: talkFor,
+      items: () => mounted?.items.list ?? [],
+      openItem: (spot) => mounted?.items.open(spot),
+      controls: !phone.phone,
+    });
 
   const handlers: FeedHandlers = {
     onState: (s) => {

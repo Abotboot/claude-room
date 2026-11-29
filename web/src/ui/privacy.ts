@@ -1,3 +1,4 @@
+import { isTyping } from './typing';
 import { isPrivacyKey } from './viewMode';
 
 const KEY = 'claude-room.privacy';
@@ -17,10 +18,6 @@ function save(on: boolean): void {
     // Remembering the choice is optional.
   }
 }
-
-const isTyping = (t: EventTarget | null): boolean =>
-  t instanceof HTMLElement &&
-  (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
 
 /**
  * Wire the Privacy button and the P key; calls apply() now and on every change.
