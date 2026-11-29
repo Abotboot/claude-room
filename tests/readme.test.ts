@@ -52,6 +52,7 @@ describe('README', () => {
       'Privacy & safety',
       'Uninstall',
       'FAQ and troubleshooting',
+      'Troubleshooting',
       'Development',
       'Credits',
     ]) {
@@ -98,6 +99,37 @@ describe('README', () => {
     const tapSeconds = ms('ASK_TAP_MS') / 1000;
     const sleepMinutes = ms('ASK_SLEEP_MS') / 60_000;
     expect(README).toContain(`${tapSeconds} seconds, then ${sleepMinutes} minutes`);
+  });
+
+  it('troubleshooting covers the real failure cases, each with its fix', () => {
+    const section = README.split('\n## Troubleshooting\n')[1]?.split('\n## ')[0] ?? '';
+    const cases: Record<string, string[]> = {
+      'Hooks not firing': ['npx claude-room install', 'Hooks installed (none)'],
+      'Port busy': ['CLAUDE_ROOM_PORT=4778', 'npx claude-room --port 4778'],
+      'Nobody walks in': ['The hooks send events to port', '**All**'],
+      'Messages not listening': ['--messages-from-screen', 'server.json is missing'],
+      'gh not logged in': ['gh auth login', 'gh auth refresh -s notifications'],
+      'Phone view not loading': ['npx claude-room --lan', 'same Wi-Fi'],
+    };
+    for (const [title, fixes] of Object.entries(cases)) {
+      const body = section.split(`\n### ${title}\n`)[1]?.split('\n### ')[0] ?? '';
+      expect(body, title).not.toBe('');
+      for (const fix of fixes) expect(body, `${title}: ${fix}`).toContain(fix);
+    }
+  });
+
+  it('troubleshooting quotes what the doctor and the GitHub card really say', () => {
+    const doctor = readFileSync(join(ROOT, 'src/cli/doctor-checks.ts'), 'utf8');
+    const errors = readFileSync(join(ROOT, 'src/server/github/errors.ts'), 'utf8');
+    const composer = readFileSync(join(ROOT, 'web/src/ui/MessageComposer.ts'), 'utf8');
+    for (const quote of [
+      'Hooks installed (none)',
+      'server.json is missing, so the opt-in hooks stay silent',
+      'Messages from the screen: the hook was changed by hand',
+    ])
+      expect(doctor, quote).toContain(quote);
+    expect(errors).toContain('The GitHub CLI is not logged in. Run: gh auth login');
+    expect(composer).toContain('Not listening right now');
   });
 
   it('quick start is one command', () => {

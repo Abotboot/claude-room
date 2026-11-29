@@ -105,6 +105,8 @@ who is in the room, the boss queue, the agent's todo list and a live activity lo
 One room per project. Tabs over the office switch between **All** and each project; the
 **Rooms** cards in the sidebar show how many agents each has and who is waiting.
 
+<p align="center"><img src="docs/screenshots/office-live.png" alt="Two projects in one office: an agent editing, one running tests, one searching the web and one waiting at the boss desk" width="720"></p>
+
 ### Boss queue
 
 Up to three spots in front of the BOSS desk, then a list in the sidebar. The card shows who
@@ -157,6 +159,8 @@ The stream overlay has no item cards. Click areas follow the office look: move a
 a new plant and its card moves with it. Characters always win the click (the monitor), and
 desks keep their zoom.
 
+<p align="center"><img src="docs/screenshots/item-card.png" alt="The whiteboard card: one agent's tasks in To do, Doing and Done" width="720"></p>
+
 ### Conversation
 
 The **Conversation** button (in the monitor, the desk card and the task list) opens a drawer
@@ -164,6 +168,8 @@ with what you asked the agent, what it answered and every tool it ran, with ✓ 
 each ended. It is read live from the session transcript, with secrets masked and long
 messages cut. Thinking and tool output stay in the transcript. It works on this computer
 only: phones never get it, and privacy mode closes it.
+
+<p align="center"><img src="docs/screenshots/conversation.png" alt="The conversation drawer: the question, a formatted answer with a heading, code and a list, a failed test step, and the message box at the bottom" width="720"></p>
 
 ### Energy, cost and hats
 
@@ -257,6 +263,8 @@ The **Look** part of the settings panel has two choices, remembered in this brow
 Want to draw a whole new office (a cabin, a space station)? [docs/theme-kit.md](docs/theme-kit.md)
 lists every layer, file name, size and position the art needs.
 
+<p align="center"><img src="docs/screenshots/theme-dark.png" alt="The Dark page theme with the Neon night office colours, the settings panel open on Look" width="720"></p>
+
 ### Command palette and shortcuts
 
 Press **Ctrl+K** (**Cmd+K** on a Mac) for the command palette: type a few letters to find an
@@ -266,6 +274,8 @@ Enter runs, Esc closes and puts focus back where it was. Press **?** for the lis
 shortcuts. Neither key does anything while you type in a text field. The palette offers only
 what the page shows: privacy mode keeps conversations out, phones get agents and items only,
 and the kiosk and stream overlay have no palette.
+
+<p align="center"><img src="docs/screenshots/palette.png" alt="The command palette filtered to shop: watch an agent or open its conversation" width="720"></p>
 
 ### Privacy, kiosk and stream overlay
 
@@ -373,6 +383,8 @@ and run `gh auth login` first. If `gh` is missing or not logged in, or GitHub re
 (`gh auth refresh -s notifications`). Restart Claude Room after turning it on or off.
 `npx claude-room doctor` shows whether it is on.
 
+<p align="center"><img src="docs/screenshots/github.png" alt="The GitHub rack card: your pull requests with their checks and one waiting for your review" width="720"></p>
+
 ## Screenshots
 
 |                                                                                                                                                |                                                                                                                               |
@@ -388,7 +400,8 @@ and run `gh auth login` first. If `gh` is missing or not logged in, or GitHub re
 
 <p align="center"><img src="docs/screenshots/phone.png" alt="Phone view: agents and the boss queue first, the office below" width="260"><br>Phone view</p>
 
-Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#development)).
+Regenerate them, and the ones in Features, with `pnpm build && pnpm screenshots` (see
+[Development](#development)).
 
 ## Privacy & safety
 
@@ -598,12 +611,7 @@ npx claude-room doctor
 office coming back, at once when you switch back to the tab) and shows the room again without
 a reload. The hooks never wait for the office: with it stopped they exit at once, silently.
 
-**The office is empty.** Hooks are read when a Claude Code session starts, so restart the
-sessions that were already running. Then run `npx claude-room doctor`.
-
-**Port 4777 is busy.** Use another port and tell the hooks about it:
-`CLAUDE_ROOM_PORT=4778 npx claude-room --port 4778` (export `CLAUDE_ROOM_PORT` in your shell
-profile so Claude Code sees it too).
+Something specific not working? See [Troubleshooting](#troubleshooting) below.
 
 **Does it slow Claude down?** No. The hook sends one small local request with a one-second
 limit and never waits for the page.
@@ -621,6 +629,98 @@ acceleration in your browser.
 **Where are my settings kept?** In `~/.claude-room` (or `$CLAUDE_ROOM_HOME`). Claude Code's own
 folder is `~/.claude` (or `$CLAUDE_CONFIG_DIR`).
 
+## Troubleshooting
+
+Each case below is a real way things go wrong, with the exact fix. When in doubt, run
+`npx claude-room doctor` first: it spots most of them.
+
+### Hooks not firing
+
+Claude Code works, but nothing reaches the office (the activity log stays empty).
+
+- **Sessions started before the install.** Claude Code reads hooks when a session starts.
+  Quit the running sessions and start them again.
+- **No hooks, or the hook script is gone.** The doctor says `Hooks installed (none)` or
+  `Hook emitter missing`. Fix: `npx claude-room install`.
+- **A settings file is broken.** The doctor says `… is not valid JSON`. Fix the JSON in that
+  file (or restore the backup next to it), then run `npx claude-room install` again.
+- **Another Claude folder.** If you run Claude Code with `CLAUDE_CONFIG_DIR` set, run the
+  install with the same `CLAUDE_CONFIG_DIR`, so the hooks land in the settings Claude reads.
+- **Every event shows twice.** The doctor says `Hooks installed twice (settings and plugin)`.
+  Fix: `npx claude-room uninstall` (the plugin keeps working).
+
+### Port busy
+
+`npx claude-room` stops with `Port 4777 is busy`, or the doctor says
+`Port 4777 is used by another program, not Claude Room`. Start on a free port and tell the
+hooks about it, in the shell where you run Claude Code too:
+
+```bash
+export CLAUDE_ROOM_PORT=4778        # put this in your shell profile
+npx claude-room --port 4778
+```
+
+If it says `Claude Room is already running`, the office is open already: use that tab, or stop
+the other one (Ctrl+C in its terminal) first.
+
+### Nobody walks in
+
+The office runs, the hooks are installed, but the room stays empty.
+
+- **The hooks send to another port.** The doctor says
+  `The hooks send events to port 4777, but the office is on port 4778`. Use one port: set
+  `CLAUDE_ROOM_PORT` to the office's port where you run Claude Code, or start the office on the
+  hooks' port with `npx claude-room --port 4777`.
+- **A room tab is picked.** The tabs over the office show one project at a time. Click
+  **All**.
+- **The page is offline.** The status next to the title says so. Leave it open: it reconnects
+  by itself once the office is back.
+- **The session is older than the office.** Agents walk in at their next step. Send the session
+  a new prompt, or restart it.
+
+### Messages not listening
+
+The message box says `Not listening right now`, or there is no message box at all.
+
+- **No message box.** Messages from the screen are off. Fix:
+  `npx claude-room install --messages-from-screen`, then restart the office and your Claude Code
+  sessions.
+- **Turned on, but nothing is delivered.** The office and the sessions must be started after
+  turning it on. The doctor says `server.json is missing, so the opt-in hooks stay silent` when
+  the office is older: stop it (Ctrl+C) and run `npx claude-room` again, then restart the
+  sessions.
+- **The agent was idle for over an hour.** An idle agent listens for one hour after its last
+  step. A message still waits for its next step: type in its terminal to wake it.
+- **The hook was edited by hand.** The doctor says
+  `Messages from the screen: the hook was changed by hand`. Fix:
+  `npx claude-room install --messages-from-screen`.
+
+### gh not logged in
+
+The GitHub rack stays dim and its card says what is wrong:
+
+- `The GitHub CLI (gh) is not installed.` Install it from [cli.github.com](https://cli.github.com),
+  then run `gh auth login`.
+- `The GitHub CLI is not logged in. Run: gh auth login`. Run `gh auth login`. If GitHub refuses
+  the login later (revoked or expired), run `gh auth login` again.
+- **No unread count on the mail tray.** gh needs the notifications scope:
+  `gh auth refresh -s notifications`.
+- **The rack says GitHub in the office is off.** Run `npx claude-room install --github`, then
+  restart the office.
+
+### Phone view not loading
+
+- **The link worked once, then not again.** The link works for one phone, once. Every other
+  device sees `scan the QR code shown in the terminal`. Stop the office and start it again with
+  `npx claude-room --lan` for a new link.
+- **It worked yesterday.** A phone stays in for 12 hours. Start again with
+  `npx claude-room --lan` for a new link.
+- **The phone cannot reach the address.** The phone and the computer must be on the same Wi-Fi
+  (guest networks often keep devices apart). If the terminal says
+  `Connect to a network and restart with --lan`, the computer had no network address at start.
+- **`Stop it first to start again with the phone view`.** An office without `--lan` is
+  already running: stop it (Ctrl+C), then run `npx claude-room --lan`.
+
 ## Development
 
 ```bash
@@ -630,6 +730,7 @@ pnpm lint && pnpm typecheck && pnpm test
 pnpm coverage                 # unit tests with coverage (80% minimum)
 pnpm e2e                      # Playwright, on port 4799 with throwaway home folders
 pnpm screenshots              # refresh docs/screenshots (needs pnpm build first)
+pnpm demo-gif                 # re-record docs/demo.gif (needs pnpm build first and ffmpeg)
 ```
 
 - `src/shared`: pure logic (hook payload to room event, labels, the reducer with the boss
@@ -646,7 +747,10 @@ every minute, then whether each one levelled off. Options: --minutes, --port, --
 
 `pnpm screenshots` starts its own server on port 4801 with temporary `CLAUDE_ROOM_HOME` and
 `CLAUDE_CONFIG_DIR` folders and drives the `?demo` office, so it never touches your real
-settings or a running office.
+settings or a running office. Then `scripts/shots` starts a second office in the test process
+with made-up agents, a made-up transcript and a fake GitHub (no `gh`, no network) for the
+feature screenshots, and `scripts/png-optimize.mjs` shrinks every PNG without changing a pixel.
+Set `SHOTS_PORT` to use another spare port; `pnpm demo-gif` uses it too.
 
 ## Credits
 
