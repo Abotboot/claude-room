@@ -20,6 +20,8 @@ export interface AgentMeta {
   readonly usage: AgentUsage | null;
   /** null: the transcript has no list yet. [] means the agent really cleared it. */
   readonly todos: readonly TodoItem[] | null;
+  /** The agent's latest short text ("what it's thinking"), or null. */
+  readonly thought?: string | null;
 }
 
 interface Task extends TodoItem {
@@ -35,6 +37,7 @@ export interface TranscriptAcc {
   readonly todos: readonly TodoItem[];
   /** Whether a TodoWrite was seen, so an empty list means "cleared", not "none yet". */
   readonly todosSeen: boolean;
+  readonly thought: string | null;
   readonly tasks: readonly Task[];
   readonly nextTaskId: number;
   /** Which list the agent used most recently. */
@@ -57,6 +60,7 @@ export const emptyTranscript = (): TranscriptAcc => ({
   last: null,
   todos: [],
   todosSeen: false,
+  thought: null,
   tasks: [],
   nextTaskId: 1,
   source: 'todos',
@@ -91,7 +95,11 @@ export function applyTranscriptLine(
   info: TranscriptLineInfo | null,
 ): TranscriptAcc {
   if (!info) return acc;
-  const base: TranscriptAcc = { ...withUsage(acc, info), model: info.model ?? acc.model };
+  const base: TranscriptAcc = {
+    ...withUsage(acc, info),
+    model: info.model ?? acc.model,
+    thought: info.thought ?? acc.thought,
+  };
   const withTodos: TranscriptAcc = info.todos
     ? { ...base, todos: info.todos, todosSeen: true, source: 'todos' }
     : base;
@@ -112,5 +120,5 @@ export function metaOf(acc: TranscriptAcc): AgentMeta {
       : acc.todosSeen
         ? acc.todos
         : null;
-  return { model: acc.model, usage, todos };
+  return { model: acc.model, usage, todos, thought: acc.thought };
 }

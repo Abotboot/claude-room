@@ -170,6 +170,11 @@ export class Sidebar {
           m.title = PRICE_NOTE;
           text.append(m);
         }
+        if (a.thought) {
+          const t = el('span', 'thought', `“${a.thought}”`);
+          t.title = a.thought;
+          text.append(t);
+        }
         li.append(dot, text);
         li.tabIndex = 0;
         li.setAttribute('role', 'button');

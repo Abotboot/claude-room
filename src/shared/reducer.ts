@@ -71,6 +71,7 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     toolCount: 0,
     detail: null,
     watch: freshWatch(e.at),
+    thought: null,
     stuck: null,
     model: isSub ? null : e.model,
     usage: null,
@@ -187,9 +188,17 @@ export function applyMeta(state: RoomState, sessionId: string, meta: AgentMeta):
   // Hook events keep the list live; a transcript with no list yet (null) never wipes it,
   // but a list the agent really emptied clears the board.
   const todos = meta.todos === null ? agent.todos : todosFromMeta(meta.todos);
-  const next: Agent = { ...agent, model: meta.model ?? agent.model, usage: meta.usage, todos };
+  const thought = meta.thought === undefined ? agent.thought : meta.thought;
+  const next: Agent = {
+    ...agent,
+    model: meta.model ?? agent.model,
+    usage: meta.usage,
+    todos,
+    thought,
+  };
   const same =
     agent.model === next.model &&
+    agent.thought === next.thought &&
     sameJson(agent.usage, next.usage) &&
     sameJson(agent.todos, next.todos);
   return same ? state : withAgent(state, next);

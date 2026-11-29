@@ -27,6 +27,7 @@ describe('parseTranscriptLine', () => {
       usage: { input: 3, output: 7, cacheRead: 11, cacheWrite: 13 },
       todos: null,
       taskOps: [],
+      thought: 'hello',
     });
   });
 

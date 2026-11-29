@@ -37,6 +37,8 @@ export interface Agent {
   readonly watch: Watch;
   /** Why the agent looks stuck right now, or null. */
   readonly stuck: Stuck | null;
+  /** The agent's latest short text from its transcript (never stored in the event history). */
+  readonly thought: string | null;
   readonly model: string | null;
   readonly usage: AgentUsage | null;
   /** The agent's own task list (TodoWrite / Task tools, hooks or transcript), newest version. */

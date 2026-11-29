@@ -41,6 +41,7 @@ const agent = (id: string, status: AgentStatus): Agent => ({
   effect: null,
   watch: freshWatch(0),
   stuck: null,
+  thought: null,
 });
 
 const room = (agents: Agent[], bossQueue: string[] = []): RoomState => ({

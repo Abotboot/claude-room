@@ -102,6 +102,7 @@ const agent = (id: string, model: string | null, output: number | null): Agent =
   effect: null,
   watch: freshWatch(0),
   stuck: null,
+  thought: null,
 });
 
 describe('costsOf', () => {

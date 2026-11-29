@@ -37,6 +37,7 @@ const agent = (id: string, over: Partial<Agent> = {}): Agent => ({
   effect: null,
   watch: freshWatch(0),
   stuck: null,
+  thought: null,
   ...over,
 });
 

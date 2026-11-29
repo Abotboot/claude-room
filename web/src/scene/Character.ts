@@ -65,6 +65,8 @@ export class Character extends Container {
   /** "62% context left", shown above the energy bar while the pointer is on the character. */
   private readonly energyTip: Text;
   private hovering = false;
+  /** The hover bubble shows a thought: the context label would sit under it, so it hides. */
+  private showingThought = false;
   /** "stuck?" over the head while the stuck detector flags this agent. */
   private readonly stuckTag = new Text({
     text: 'stuck?',
@@ -240,8 +242,15 @@ export class Character extends Container {
           : agent.status === 'done'
             ? 'done'
             : 'normal';
-    const text = agent.status === 'asking' ? agent.question : (agent.activity?.label ?? null);
-    this.bubble.show(name, text, style);
+    // Hovering shows what the agent is thinking (its latest message), when there is one.
+    const thinking = this.hovering && agent.status !== 'asking' && agent.thought;
+    const text = thinking
+      ? `“${agent.thought}”`
+      : agent.status === 'asking'
+        ? agent.question
+        : (agent.activity?.label ?? null);
+    this.showingThought = !!thinking;
+    this.bubble.show(name, text, style, !!thinking);
     this.nameTag.visible = false;
   }
 
@@ -368,6 +377,7 @@ export class Character extends Container {
 
   private setHovering(on: boolean): void {
     this.hovering = on;
+    this.refreshText();
     this.drawEnergy();
   }
 
@@ -376,7 +386,8 @@ export class Character extends Container {
     const label = contextLabel(left);
     const tip = label === null ? null : pixelText(label);
     if (tip && this.energyTip.text !== tip) this.energyTip.text = tip;
-    this.energyTip.visible = this.hovering && this.showEnergy && tip !== null;
+    this.energyTip.visible =
+      this.hovering && this.showEnergy && tip !== null && !this.showingThought;
     const g = this.energy.clear();
     g.visible = this.showEnergy && left !== null;
     if (!g.visible || left === null) return;

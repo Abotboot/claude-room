@@ -17,6 +17,9 @@ const BUTTON_W = 52;
 const BUTTONS_W = BUTTON_W * 2 + 8;
 const BUTTON_ROW = 26;
 const DETAIL_ROW = 16;
+/** Thoughts wrap at this width so the bubble stays readable. */
+const WRAP_WIDTH = 260;
+
 const ACCENT: Record<BubbleStyle, number> = {
   normal: C.ink,
   ask: C.ask,
@@ -93,12 +96,15 @@ export class Bubble extends Container {
     this.show(...this.last);
   }
 
-  show(name: string, text: string | null, style: BubbleStyle): void {
+  /** `wrap`: long text (a thought) wraps onto several lines instead of one wide line. */
+  show(name: string, text: string | null, style: BubbleStyle, wrap = false): void {
     this.last = [name, text, style];
     const withButtons = style === 'ask' && this.action !== null && this.preview !== '';
-    const key = `${name}|${text ?? ''}|${style}|${withButtons}|${this.preview}`;
+    const key = `${name}|${text ?? ''}|${style}|${withButtons}|${this.preview}|${wrap}`;
     if (key === this.key) return;
     this.key = key;
+    this.bodyText.style.wordWrap = wrap;
+    this.bodyText.style.wordWrapWidth = WRAP_WIDTH;
     this.badge.visible = style === 'ask';
     this.nameText.text = pixelText(style === 'ask' ? `${name} asks` : name);
     this.bodyText.text = pixelText(text ?? '');
@@ -110,7 +116,9 @@ export class Bubble extends Container {
     const extraW = withButtons ? Math.max(BUTTONS_W, this.detailText.width) : 0;
     const w = Math.ceil(Math.max(textW, extraW)) + padX * 2;
     const extraH = withButtons ? BUTTON_ROW + DETAIL_ROW : 0;
-    const h = (text ? 38 : 22) + extraH;
+    // One line of text is 16px; wrapped thoughts grow the card to fit every line.
+    const bodyH = text ? Math.max(16, Math.ceil(this.bodyText.height)) : 0;
+    const h = (text ? 22 + bodyH : 22) + extraH;
     const top = -h - 12;
     this.cardW = w;
     this.nameText.position.set(padX, top + 4);

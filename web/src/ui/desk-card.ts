@@ -17,6 +17,8 @@ export interface DeskCard {
   readonly doing: string;
   /** Why the stuck detector flags this agent, or null. */
   readonly stuck: string | null;
+  /** The agent's latest short message, or null. */
+  readonly thought: string | null;
   readonly screen: Screen;
   readonly todos: readonly Todo[];
   readonly recent: readonly { readonly at: number; readonly text: string }[];
@@ -51,6 +53,7 @@ export function deskCard(
       meta: '',
       doing: 'Nobody works here right now.',
       stuck: null,
+      thought: null,
       screen: monitorScreen({ detail: null }, isPrivate),
       todos: [],
       recent: [],
@@ -67,6 +70,7 @@ export function deskCard(
     meta: metaText(agent),
     doing: agent.activity?.label ?? STATUS_TEXT[agent.status],
     stuck: agent.stuck ? `Looks stuck: ${agent.stuck.text}` : null,
+    thought: agent.thought,
     screen: monitorScreen(agent, isPrivate),
     todos: agent.todos,
     recent,

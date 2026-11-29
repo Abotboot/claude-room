@@ -1204,3 +1204,20 @@ body.overlay .desk-view {
   background: rgba(217, 164, 65, 0.15);
   font-size: 12px;
 }
+
+.desk-thought {
+  margin: -4px 0 8px;
+  color: #5a4232;
+  font-style: italic;
+  font-size: 12px;
+}
+.room .thought {
+  display: block;
+  color: var(--muted);
+  font-style: italic;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
