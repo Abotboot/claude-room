@@ -18,14 +18,6 @@ import { FramePacer } from './scene/FramePacer';
 import { Office } from './scene/Office';
 import { Whiteboard } from './scene/Whiteboard';
 import { C } from './scene/palette';
-import {
-  ALL_ROOMS,
-  resolveRoom,
-  roomMembers,
-  roomSummaries,
-  roomView,
-  type RoomView,
-} from './scene/rooms';
 import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
 import { CanvasRecorder } from './stats/Recorder';
@@ -43,12 +35,10 @@ import { resumeCommand } from '../../src/shared/resume';
 import { RoomDecor } from './scene/RoomDecor';
 import { Rain } from './scene/Rain';
 import { Visitors } from './scene/Visitors';
-import { NewspaperProp } from './scene/NewspaperProp';
-import { NewspaperDialog } from './ui/NewspaperDialog';
+import { mountNewspaper } from './ui/mountNewspaper';
 import { LAYOUT, walkableGrid } from './scene/layout';
 import { konamiStep } from './scene/rare';
-import { cameraFor, deskRect, stepCamera, type Camera } from './scene/camera';
-import { countNodes } from './scene/scene-size';
+import { CameraRig } from './scene/CameraRig';
 import { collectStaleTextKeys } from './scene/text-gc';
 import { deskCard } from './ui/desk-card';
 import { DeskView } from './ui/DeskView';
@@ -58,15 +48,16 @@ import { OfficeSettings } from './ui/OfficeSettings';
 import { HOLIDAYS, clutterFor } from './scene/office-look';
 import { AchievementTracker } from './ui/AchievementTracker';
 import { emptyProgress } from '../../src/shared/achievements';
-import { loadRoom, saveRoom } from './ui/room-choice';
-import { RoomPicker } from './ui/rooms';
+import { createRooms } from './ui/room-feed';
+import { exposeTestHook } from './test-hook';
+import { bindSwitch } from './ui/switches';
 import { SettingsPanel } from './ui/settings';
 import { Sidebar } from './ui/sidebar';
 import { Selection, taskAgent, wallAgent } from './ui/selection';
 import { bindSoundControls } from './ui/soundControls';
 import { TasksPanel } from './ui/tasks';
 import { ConversationPanel } from './ui/ConversationPanel';
-import { EmployeePortrait } from './scene/EmployeePortrait';
+import { mountPortrait } from './ui/mountPortrait';
 import { bindThemeButtons, loadChoice, resolveTheme } from './ui/theme';
 import { applySavedPageTheme, bindLookSettings } from './look/PageLook';
 import { MoodFilter } from './look/mood-filter';
@@ -83,7 +74,7 @@ import {
   saveStuckAlerts,
 } from './ui/local-prefs';
 import { mountGithub } from './ui/mountGithub';
-import { prefersReducedMotion, scrollBehavior } from './ui/motion';
+import { scrollBehavior } from './ui/motion';
 
 const LOG_KEEP = 200;
 
@@ -140,59 +131,17 @@ async function boot(): Promise<void> {
   const mood = new MoodFilter(scene);
 
   // The weekly newspaper on the boss desk (not on phones, which have no history, or the overlay).
-  let openPaper: (weeksBack: number) => void = () => {};
-  let paperOpen = () => false;
-  if (!view.overlay && !phone.phone) {
-    const paper = new NewspaperDialog(
-      () => prop.setUnread(false),
-      () => privacy || phone.forcePrivacy || view.kiosk,
-    );
-    const prop = new NewspaperProp(() => void paper.open());
-    prop.setUnread(paper.unread());
-    openPaper = (weeksBack) => void paper.open(weeksBack);
-    paperOpen = () => paper.isOpen;
-    scene.addChildAt(prop, scene.getChildIndex(actors));
-    setInterval(() => prop.setUnread(paper.unread()), 60 * 60_000);
-  }
+  const paper =
+    view.overlay || phone.phone
+      ? null
+      : mountNewspaper(scene, actors, () => privacy || phone.forcePrivacy || view.kiosk);
 
   // GitHub in the office: the rack and mail tray (never in the stream overlay).
   const github = view.overlay ? null : mountGithub(scene, actors);
 
   // Camera: fits the whole office, or glides into one desk (click a desk to zoom in).
-  const NARROW = 900;
-  const DESK_CARD_W = 380;
   let focusDesk: number | null = null;
-  // Worked out only when the window size or the zoomed desk changes.
-  let cachedTarget: { key: string; cam: Camera } | null = null;
-  const cameraTarget = (): Camera => {
-    const key = `${app.screen.width}x${app.screen.height}:${focusDesk}`;
-    if (cachedTarget?.key === key) return cachedTarget.cam;
-    const cam = computeTarget();
-    cachedTarget = { key, cam };
-    return cam;
-  };
-  const computeTarget = (): Camera => {
-    const narrow = app.screen.width < NARROW;
-    const view = {
-      w: app.screen.width,
-      h: narrow && focusDesk !== null ? app.screen.height * 0.5 : app.screen.height,
-    };
-    return cameraFor(
-      view,
-      focusDesk === null ? null : deskRect(focusDesk),
-      narrow ? 0 : DESK_CARD_W,
-    );
-  };
-  let camera = cameraTarget();
-  const applyCamera = (c: Camera) => {
-    world.scale.set(c.scale);
-    world.position.set(Math.round(c.x), Math.round(c.y));
-  };
-  app.renderer.on('resize', () => {
-    camera = cameraTarget();
-    applyCamera(camera);
-  });
-  applyCamera(camera);
+  const camera = new CameraRig(app, world);
 
   // Clicking a character selects it (tasks panel, whiteboard) and opens the monitor zoom
   // with its real code. The monitor reads the state on screen (privacy-filtered, or the
@@ -230,17 +179,14 @@ async function boot(): Promise<void> {
     director.fx.setLive(!inReplay);
     rain.setEnabled(!focus);
     visitors.setEnabled(!focus);
-    const sw = document.getElementById('settings-focus');
-    sw?.setAttribute('aria-pressed', String(focus));
-    if (sw) sw.textContent = focus ? 'On' : 'Off';
   };
   bindFxToggle((on) => {
     fxOn = on;
     applyExtras();
   });
-  document.getElementById('settings-focus')?.addEventListener('click', () => {
-    focus = !focus;
-    saveFocus(focus);
+  bindSwitch('settings-focus', focus, (on) => {
+    focus = on;
+    saveFocus(on);
     applyExtras();
   });
   // The secret: ↑ ↑ ↓ ↓ ← → ← → B A throws an office party.
@@ -353,27 +299,11 @@ async function boot(): Promise<void> {
     if (name === 'party') visitors.call('client', ms);
   };
   // Employee of the month: the busiest project of the last 30 days, framed on the wall.
-  const portrait = view.overlay || phone.phone ? null : new EmployeePortrait(sprites);
-  let employee: string | null = null;
-  const showEmployee = () => portrait?.setLook(employee ? director.projectLook(employee) : null);
-  if (portrait) {
-    scene.addChildAt(portrait, scene.getChildIndex(actors));
-    officeLook.onFrame = (framed) => portrait.setFramed(framed);
-    const pickEmployee = async () => {
-      if (document.hidden) return;
-      try {
-        const res = await fetch('/api/employee');
-        const body: unknown = res.ok ? await res.json() : null;
-        const project = (body as { project?: unknown } | null)?.project;
-        employee = typeof project === 'string' ? project : null;
-      } catch {
-        employee = null; // history is off: the frame stays empty
-      }
-      showEmployee();
-    };
-    window.setTimeout(() => void pickEmployee(), 5_000);
-    window.setInterval(() => void pickEmployee(), 6 * 60 * 60_000);
-  }
+  const portrait =
+    view.overlay || phone.phone
+      ? null
+      : mountPortrait(scene, actors, sprites, (p) => director.projectLook(p));
+  if (portrait) officeLook.onFrame = (framed) => portrait.setFramed(framed);
   let shownTheme: Theme = sprites.firstTheme;
   const setOfficeEmpty = bindThemeButtons((theme) => {
     shownTheme = theme;
@@ -457,6 +387,7 @@ async function boot(): Promise<void> {
   }
   function zoomDesk(desk: number | null): void {
     focusDesk = desk;
+    camera.focus = desk;
     document.body.classList.toggle('desk-zoom', desk !== null);
     // Bubbles are huge at desk zoom and the card says the same thing.
     bubbles.visible = desk === null;
@@ -487,27 +418,13 @@ async function boot(): Promise<void> {
   }, phone.forcePrivacy);
   // Stuck alerts: a toast when an agent starts going in circles (the tag shows regardless).
   let stuckAlerts = loadStuckAlerts();
-  const stuckSwitch = document.getElementById('settings-stuck');
-  const renderStuck = () => {
-    stuckSwitch?.setAttribute('aria-pressed', String(stuckAlerts));
-    if (stuckSwitch) stuckSwitch.textContent = stuckAlerts ? 'On' : 'Off';
-  };
-  renderStuck();
-  stuckSwitch?.addEventListener('click', () => {
-    stuckAlerts = !stuckAlerts;
-    saveStuckAlerts(stuckAlerts);
-    renderStuck();
+  bindSwitch('settings-stuck', stuckAlerts, (on) => {
+    stuckAlerts = on;
+    saveStuckAlerts(on);
   });
-  const hideSwitch = document.getElementById('settings-hide-names');
-  const renderHideNames = () => {
-    hideSwitch?.setAttribute('aria-pressed', String(hideNames));
-    if (hideSwitch) hideSwitch.textContent = hideNames ? 'On' : 'Off';
-  };
-  renderHideNames();
-  hideSwitch?.addEventListener('click', () => {
-    hideNames = !hideNames;
-    saveHideNames(hideNames);
-    renderHideNames();
+  bindSwitch('settings-hide-names', hideNames, (on) => {
+    hideNames = on;
+    saveHideNames(on);
     monitor.refresh();
     showState(shownState);
     sidebar.setLog(viewLog(shownLog));
@@ -547,7 +464,7 @@ async function boot(): Promise<void> {
     if (latest) rooms.show(latest);
     sidebar.setConfig(config);
     settings.setConfig(config);
-    showEmployee();
+    portrait?.show();
   };
   // The demo has no server to save to: changes only apply to this tab.
   const save = demo
@@ -582,7 +499,7 @@ async function boot(): Promise<void> {
         plant: (spot) => officeLook.plantAt(spot),
         picture: () => windowView(app, world, [bubbles, ...(mounted ? [mounted.layer] : [])]),
         // Esc closes the dialog on top (monitor, newspaper, stats) before the card under it.
-        escBlocked: () => monitor.isOpen || paperOpen() || statsPanel.isOpen,
+        escBlocked: () => monitor.isOpen || !!paper?.isOpen || statsPanel.isOpen,
         github: () => github?.view() ?? null,
         githubWhere: phone.phone ? 'phone' : demo ? 'demo' : 'local',
       },
@@ -592,7 +509,7 @@ async function boot(): Promise<void> {
         },
         select: (id) => whiteboard.onOpen(id),
         review: () => sidebar.review(),
-        paper: (weeksBack) => openPaper(weeksBack),
+        paper: (weeksBack) => paper?.open(weeksBack),
         replay: () => void replay.enter(),
         stats: () => void statsPanel.open(),
         setPosters: (on) => officeLook.setPosters(on),
@@ -647,27 +564,35 @@ async function boot(): Promise<void> {
     },
   };
 
-  let testHook: Record<string, unknown> | null = null;
+  // Every frame while something moves, a few a second while the room is calm.
+  const pacer = new FramePacer(
+    app.ticker,
+    host,
+    () =>
+      camera.moving ||
+      director.moving ||
+      visitors.moving ||
+      rain.visible ||
+      whiteboard.moving ||
+      replay.playing ||
+      recorder.recording,
+  );
+  app.renderer.on('resize', () => pacer.poke());
   if (params.has('test')) {
-    // Read-only hook for the end-to-end tests; exposes positions and frame timing only.
-    let frames = 0;
-    app.ticker.add(() => void frames++);
-    testHook = {
-      chars: () => director.snapshot(),
-      frames: () => frames,
-      planes: () => director.planesInFlight,
-      camera: () => ({ ...camera }),
-      layers: () => [...sceneLayers],
-      visitors: () => visitors.present(),
-      item: () => mounted?.items.openId ?? null,
-      selected: () => selection.id,
-      wall: () => whiteboard.owner,
-      mood: () => ({ mood: mood.mood, matrix: mood.matrix }),
-      github: () => github?.snapshot() ?? null,
-      // How many things are on the stage: the soak script watches it for leaks.
-      sceneSize: () => countNodes(app.stage),
-    };
-    Object.assign(window, { __claudeRoom: testHook });
+    exposeTestHook({
+      app,
+      director,
+      camera,
+      pacer,
+      visitors,
+      whiteboard,
+      rain,
+      mood,
+      selection,
+      github,
+      layers: () => sceneLayers,
+      items: () => mounted,
+    });
   }
   // The demo script (and its copy of the reducer) loads only for ?demo.
   if (demo)
@@ -677,41 +602,8 @@ async function boot(): Promise<void> {
   else connectLive(handlers);
   // Phones have no event history (the server keeps it to this computer).
   if (params.has('replay') && !phone.phone) void replay.enter();
-
-  // Every frame while something moves, a few a second while the room is calm.
-  let cameraMoving = false;
-  const pacer = new FramePacer(
-    app.ticker,
-    host,
-    () =>
-      cameraMoving ||
-      director.moving ||
-      visitors.moving ||
-      rain.visible ||
-      whiteboard.moving ||
-      replay.playing ||
-      recorder.recording,
-  );
-  app.renderer.on('resize', () => pacer.poke());
-  if (testHook) {
-    testHook.pace = () => pacer.fps;
-    // What keeps the full frame rate on (for tests and for chasing a busy calm room).
-    testHook.motion = () => ({
-      camera: cameraMoving,
-      people: director.moving,
-      visitors: visitors.moving,
-      rain: rain.visible,
-      board: whiteboard.moving,
-    });
-  }
   app.ticker.add((t) => {
-    const target = cameraTarget();
-    cameraMoving = target !== camera;
-    if (cameraMoving) {
-      // Less motion: the zoom jumps to the desk instead of gliding.
-      camera = prefersReducedMotion() ? target : stepCamera(camera, target, t.deltaMS);
-      applyCamera(camera);
-    }
+    camera.update(t.deltaMS);
     office.update(t.deltaMS);
     rain.update(t.deltaMS);
     if (!view.overlay) visitors.update(t.deltaMS);
@@ -723,52 +615,6 @@ async function boot(): Promise<void> {
     recorder.refresh();
     pacer.frame(t.deltaMS);
   });
-}
-
-/** Keeps the selected room and feeds the scene and sidebar a room-filtered view. */
-function createRooms(
-  director: Director,
-  sidebar: Sidebar,
-  decor: RoomDecor,
-  /** Kiosk and overlay have no room tabs, so they always show the whole office. */
-  allOnly: boolean,
-  onRoomState: (state: RoomState, room: string) => void,
-) {
-  const storage = (): Storage | null => {
-    try {
-      return window.localStorage;
-    } catch {
-      return null;
-    }
-  };
-  const saved = storage();
-  let selected = saved && !allOnly ? loadRoom(saved) : ALL_ROOMS;
-  let last: RoomState | null = null;
-  let view: RoomView | undefined;
-  const show = (state: RoomState): void => {
-    last = state;
-    const room = resolveRoom(state, selected);
-    // A room that emptied falls back to All for good, so it doesn't jump back later.
-    if (Object.keys(state.agents).length > 0) selected = room;
-    if (view && view.room !== room) director.reset();
-    view = roomView(state, room, view);
-    director.sync(view.state, view.guests);
-    if (room === ALL_ROOMS) decor.show(null, 0);
-    else {
-      const look = director.roomLook(room);
-      decor.show(look.name, look.color);
-    }
-    sidebar.setState(state, view);
-    picker.render(roomSummaries(state), room);
-    onRoomState(roomMembers(view), room);
-  };
-  const picker = new RoomPicker((room) => {
-    selected = room;
-    const store = storage();
-    if (store) saveRoom(store, room);
-    if (last) show(last);
-  });
-  return { show };
 }
 
 boot().catch((err: unknown) => {

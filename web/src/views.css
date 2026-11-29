@@ -1,0 +1,344 @@
+/* Special views (kiosk, stream overlay), the hats key, toasts, the mini window and General settings. */
+
+/* ?kiosk=1: canvas only. ?overlay=1: transparent canvas for OBS. */
+body.kiosk .app,
+body.overlay .app {
+  grid-template-columns: 1fr;
+  grid-template-rows: 100vh;
+  height: 100vh;
+}
+body.kiosk .sidebar,
+body.overlay .sidebar,
+body.kiosk .controls,
+body.overlay .controls,
+body.kiosk .replay,
+body.overlay .replay,
+body.kiosk .empty,
+body.overlay .empty,
+body.kiosk .room-tabs,
+body.overlay .room-tabs {
+  display: none;
+}
+body.kiosk.cursor-hidden,
+body.kiosk.cursor-hidden * {
+  cursor: none;
+}
+html.overlay,
+body.overlay,
+body.overlay .stage {
+  background: transparent;
+}
+
+.room-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.room-tabs[hidden],
+.rooms-overview[hidden] {
+  display: none;
+}
+.room-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--pixel);
+  font-size: 13px;
+  padding: 3px 10px;
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
+  background: var(--bar);
+  color: var(--text);
+  cursor: pointer;
+  max-width: 100%;
+}
+.room-tabs button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-tabs button[aria-selected='true'] {
+  background: var(--cream);
+  color: var(--ink);
+}
+.room-tabs button:focus-visible,
+.room-card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.wait-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  display: inline-block;
+  background: var(--bad);
+}
+.rooms-overview {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.rooms-overview h2 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.rooms-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.room-card {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+.room-card[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.room-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.room-card-name {
+  color: var(--cream);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-card-sub {
+  color: var(--muted);
+  font-size: 11px;
+}
+.queue-rest li.other-room {
+  opacity: 0.6;
+}
+
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: 58vh auto;
+    height: auto;
+    min-height: 100vh;
+  }
+  .sidebar {
+    border-left: 0;
+    border-top: 4px solid var(--edge);
+  }
+  .controls {
+    right: 16px;
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto;
+  }
+}
+
+/* Hats key: the first frame of each hat sheet, cropped to the hat and shown at 2x. */
+.hat-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.hat-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hat-ico {
+  display: inline-block;
+  width: 40px;
+  height: 26px;
+  background-repeat: no-repeat;
+  background-size: 384px 1824px;
+  background-position: -12px 0;
+  image-rendering: pixelated;
+}
+.hat-crown {
+  background-image: url('/assets/sprites/hat-crown.png');
+}
+.hat-cap {
+  background-image: url('/assets/sprites/hat-cap.png');
+  /* Side view (walk-left frame): from the front the cap is just a flat blob. */
+  width: 46px;
+  height: 22px;
+  background-position: -4px -196px;
+}
+.hat-headband {
+  background-image: url('/assets/sprites/hat-headband.png');
+  background-position: -12px -10px;
+}
+
+/* Toasts when an agent starts waiting for you (top right of the office). */
+.toasts {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(360px, calc(100% - 32px));
+  pointer-events: none;
+  z-index: 5;
+}
+.toast {
+  pointer-events: auto;
+  font-family: var(--pixel);
+  font-size: 13px;
+  text-align: left;
+  color: var(--card-ink);
+  background: var(--card);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
+  border-left: 6px solid var(--accent);
+  padding: 6px 10px;
+  cursor: pointer;
+  animation: toast-in 0.2s ease-out;
+}
+.toast:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+body.overlay .toasts {
+  display: none;
+}
+
+/* Mini window (Document Picture-in-Picture): counters and the boss queue only. */
+body.compact {
+  padding: 12px;
+  overflow: auto;
+}
+.compact-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.compact .chip.ask.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.compact-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.compact-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.compact-name {
+  font-family: var(--pixel);
+  font-size: 14px;
+}
+.compact-wait {
+  color: var(--muted);
+}
+.compact-q {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.compact-empty {
+  color: var(--muted);
+}
+
+/* Settings: the General section above the character editor. */
+.settings-general {
+  border-bottom: 1px dashed var(--card-rule);
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+}
+.settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.settings .switch {
+  min-width: 52px;
+  font-family: var(--pixel);
+  font-size: 12px;
+  padding: 2px 10px;
+  color: var(--card-ink);
+  background: var(--card);
+  border: 2px solid var(--edge);
+  cursor: pointer;
+}
+.settings .switch[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.settings-hint {
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--card-muted);
+}
+.settings-sub {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.chip.cost.over {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.settings-office,
+.settings-look {
+  border-bottom: 1px dashed var(--card-rule);
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+}
+.office-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.office-grid label {
+  margin: 0;
+  font-size: 11px;
+}
+.office-grid select {
+  font-size: 12px;
+}
