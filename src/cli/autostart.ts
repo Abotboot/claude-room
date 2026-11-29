@@ -1,0 +1,173 @@
+/**
+ * The office starts by itself: the emit hook's side of it. Pure decisions plus a spawn helper.
+ * It is bundled into emit.mjs, so it uses only Node built-ins (no zod), never prints and never
+ * throws. Claude Code must not notice it.
+ */
+import { spawn } from 'node:child_process';
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
+import { join } from 'node:path';
+
+/** A lock older than this was left by a start that crashed, so it is replaced. */
+export const LOCK_STALE_MS = 30_000;
+/** How long the hook keeps trying to deliver once it has started the office. */
+export const RETRY_WINDOW_MS = 2_000;
+export const RETRY_EVERY_MS = 200;
+
+const roomOf = (home: string) => join(home, '.claude-room');
+
+/** True when autostart.json holds {"version":1,"enabled":true}. Anything else means off. */
+function enabledIn(text: string | null): boolean {
+  try {
+    const parsed: unknown = text === null ? null : JSON.parse(text);
+    if (typeof parsed !== 'object' || parsed === null) return false;
+    const setting = parsed as { version?: unknown; enabled?: unknown };
+    return setting.version === 1 && setting.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True only when the user turned autostart on, the app copy is there, and nothing points the
+ * room or Claude Code somewhere else (tests and throwaway offices never start the real one).
+ */
+export function shouldAutostart(
+  env: NodeJS.ProcessEnv,
+  home: string,
+  read: (p: string) => string | null,
+): boolean {
+  if (env.CLAUDE_ROOM_NO_AUTOSTART === '1') return false;
+  const room = roomOf(home);
+  if (env.CLAUDE_ROOM_HOME !== undefined && env.CLAUDE_ROOM_HOME !== room) return false;
+  const claude = join(home, '.claude');
+  if (env.CLAUDE_CONFIG_DIR !== undefined && env.CLAUDE_CONFIG_DIR !== claude) return false;
+  if (!enabledIn(read(join(room, 'autostart.json')))) return false;
+  return read(join(room, 'app', 'office.mjs')) !== null;
+}
+
+/**
+ * Reads a file for shouldAutostart; a missing or unreadable file is null. The office bundle
+ * is large, so for it only its presence is checked.
+ */
+export function readOrNull(p: string): string | null {
+  try {
+    if (p.endsWith('office.mjs')) return existsSync(p) ? '' : null;
+    return readFileSync(p, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+const createLock = (file: string): boolean => {
+  try {
+    closeSync(openSync(file, 'wx'));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const isStale = (file: string, now: number): boolean => {
+  try {
+    return now - statSync(file).mtimeMs > LOCK_STALE_MS;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Moves a stale lock aside and takes a new one. Moving (not deleting) means two hooks that
+ * both saw it stale cannot both win: only one rename succeeds. If what was moved turns out
+ * to be a fresh lock another hook just took, it is put back.
+ */
+function replaceStale(file: string, now: number): boolean {
+  const aside = `${file}.${process.pid}.stale`;
+  try {
+    renameSync(file, aside);
+  } catch {
+    return false;
+  }
+  if (!isStale(aside, now)) {
+    try {
+      renameSync(aside, file);
+    } catch {
+      // Best effort: the other hook's start is already under way.
+    }
+    return false;
+  }
+  rmSync(aside, { force: true });
+  return createLock(file);
+}
+
+/** True for exactly one hook at a time; a lock older than 30 s is ignored and replaced. */
+export function takeLock(file: string, now: number): boolean {
+  if (createLock(file)) return true;
+  return isStale(file, now) && replaceStale(file, now);
+}
+
+/** Starts app/office.mjs on its own, with its output in the log. Never throws. */
+export function launchOffice(appDir: string, port: number, log: string): void {
+  let fd: number | null = null;
+  try {
+    fd = openSync(log, 'a', 0o600);
+    const child = spawn(process.execPath, [join(appDir, 'office.mjs'), '--port', String(port)], {
+      detached: true,
+      stdio: ['ignore', fd, fd],
+      env: { ...process.env, CLAUDE_ROOM_PORT: String(port) },
+    });
+    child.on('error', () => undefined);
+    child.unref();
+  } catch {
+    // Intentionally silent: the session goes on without the office.
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Tries the send until it works or the window has passed. Each try gets only the time that
+ * is left, so a port held by a program that never answers cannot stretch the wait.
+ */
+export async function retrySend(
+  send: (timeoutMs: number) => Promise<boolean>,
+  opts: { windowMs: number; everyMs: number },
+): Promise<boolean> {
+  const deadline = Date.now() + opts.windowMs;
+  for (;;) {
+    await pause(Math.max(0, Math.min(opts.everyMs, deadline - Date.now())));
+    const left = deadline - Date.now();
+    if (left <= 0) return false;
+    if (await send(left)) return true;
+  }
+}
+
+/**
+ * After a SessionStart could not be delivered: start the office (one hook only, thanks to the
+ * lock) and keep trying to deliver for up to 2 s. Hooks that lost the lock still retry, so
+ * every session that started at once gets its first event in.
+ */
+export async function autostartAndRetry(opts: {
+  env: NodeJS.ProcessEnv;
+  home: string;
+  port: number;
+  send: (timeoutMs: number) => Promise<boolean>;
+}): Promise<boolean> {
+  if (!shouldAutostart(opts.env, opts.home, readOrNull)) return false;
+  const room = roomOf(opts.home);
+  const lock = join(room, 'autostart.lock');
+  const mine = takeLock(lock, Date.now());
+  if (mine) launchOffice(join(room, 'app'), opts.port, join(room, 'office.log'));
+  const sent = await retrySend(opts.send, { windowMs: RETRY_WINDOW_MS, everyMs: RETRY_EVERY_MS });
+  if (sent && mine) rmSync(lock, { force: true });
+  return sent;
+}

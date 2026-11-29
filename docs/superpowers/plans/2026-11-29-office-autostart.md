@@ -103,7 +103,7 @@
   - `launchOffice(appDir: string, port: number, log: string): void`. Runs `spawn(process.execPath, [join(appDir,'office.mjs'), '--port', String(port)], { detached:true, stdio:['ignore', fd, fd], env:{...process.env, CLAUDE_ROOM_PORT:String(port)} })`, then `unref()`.
 - emit flow: send as today. If the send failed **and** the event's `hook_event_name === 'SessionStart'` **and** `shouldAutostart` **and** `takeLock`, then `launchOffice` and retry the send every 200 ms until it succeeds or 2 000 ms have passed since the first failure.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `shouldAutostart`: true for default env and an enabled file. False for `enabled:false`, a missing `office.mjs`, `CLAUDE_ROOM_NO_AUTOSTART=1`, a non-default `CLAUDE_ROOM_HOME`, and a non-default `CLAUDE_CONFIG_DIR`.
   - `takeLock`: the first call is true and the second false; `replaces a lock older than 30 s` (set the file mtime 31 s back).
   - In `emit.test.ts`, run the built `dist/emit.mjs` with `HOME` set to a temp dir (so the default paths fall inside it) and a stub `app/office.mjs` that starts a tiny HTTP server on `CLAUDE_ROOM_PORT` and records each POST to a file:
@@ -113,10 +113,10 @@
     - `does nothing when the app copy is missing`: exits 0 within 1.5 s.
     - `gives up after 2 s when nothing answers`: the stub never listens; the emit finishes in under 3.5 s with exit 0 and empty stdout.
     - `never autostarts with a non-default CLAUDE_ROOM_HOME`
-- [ ] **Step 2: Run** `pnpm build && pnpm exec vitest run tests/autostart.test.ts tests/emit.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** as specified in Interfaces. Keep `emit.ts` under 120 lines by putting the logic in `autostart.ts`.
-- [ ] **Step 4: Run** the same command. Expected: PASS, and the existing emit tests still pass.
-- [ ] **Step 5: Commit** with `feat: the hook starts the office when a session starts and it is not running`.
+- [x] **Step 2: Run** `pnpm build && pnpm exec vitest run tests/autostart.test.ts tests/emit.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** as specified in Interfaces. Keep `emit.ts` under 120 lines by putting the logic in `autostart.ts`.
+- [x] **Step 4: Run** the same command. Expected: PASS, and the existing emit tests still pass.
+- [x] **Step 5: Commit** with `feat: the hook starts the office when a session starts and it is not running`.
 
 ### Task 4: Start at login on macOS, plus status and stop
 
