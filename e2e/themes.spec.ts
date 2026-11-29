@@ -48,14 +48,14 @@ test('an office colour mood is applied to the scene and remembered', async ({ pa
   );
   expect((await mood(page)).mood).toBe('sepia');
   await expect(page.locator('#look-mood')).toHaveValue('sepia');
-  // The time-of-day buttons still work with a mood on.
-  await page.locator('.controls [data-theme="night"]').click();
-  await expect(page.locator('.controls [data-theme="night"]')).toHaveAttribute(
+  // The time-of-day buttons (Lighting, in settings) still work with a mood on.
+  await openSettings(page);
+  await page.locator('#settings [data-theme="night"]').click();
+  await expect(page.locator('#settings [data-theme="night"]')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   expect((await mood(page)).mood).toBe('sepia');
-  if (await page.locator('#settings').isHidden()) await openSettings(page);
   await page.locator('#look-mood').selectOption('natural');
   expect((await mood(page)).matrix).toBeNull();
 });

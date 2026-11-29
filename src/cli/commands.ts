@@ -181,6 +181,17 @@ async function replaceChangedApproveHook(
   return true;
 }
 
+/** True when the global or this project's settings have the approve-from-screen hook. */
+export function approveOn(): boolean {
+  return [globalSettingsPath(), projectSettingsPath()].some((p) => {
+    try {
+      return hasApproveHook(readSettings(p).settings, ownApproveCommand());
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** Deletes permission.mjs once neither the global nor the project settings use it. */
 function removeApproveScriptIfUnused(): void {
   const stillUsed = [globalSettingsPath(), projectSettingsPath()].some((p) => {
@@ -252,6 +263,8 @@ export async function start(f: Flags, version: string): Promise<void> {
       auditFile: auditLogPath(),
       approvalTimeoutMs: approvalWaitMs(process.env.CLAUDE_ROOM_APPROVAL_WAIT_MS),
       hookSecret,
+      // Read again on every request: the hook can be installed while the office runs.
+      approveOn,
       // The hook copy is refreshed at every start, like the emitter, so it never runs old code.
       messages: messagesOn() && refreshMessageHook() ? { logFile: messageLogPath() } : null,
       // Opt-in, off by default: the only network calls besides your browser to localhost.

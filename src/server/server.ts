@@ -61,6 +61,7 @@ import {
 } from './inbox-routes';
 import { INBOX_POLL_MS } from '../shared/inbox';
 import type { EventStore } from './store/types';
+import type { OptIns } from '../shared/opt-ins';
 
 export const DEFAULT_PORT = 4777;
 
@@ -120,6 +121,11 @@ export interface RoomServerOptions {
   github?: GithubOptions | null;
   /** How often open websockets are checked and pinged (tests). */
   heartbeatMs?: number;
+  /**
+   * Whether the approve-from-screen hook is installed, asked on every GET /api/opt-ins (the
+   * hook can be added while the office runs). Off when omitted.
+   */
+  approveOn?: () => boolean;
 }
 
 export interface RoomServer {
@@ -223,6 +229,22 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     isSameOriginOrNone(req)
       ? send(res, 200, github.view())
       : send(res, 403, { error: 'forbidden origin' });
+
+  /** Status only, for the settings panel: the page can never turn an opt-in on or off. */
+  const handleOptIns = (res: ServerResponse) => {
+    let approveOn = false;
+    try {
+      approveOn = opts.approveOn?.() ?? false;
+    } catch {
+      // An unreadable settings file means the hook cannot run either: report it as off.
+    }
+    const status: OptIns = {
+      approve: approveOn,
+      messages: messages !== null,
+      github: opts.github != null,
+    };
+    send(res, 200, status);
+  };
 
   const auditFile = opts.auditFile ?? null;
   if (auditFile) prepareAuditFile(auditFile);
@@ -438,6 +460,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       }
     }
     if (viewer === 'local' && url === '/api/github') return handleGithub(req, res);
+    if (viewer === 'local' && url === '/api/opt-ins') return handleOptIns(res);
     if (viewer === 'local' && url === '/api/approvals')
       return handleApprovalsList(approve, req, res);
     if (viewer === 'local' && url.startsWith('/api/hook-hello'))

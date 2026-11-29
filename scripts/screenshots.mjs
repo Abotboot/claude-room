@@ -1,4 +1,5 @@
-// Regenerates the README screenshots in docs/screenshots/.
+// Regenerates the README screenshots in docs/screenshots/ (the ?demo office, stats and replay).
+// `pnpm screenshots` then runs scripts/shots (the newer features) and the PNG optimiser.
 //
 //   pnpm build && pnpm screenshots
 //
@@ -14,7 +15,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
-const PORT = 4801;
+// SHOTS_PORT picks another spare port when 4801 is taken (never 4777, your live office).
+const PORT = Number(process.env.SHOTS_PORT ?? 4801);
 const BASE = `http://localhost:${PORT}`;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'docs', 'screenshots');
@@ -89,6 +91,13 @@ async function demoPage(browser, query = '', viewport = VIEWPORT) {
   return page;
 }
 
+/** Lighting lives in the settings panel: open it, pick the time of day, close it again. */
+async function lighting(page, theme) {
+  await page.locator('#settings-toggle').click();
+  await page.locator(`#settings button[data-theme="${theme}"]`).click();
+  await page.locator('#settings-close').click();
+}
+
 const shot = (page, name) => page.screenshot({ path: join(OUT, `${name}.png`) });
 
 async function capture(browser) {
@@ -101,12 +110,12 @@ async function capture(browser) {
 
   // 2. Night, morning and day lighting.
   for (const theme of ['night', 'morning', 'day']) {
-    await page.locator(`button[data-theme="${theme}"]`).click();
+    await lighting(page, theme);
     await page.waitForTimeout(800);
     await shot(page, theme);
     say(`  ${theme}.png`);
   }
-  await page.locator('button[data-theme="evening"]').click();
+  await lighting(page, 'evening');
 
   // 3. Privacy mode.
   await page.keyboard.press('p');
@@ -153,8 +162,9 @@ async function capture(browser) {
     say('  desk-zoom.png');
   } else say('  (skipped desk-zoom.png: nobody was seated)');
 
-  // 6. Character editor.
+  // 6. Character editor (the last part of the settings panel).
   await page.locator('#settings-toggle').click();
+  await page.locator('[data-section="settings-sec-characters"]').click();
   await page.waitForTimeout(500);
   await shot(page, 'characters');
   say('  characters.png');
@@ -162,7 +172,7 @@ async function capture(browser) {
 
   // 7. Daylight with autumn and the visitors (cat, pigeon, window cleaner).
   const visit = await demoPage(browser, '&visitors');
-  await visit.locator('button[data-theme="day"]').click();
+  await lighting(visit, 'day');
   await visit.waitForTimeout(14_000);
   await shot(visit, 'visitors');
   await visit.close();
@@ -228,6 +238,14 @@ async function sendSession() {
 async function captureLive(browser) {
   await sendSession();
   const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+  // The first-visit welcome is seen already, so it never sits over the stats or the replay.
+  await page.addInitScript(() => {
+    try {
+      globalThis.localStorage.setItem('claude-room.welcomed', '1');
+    } catch {
+      // no storage: the welcome shows over the shots, which is easy to spot
+    }
+  });
   await page.goto(`${BASE}/`);
   await page.locator('#status').filter({ hasText: 'live' }).waitFor();
   await page.waitForTimeout(4000);

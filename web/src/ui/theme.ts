@@ -21,7 +21,7 @@ export function loadChoice(): ThemeChoice {
 }
 
 /**
- * Wire the Auto / Evening / Night buttons; calls apply() now and whenever the result changes.
+ * Wire the Lighting buttons in settings (Auto, Morning, Day, Evening, Night); calls apply() now and whenever the result changes.
  * Returns setEmpty: tell it when the office empties or fills (Auto shows an empty office at night).
  */
 export function bindThemeButtons(apply: (theme: Theme) => void): (empty: boolean) => void {

@@ -14,7 +14,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
-const PORT = 4802;
+// SHOTS_PORT picks another spare port when 4802 is taken (never 4777, your live office).
+const PORT = Number(process.env.SHOTS_PORT ?? 4802);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'docs', 'demo.gif');
 const VIEWPORT = { width: 1440, height: 810 };

@@ -1,0 +1,68 @@
+/**
+ * Which opt-in features this office has on: approve from the screen, messages from the screen
+ * and GitHub in the office. The server answers GET /api/opt-ins (this computer only); the
+ * settings panel shows each one with the command that turns it on or off. Status only: the
+ * page can never change an opt-in, only the CLI can (it asks first and makes a backup).
+ */
+import { z } from 'zod';
+
+export const OptInsSchema = z.object({
+  approve: z.boolean(),
+  messages: z.boolean(),
+  github: z.boolean(),
+});
+export type OptIns = z.infer<typeof OptInsSchema>;
+export type OptInKey = keyof OptIns;
+
+export const OPT_IN_KEYS: readonly OptInKey[] = ['approve', 'messages', 'github'];
+
+const NAME: Record<OptInKey, string> = {
+  approve: 'Approve from the screen',
+  messages: 'Messages from the screen',
+  github: 'GitHub in the office',
+};
+const FLAG: Record<OptInKey, string> = {
+  approve: 'approve-from-screen',
+  messages: 'messages-from-screen',
+  github: 'github',
+};
+/** What turning it on or off needs besides the command. */
+const AFTER: Record<OptInKey, string> = {
+  approve:
+    'New Claude Code sessions pick it up. This checks your global settings and the folder ' +
+    'Claude Room started in. Turned on with --project in another folder? Run ' +
+    'npx claude-room doctor there.',
+  messages: 'Then restart Claude Room and your Claude Code sessions.',
+  github: 'Then restart Claude Room.',
+};
+
+export interface OptInRow {
+  readonly key: OptInKey;
+  readonly name: string;
+  /** null while the status is unknown (the demo, or the office did not answer). */
+  readonly on: boolean | null;
+  /** The command that flips it: turns it on when off, off when on (both when unknown). */
+  readonly command: string;
+  readonly after: string;
+}
+
+const command = (key: OptInKey, on: boolean | null): string => {
+  const turnOn = `npx claude-room install --${FLAG[key]}`;
+  const turnOff = `npx claude-room install --no-${FLAG[key]}`;
+  if (on === null) return `${turnOn} (or --no-${FLAG[key]})`;
+  return on ? turnOff : turnOn;
+};
+
+/** One row per opt-in, in a fixed order, for the settings panel. */
+export function optInRows(status: OptIns | null): OptInRow[] {
+  return OPT_IN_KEYS.map((key) => {
+    const on = status ? status[key] : null;
+    return { key, name: NAME[key], on, command: command(key, on), after: AFTER[key] };
+  });
+}
+
+/** Parses the server's answer; anything else counts as unknown. */
+export function parseOptIns(raw: unknown): OptIns | null {
+  const parsed = OptInsSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}

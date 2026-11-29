@@ -74,9 +74,14 @@ import {
   saveStuckAlerts,
 } from './ui/local-prefs';
 import { mountGithub } from './ui/mountGithub';
+import { mountPalette } from './ui/mountPalette';
 import { scrollBehavior } from './ui/motion';
+import { OptInsSection } from './ui/OptInsSection';
+import { showWelcome, welcomeSeen } from './ui/Welcome';
+import { shouldWelcome } from './ui/welcome-steps';
 
 const LOG_KEEP = 200;
+const $el = (id: string) => document.getElementById(id) as HTMLElement;
 
 async function boot(): Promise<void> {
   const host = document.getElementById('canvas') as HTMLElement;
@@ -481,6 +486,9 @@ async function boot(): Promise<void> {
     ? (config: RoomConfig) => Promise.resolve(config).then((c) => (applyConfig(c), c))
     : putConfig;
   const settings = new SettingsPanel(save);
+  // Opt-ins are status only: asked from the office each time the panel opens.
+  const optIns = new OptInsSection($el('settings-optins'), demo ? 'demo' : 'live');
+  settings.onOpen = () => void optIns.refresh();
 
   // The clickable office: every item opens a card (not in the stream overlay).
   if (!view.overlay) {
@@ -533,6 +541,17 @@ async function boot(): Promise<void> {
     const items = mounted.items;
     window.setInterval(() => items.refresh(), 5_000);
   }
+
+  // Ctrl+K / Cmd+K and "?": not on the wall display or the stream overlay (no controls there).
+  if (!view.overlay && !view.kiosk)
+    mountPalette({
+      agents: () => (latest ? Object.values(latest.agents) : []),
+      monitor: pick,
+      conversation: talkFor,
+      items: () => mounted?.items.list ?? [],
+      openItem: (spot) => mounted?.items.open(spot),
+      controls: !phone.phone,
+    });
 
   const handlers: FeedHandlers = {
     onState: (s) => {
@@ -612,6 +631,10 @@ async function boot(): Promise<void> {
   else connectLive(handlers);
   // Phones have no event history (the server keeps it to this computer).
   if (params.has('replay') && !phone.phone) void replay.enter();
+  // First visit: a short welcome (never in the overlay, kiosk, phone view or demo).
+  const firstVisit = { overlay: view.overlay, kiosk: view.kiosk, phone: phone.phone, demo };
+  if (shouldWelcome({ ...firstVisit, seen: welcomeSeen() }))
+    showWelcome(host.closest<HTMLElement>('.stage') ?? document.body);
   app.ticker.add((t) => {
     camera.update(t.deltaMS);
     office.update(t.deltaMS);

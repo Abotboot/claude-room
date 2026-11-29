@@ -46,7 +46,7 @@
     "format": "prettier --write .",
     "e2e": "playwright test",
     "prepublishOnly": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "screenshots": "node scripts/screenshots.mjs",
+    "screenshots": "node scripts/screenshots.mjs && playwright test -c scripts/shots && node scripts/png-optimize.mjs docs/screenshots",
     "demo-gif": "node scripts/demo-gif.mjs"
   },
   "packageManager": "pnpm@11.1.2",
