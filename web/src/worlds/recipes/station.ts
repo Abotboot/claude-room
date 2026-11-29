@@ -42,5 +42,12 @@ export const station: WorldRecipe = {
     evening: { ambient: '#8090d0', ambientStrength: 0.25, lampGlow: 0.6, windowLight: 0.05 },
     night: { ambient: '#283060', ambientStrength: 0.45, lampGlow: 0.9, windowLight: 0 },
   },
-  people: { shirts: ['#e0e4ea', '#f0a040', '#5fd8f0', '#c45a5a', '#8a6bd8', '#5fbf7a'] },
+  people: {
+    shirts: ['#e0e4ea', '#f0a040', '#5fd8f0', '#c45a5a', '#8a6bd8', '#5fbf7a'],
+    bottoms: ['#2a303c', '#3a4252', '#4a5262'],
+    pattern: 'zip',
+    gear: 'helmet',
+    accents: ['#f0c040', '#5fd8f0', '#f08a40'],
+    helperTop: '#c8d0dc',
+  },
 };

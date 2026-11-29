@@ -25,6 +25,21 @@ export type RugPattern = (typeof RUG_PATTERNS)[number];
 export const EXTRAS = ['blinking-lights', 'steam', 'floating-screens', 'fireplace-glow'] as const;
 export type Extra = (typeof EXTRAS)[number];
 
+/** How hair is cut: short (as painted), buzz (cropped close), bun (tied up top), long (to the shoulders). */
+export const HAIR_STYLES = ['short', 'buzz', 'bun', 'long'] as const;
+export type HairStyle = (typeof HAIR_STYLES)[number];
+
+/** What is printed on the shirt (in the shirt's own colour, a shade darker). */
+export const TOP_PATTERNS = ['plain', 'stripes', 'check', 'zip'] as const;
+export type TopPattern = (typeof TOP_PATTERNS)[number];
+
+/**
+ * What the people of a world wear on top of their clothes: a helmet with a visor (space), a
+ * beanie and scarf (cold), a glowing visor and jacket trim (neon), or nothing.
+ */
+export const GEARS = ['none', 'helmet', 'winter', 'neon'] as const;
+export type Gear = (typeof GEARS)[number];
+
 /** How a time of day is lit. Strengths run from 0 (none) to 1 (full). */
 export interface LightingRecipe {
   /** Colour the whole room leans toward (multiplied in). */
@@ -84,8 +99,37 @@ export interface WorldRecipe {
   readonly sofa?: { readonly base?: ColourRef; readonly cushion?: ColourRef };
   readonly extras?: readonly Extra[];
   readonly lighting?: Partial<Readonly<Record<Theme, LightingRecipe>>>;
-  /** Shirt colours for the people, one picked per project. */
-  readonly people?: { readonly shirts?: readonly ColourRef[] };
+  /**
+   * The people. `shirts` is one colour per project (the character editor still wins). Anything
+   * else here draws the people by code: each one picks a skin tone, hair and trousers from these
+   * lists by its own id (the same agent always looks the same). Without them, the painted
+   * Classic people are used.
+   */
+  readonly people?: {
+    readonly shirts?: readonly ColourRef[];
+    readonly skins?: readonly ColourRef[];
+    readonly hairColours?: readonly ColourRef[];
+    readonly hairStyles?: readonly HairStyle[];
+    readonly bottoms?: readonly ColourRef[];
+    readonly pattern?: TopPattern;
+    readonly gear?: Gear;
+    /** Scarf, beanie, visor or trim colours, one picked per person. */
+    readonly accents?: readonly ColourRef[];
+    /** Shirt colour of the helpers (subagents). */
+    readonly helperTop?: ColourRef;
+  };
+}
+
+/** How the people of a drawn world are drawn (null in World.people: the painted people). */
+export interface Figures {
+  readonly skins: readonly Rgb[];
+  readonly hairColours: readonly Rgb[];
+  readonly hairStyles: readonly HairStyle[];
+  readonly bottoms: readonly Rgb[];
+  readonly pattern: TopPattern;
+  readonly gear: Gear;
+  readonly accents: readonly Rgb[];
+  readonly helperTop: Rgb;
 }
 
 /** A colour as a number (0xrrggbb). */
@@ -128,5 +172,5 @@ export interface World {
   readonly sofa: { readonly base: Rgb; readonly cushion: Rgb };
   readonly extras: readonly Extra[];
   readonly lighting: Readonly<Record<Theme, Lighting>>;
-  readonly people: { readonly shirts: readonly Rgb[] };
+  readonly people: { readonly shirts: readonly Rgb[]; readonly figures: Figures | null };
 }

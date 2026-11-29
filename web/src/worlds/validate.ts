@@ -16,6 +16,19 @@ import {
   type Rgb,
   type World,
 } from './recipe';
+import { peoplePart } from './validate-people';
+import {
+  choiceField,
+  colourField,
+  coloursField,
+  HEX,
+  isObject,
+  Notes,
+  parseColour,
+  type Palette,
+} from './validate-fields';
+
+export { parseColour } from './validate-fields';
 
 export interface Checked {
   readonly world: World;
@@ -24,7 +37,6 @@ export interface Checked {
 }
 
 type Field = 'colour' | 'colours' | readonly string[];
-type Palette = Readonly<Record<string, string>>;
 
 /** Which fields each simple part has and what they hold. */
 const PARTS: Readonly<Record<string, Readonly<Record<string, Field>>>> = {
@@ -42,66 +54,9 @@ const PARTS: Readonly<Record<string, Readonly<Record<string, Field>>>> = {
   clock: { face: 'colour', rim: 'colour' },
   machines: { body: 'colour', light: 'colour' },
   sofa: { base: 'colour', cushion: 'colour' },
-  people: { shirts: 'colours' },
 };
-const OTHER_KEYS = new Set(['id', 'name', 'palette', 'window', 'extras', 'lighting']);
+const OTHER_KEYS = new Set(['id', 'name', 'palette', 'window', 'extras', 'lighting', 'people']);
 const ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
-const HEX = /^#[0-9a-f]{6}$/i;
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
-class Notes {
-  readonly list: string[] = [];
-  add(text: string): void {
-    this.list.push(text);
-  }
-}
-
-/** '#rrggbb' or a palette name, as a number; null when it is neither. */
-export function parseColour(ref: unknown, palette: Palette = {}): Rgb | null {
-  if (typeof ref !== 'string') return null;
-  const value = HEX.test(ref) ? ref : palette[ref];
-  return value && HEX.test(value) ? parseInt(value.slice(1), 16) : null;
-}
-
-function colourField(v: unknown, at: string, fallback: Rgb, pal: Palette, n: Notes): Rgb {
-  const c = parseColour(v, pal);
-  if (c !== null) return c;
-  n.add(
-    `${at}: ${JSON.stringify(v)} is not a colour (use "#rrggbb" or a palette name); using the default.`,
-  );
-  return fallback;
-}
-
-function coloursField(
-  v: unknown,
-  at: string,
-  fallback: readonly Rgb[],
-  pal: Palette,
-  n: Notes,
-): readonly Rgb[] {
-  const list = Array.isArray(v) ? v.map((c) => parseColour(c, pal)) : [];
-  const good = list.filter((c): c is Rgb => c !== null);
-  if (good.length > 0 && good.length === list.length) return good;
-  n.add(
-    `${at}: needs a list of colours; ${good.length > 0 ? 'kept the good ones' : 'using the default'}.`,
-  );
-  return good.length > 0 ? good : fallback;
-}
-
-function choiceField(
-  v: unknown,
-  at: string,
-  list: readonly string[],
-  fallback: unknown,
-  n: Notes,
-): unknown {
-  if (typeof v === 'string' && list.includes(v)) return v;
-  n.add(`${at}: ${JSON.stringify(v)} is not one of ${list.join(', ')}; using ${String(fallback)}.`);
-  return fallback;
-}
-
 /** One simple part: every field checked, anything missing kept from the default. */
 function part(name: string, raw: unknown, pal: Palette, n: Notes): Record<string, unknown> {
   const fallback = DEFAULT_WORLD[name as keyof World] as unknown as Record<string, unknown>;
@@ -250,6 +205,7 @@ export function checkRecipe(raw: unknown): Checked {
     window: windowPart(raw.window, pal, n),
     extras: extrasPart(raw.extras, n),
     lighting: lightingPart(raw.lighting, pal, n),
+    people: peoplePart(raw.people, pal, n),
   } as World;
   return { world, problems: n.list };
 }

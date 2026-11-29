@@ -42,5 +42,14 @@ export const neon: WorldRecipe = {
     evening: { ambient: '#a050c0', ambientStrength: 0.3, lampGlow: 0.75 },
     night: { ambient: '#30206a', ambientStrength: 0.45, lampGlow: 1 },
   },
-  people: { shirts: ['#ff4fa3', '#3fe0ff', '#b46bff', '#f0d060', '#3fbf8a', '#ff8a4a'] },
+  people: {
+    shirts: ['#ff4fa3', '#3fe0ff', '#b46bff', '#f0d060', '#3fbf8a', '#ff8a4a'],
+    hairColours: ['#1a1a2a', '#b46bff', '#3fe0ff', '#ff4fa3', '#e8e8f0'],
+    hairStyles: ['buzz', 'short', 'bun', 'long'],
+    bottoms: ['#1e1a2e', '#2a2440', '#14141e'],
+    pattern: 'stripes',
+    gear: 'neon',
+    accents: ['#3fe0ff', '#ff4fa3', '#b4ff4f'],
+    helperTop: '#2a2440',
+  },
 };

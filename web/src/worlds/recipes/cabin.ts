@@ -35,5 +35,14 @@ export const cabin: WorldRecipe = {
     evening: { ambient: '#ff9050', ambientStrength: 0.3, lampGlow: 0.7 },
     night: { ambient: '#2a2650', ambientStrength: 0.48, lampGlow: 0.95 },
   },
-  people: { shirts: ['#b4553a', '#3f7a4f', '#d9a441', '#4f6a8a', '#8a5a7a', '#c48a4a'] },
+  people: {
+    shirts: ['#b4553a', '#3f7a4f', '#d9a441', '#4f6a8a', '#8a5a7a', '#c48a4a'],
+    hairColours: ['#7a4a2e', '#3a2a24', '#d9b26a', '#a8482a', '#5a3a2a'],
+    hairStyles: ['short', 'long', 'bun'],
+    bottoms: ['#3e3a4a', '#4a3a2a', '#3a4a5a'],
+    pattern: 'check',
+    gear: 'winter',
+    accents: ['#c43a3a', '#e8c37a', '#3f7a4f', '#4f6a8a'],
+    helperTop: '#c48a4a',
+  },
 };

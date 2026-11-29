@@ -4,7 +4,7 @@
  */
 import { SHIRTS } from '../scene/palette';
 import type { Theme } from '../scene/office-look';
-import type { Lighting, World } from './recipe';
+import type { Figures, Lighting, World } from './recipe';
 
 /** Morning warm and low, day bright, evening orange lamps, night dark with lit lamps. */
 export const DEFAULT_LIGHTING: Readonly<Record<Theme, Lighting>> = {
@@ -19,6 +19,18 @@ export const DEFAULT_SKY: Readonly<Record<Theme, readonly [number, number]>> = {
   day: [0x6fb1e8, 0xc4e2f6],
   evening: [0x4a3a7a, 0xf08a5a],
   night: [0x0b1026, 0x24305a],
+};
+
+/** What a world's people part leaves out: a mixed crowd in plain clothes. */
+export const DEFAULT_FIGURES: Figures = {
+  skins: [0xf2c49b, 0xe0ac7e, 0xc68642, 0x9a6440, 0x6b4428, 0xf6d7bf],
+  hairColours: [0x7a4a2e, 0x3a2a24, 0xd9b26a, 0xa8482a, 0x8a8a8a, 0x5a3a2a],
+  hairStyles: ['short', 'buzz', 'bun', 'long'],
+  bottoms: [0x3e3a4a, 0x3a4a6a, 0x5a4a3a, 0x4a4a4a],
+  pattern: 'plain',
+  gear: 'none',
+  accents: [0xd97757],
+  helperTop: 0x4f8a8b,
 };
 
 export const DEFAULT_WORLD: World = {
@@ -41,5 +53,5 @@ export const DEFAULT_WORLD: World = {
   sofa: { base: 0x7a5a8a, cushion: 0x9a7aaa },
   extras: [],
   lighting: DEFAULT_LIGHTING,
-  people: { shirts: SHIRTS },
+  people: { shirts: SHIRTS, figures: null },
 };
