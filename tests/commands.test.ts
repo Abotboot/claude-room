@@ -101,11 +101,14 @@ describe('cli commands', () => {
     await install(flags());
     const server: RoomServer = await startServer({ port: 0 });
     logs = [];
+    vi.stubEnv('CLAUDE_ROOM_PORT', String(server.port));
     await doctor(flags({ port: server.port }));
+    vi.unstubAllEnvs();
     await server.close();
     const out = logs.join('\n');
     expect(out).toMatch(/Hooks installed \(global\)/);
-    expect(out).toMatch(/Server reachable/);
+    expect(out).toMatch(/Office running on port/);
+    expect(out).toMatch(/All good/);
     expect(out).not.toMatch(/✗/);
   });
 
