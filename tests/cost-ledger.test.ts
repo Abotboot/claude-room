@@ -9,6 +9,7 @@ import {
   todayTotal,
 } from '../src/shared/cost-ledger';
 import type { Agent, RoomState } from '../src/shared/state';
+import { freshWatch } from '../src/shared/stuck';
 
 const D1 = '2026-11-28';
 const D2 = '2026-11-29';
@@ -99,6 +100,9 @@ const agent = (id: string, model: string | null, output: number | null): Agent =
     output === null ? null : { input: 0, output, cacheRead: 0, cacheWrite: 0, contextTokens: 0 },
   todos: [],
   effect: null,
+  watch: freshWatch(0),
+  stuck: null,
+  thought: null,
 });
 
 describe('costsOf', () => {

@@ -1,6 +1,7 @@
 import type { Agent } from '../../../src/shared/state';
 import { columnMoves, toColumns, type Column, type Todo } from '../../../src/shared/todos';
 import { COLUMNS } from '../scene/board';
+import { copyButton } from './copy';
 
 const TITLE: Record<Column, string> = { todo: 'To do', doing: 'Doing', done: 'Done' };
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -18,7 +19,8 @@ export class TasksPanel {
   private ownerId: string | null = null;
   private todos: readonly Todo[] = [];
 
-  render(agent: Agent | null, selected: boolean): void {
+  /** `resume`: the command to get back into this agent's session, or null (privacy, phone). */
+  render(agent: Agent | null, selected: boolean, resume: string | null = null): void {
     const box = $('tasks');
     box.hidden = agent === null;
     if (!agent) {
@@ -33,6 +35,9 @@ export class TasksPanel {
     this.ownerId = agent.id;
     this.todos = agent.todos;
     box.dataset.selected = String(selected);
+    const slot = $('tasks-resume');
+    if (resume) slot.replaceChildren(copyButton('Copy resume command', resume, 'tasks-resume-btn'));
+    else slot.replaceChildren();
     $('tasks-who').textContent = agent.name;
     $('tasks-hint').textContent = selected
       ? 'Selected. Choose it again to clear.'

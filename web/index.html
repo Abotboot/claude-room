@@ -180,6 +180,12 @@
               </button>
             </div>
             <div class="settings-row">
+              <span>Stuck alerts</span>
+              <button type="button" id="settings-stuck" class="switch" aria-pressed="true">
+                On
+              </button>
+            </div>
+            <div class="settings-row">
               <span>Focus mode</span>
               <button type="button" id="settings-focus" class="switch" aria-pressed="false">
                 Off
@@ -297,6 +303,7 @@
         </section>
         <section id="tasks" class="tasks" hidden>
           <h2>TASKS · <span id="tasks-who"></span></h2>
+          <div id="tasks-resume" class="tasks-resume"></div>
           <div id="tasks-hint" class="tasks-hint"></div>
           <div id="tasks-empty" class="tasks-empty" hidden>No todo list yet.</div>
           <div id="tasks-board" class="kanban"></div>

@@ -28,6 +28,7 @@ function privateAgent(a: Agent): Agent {
     a.question === null &&
     a.todos.length === 0 &&
     a.detail === null &&
+    a.thought === null &&
     !a.effect?.label
   )
     return a;
@@ -39,6 +40,7 @@ function privateAgent(a: Agent): Agent {
     todos: a.todos.map((t, i) => ({ ...t, text: `Task ${i + 1}` })),
     // The monitor zoom's code and commands never reach a privacy view.
     detail: null,
+    thought: null,
   };
 }
 

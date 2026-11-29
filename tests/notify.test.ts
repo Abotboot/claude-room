@@ -11,6 +11,7 @@ import {
   redactSecrets,
   type NotifyContext,
 } from '../web/src/ui/notify';
+import { freshWatch } from '../src/shared/stuck';
 
 const T0 = Date.UTC(2026, 10, 28, 9, 0, 0);
 
@@ -34,6 +35,9 @@ const agent = (id: string, over: Partial<Agent> = {}): Agent => ({
   usage: null,
   todos: [],
   effect: null,
+  watch: freshWatch(0),
+  stuck: null,
+  thought: null,
   ...over,
 });
 

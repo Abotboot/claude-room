@@ -1196,3 +1196,48 @@ body.kiosk .desk-view,
 body.overlay .desk-view {
   display: none;
 }
+
+.desk-stuck {
+  margin: -4px 0 8px;
+  padding: 4px 8px;
+  border-left: 4px solid var(--warn);
+  background: rgba(217, 164, 65, 0.15);
+  font-size: 12px;
+}
+
+.desk-thought {
+  margin: -4px 0 8px;
+  color: #5a4232;
+  font-style: italic;
+  font-size: 12px;
+}
+.room .thought {
+  display: block;
+  color: var(--muted);
+  font-style: italic;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tasks-resume-btn {
+  margin: 4px 0 6px;
+  font-family: var(--pixel);
+  font-size: 12px;
+  padding: 3px 10px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.tasks-resume-btn:hover,
+.tasks-resume-btn:focus-visible {
+  border-color: var(--accent);
+}

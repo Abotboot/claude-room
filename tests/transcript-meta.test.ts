@@ -20,7 +20,12 @@ const feed = (lines: string[], acc: TranscriptAcc = emptyTranscript()): Transcri
 
 describe('transcript accumulator', () => {
   it('starts empty', () => {
-    expect(metaOf(emptyTranscript())).toEqual({ model: null, usage: null, todos: null });
+    expect(metaOf(emptyTranscript())).toEqual({
+      model: null,
+      usage: null,
+      todos: null,
+      thought: null,
+    });
   });
 
   it('ignores null infos', () => {
@@ -52,6 +57,7 @@ describe('transcript accumulator', () => {
       model: 'claude-opus-4-5',
       usage: { input: 11, output: 22, cacheRead: 33, cacheWrite: 44, contextTokens: 80 },
       todos: null,
+      thought: 'hello',
     });
   });
 

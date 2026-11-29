@@ -46,3 +46,31 @@ describe('newWaits', () => {
     expect(newWaits(null, asking, false).toasts).toHaveLength(0);
   });
 });
+
+describe('newStuck', () => {
+  const stuckAgent = (id: string, reason: 'same-error' | 'circles', text: string) =>
+    ({ id, name: id, status: 'working', stuck: { reason, text } }) as never;
+
+  it('toasts once when an agent starts looking stuck, and again for a new reason', async () => {
+    const { newStuck } = await import('../web/src/ui/toast-plan');
+    const room = (agents: unknown[]) =>
+      ({
+        agents: Object.fromEntries((agents as { id: string }[]).map((a) => [a.id, a])),
+        bossQueue: [],
+        deskCount: 6,
+      }) as never;
+    const a = stuckAgent('shop', 'same-error', 'Hit the same error 3 times');
+    const first = newStuck(new Set(), room([a]));
+    expect(first.toasts).toEqual([
+      {
+        agentId: 'shop',
+        key: 'shop:same-error',
+        text: 'shop looks stuck: Hit the same error 3 times',
+      },
+    ]);
+    expect(newStuck(first.seen, room([a])).toasts).toEqual([]);
+    const b = stuckAgent('shop', 'circles', 'Ran the same command 5 times in a row');
+    expect(newStuck(first.seen, room([b])).toasts).toHaveLength(1);
+    expect(newStuck(null, room([a])).toasts).toEqual([]); // already stuck on page load: quiet
+  });
+});

@@ -42,6 +42,8 @@ export interface TranscriptLineInfo {
   /** Full replacement list from TodoWrite, or null when this line has none. */
   readonly todos: readonly TodoItem[] | null;
   readonly taskOps: readonly TaskOp[];
+  /** The last text the agent wrote in this message (secret-masked, short), or null. */
+  readonly thought: string | null;
 }
 
 type Obj = Record<string, unknown>;
@@ -111,6 +113,17 @@ function toolsOf(content: unknown): Pick<TranscriptLineInfo, 'todos' | 'taskOps'
   return { todos, taskOps };
 }
 
+const THOUGHT_MAX = 140;
+
+/** The message's last text block: one line, secrets masked, cut short. */
+function thoughtOf(content: unknown): string | null {
+  if (!Array.isArray(content)) return null;
+  let last: string | null = null;
+  for (const block of content)
+    if (isObj(block) && block.type === 'text' && str(block.text)) last = block.text as string;
+  return last === null ? null : truncate(last, THOUGHT_MAX) || null;
+}
+
 function safeJson(line: string): unknown {
   try {
     return JSON.parse(line);
@@ -131,7 +144,8 @@ export function parseTranscriptLine(line: string): TranscriptLineInfo | null {
     messageId: str(m.id),
     usage: usageOf(m),
     ...toolsOf(m.content),
+    thought: thoughtOf(m.content),
   };
-  const useful = info.model || info.usage || info.todos || info.taskOps.length > 0;
+  const useful = info.model || info.usage || info.todos || info.taskOps.length > 0 || info.thought;
   return useful ? info : null;
 }

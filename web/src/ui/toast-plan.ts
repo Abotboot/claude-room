@@ -26,3 +26,22 @@ export function newWaits(
     .map((a) => ({ agentId: a.id, key: waitKey(a), text: noticeFor(a, privacy).body }));
   return { toasts, seen: keys };
 }
+
+/** Agents that just started looking stuck (one toast per agent and reason). */
+export function newStuck(
+  seen: ReadonlySet<string> | null,
+  state: RoomState,
+): { toasts: readonly Toast[]; seen: ReadonlySet<string> } {
+  const stuck = Object.values(state.agents).filter((a) => a.stuck);
+  const keyOf = (a: Agent) => `${a.id}:${a.stuck?.reason ?? ''}`;
+  const keys = new Set(stuck.map(keyOf));
+  if (seen === null) return { toasts: [], seen: keys };
+  const toasts = stuck
+    .filter((a) => !seen.has(keyOf(a)))
+    .map((a) => ({
+      agentId: a.id,
+      key: keyOf(a),
+      text: `${a.name} looks stuck: ${a.stuck?.text ?? ''}`,
+    }));
+  return { toasts, seen: keys };
+}

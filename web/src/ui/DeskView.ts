@@ -1,6 +1,8 @@
 import type { Todo } from '../../../src/shared/todos';
 import type { DeskCard } from './desk-card';
 
+import { copyButton } from './copy';
+
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag);
   e.className = cls;
@@ -57,19 +59,30 @@ export class DeskView {
     head.append(titles, close);
 
     const doing = el('p', 'desk-doing', card.doing);
+    const stuck = card.stuck ? el('p', 'desk-stuck', card.stuck) : null;
+    const thought = card.thought ? el('p', 'desk-thought', `“${card.thought}”`) : null;
     const screen = el('div', 'desk-screen');
     screen.append(el('div', 'desk-screen-title', card.screen.title));
     const pre = el('pre', 'desk-code');
     for (const line of card.screen.lines.slice(0, 14))
       pre.append(el('div', `ln ln-${line.op}`, line.text));
     screen.append(pre);
-    const parts: HTMLElement[] = [head, doing, screen];
+    const parts: HTMLElement[] = [
+      head,
+      doing,
+      ...(thought ? [thought] : []),
+      ...(stuck ? [stuck] : []),
+      screen,
+    ];
     if (card.agentId) {
       const id = card.agentId;
       const full = el('button', 'desk-full', 'Open the monitor');
       full.type = 'button';
       full.addEventListener('click', () => this.onMonitor(id));
-      parts.push(full);
+      const row = el('div', 'desk-actions');
+      row.append(full);
+      if (card.resume) row.append(copyButton('Copy resume command', card.resume, 'desk-full'));
+      parts.push(row);
     }
     if (card.todos.length > 0) {
       parts.push(el('h3', 'desk-sub', 'Sticky notes'));
