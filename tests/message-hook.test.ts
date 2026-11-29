@@ -1,4 +1,4 @@
-import { execSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -7,20 +7,22 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { helloProof } from '../src/server/hook-auth';
 import { startServer, type RoomServer } from '../src/server/server';
 import { hooks } from './fixtures/hooks';
+import { privateBuild } from './helpers/private-build';
 
-const BUILT = 'dist/message.mjs';
+let built = '';
 const SECRET = 'd'.repeat(64);
 let server: RoomServer | null = null;
 let room = '';
 
-beforeAll(() => {
-  // Always rebuild: a stale dist/message.mjs would test old code.
-  execSync('pnpm exec tsup', { stdio: 'ignore' });
-  expect(existsSync(BUILT)).toBe(true);
+beforeAll(async () => {
+  // Built from source into a private folder: never stale, and never a file another test's
+  // build is rewriting while this one copies it.
+  built = join(await privateBuild('message', 'src/cli/message.ts'), 'message.mjs');
+  expect(existsSync(built)).toBe(true);
 }, 60_000);
 beforeEach(() => {
   room = mkdtempSync(join(tmpdir(), 'claude-room-message-hook-'));
-  copyFileSync(BUILT, join(room, 'message.mjs'));
+  copyFileSync(built, join(room, 'message.mjs'));
 });
 afterEach(async () => {
   await server?.close();

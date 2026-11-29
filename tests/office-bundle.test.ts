@@ -3,25 +3,28 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import pkg from '../package.json';
+import { privateBuild } from './helpers/private-build';
 
 const DIST = 'dist';
-const OFFICE = join(DIST, 'office.mjs');
-const COPIED = ['office.mjs', 'web', 'emit.mjs', 'permission.mjs', 'message.mjs'];
+let out = '';
+const office = () => join(out, 'office.mjs');
 
 let child: ChildProcess | null = null;
 const dirs: string[] = [];
 
-beforeAll(() => {
-  // Always rebuild: a stale dist/office.mjs would test old code. The web app comes from
-  // vite, not tsup, so build it too on a fresh checkout where it is missing.
+beforeAll(async () => {
+  // The office is built from source into a private folder: never a stale dist/office.mjs, and
+  // never one another test's build is rewriting. The web app comes from vite, not tsup, and
+  // only vite writes dist/web, so it is built there on a fresh checkout where it is missing.
   if (!existsSync(join(DIST, 'web', 'index.html')))
     execFileSync('pnpm', ['exec', 'vite', 'build', '--config', 'vite.config.ts'], {
       stdio: 'ignore',
     });
-  execFileSync('pnpm', ['exec', 'tsup'], { stdio: 'ignore' });
+  out = await privateBuild('office', 'src/cli/office.ts');
 }, 180_000);
+afterAll(() => rmSync(out, { recursive: true, force: true }));
 
 /** Stop the office and wait until it has closed its store, before its folders go. */
 const stop = (proc: ChildProcess): Promise<void> =>
@@ -71,12 +74,13 @@ async function waitForHealth(port: number, ms: number): Promise<Record<string, u
 
 describe('dist/office.mjs (the office copy that runs in the background)', () => {
   it('has no bare imports', () => {
-    expect(readFileSync(OFFICE, 'utf8')).not.toMatch(/from ["'](ws|zod)["']/);
+    expect(readFileSync(office(), 'utf8')).not.toMatch(/from ["'](ws|zod)["']/);
   });
 
   it('runs from a folder with no node_modules', async () => {
     const app = tempDir('app');
-    for (const name of COPIED) cpSync(join(DIST, name), join(app, name), { recursive: true });
+    cpSync(office(), join(app, 'office.mjs'));
+    cpSync(join(DIST, 'web'), join(app, 'web'), { recursive: true });
     const port = await freePort();
     const home = tempDir('home');
     const claude = tempDir('claude');
