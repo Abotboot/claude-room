@@ -1,4 +1,5 @@
-// Regenerates the README screenshots in docs/screenshots/.
+// Regenerates the README screenshots in docs/screenshots/ (the ?demo office, stats and replay).
+// `pnpm screenshots` then runs scripts/shots (the newer features) and the PNG optimiser.
 //
 //   pnpm build && pnpm screenshots
 //
@@ -14,7 +15,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
-const PORT = 4801;
+// SHOTS_PORT picks another spare port when 4801 is taken (never 4777, your live office).
+const PORT = Number(process.env.SHOTS_PORT ?? 4801);
 const BASE = `http://localhost:${PORT}`;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'docs', 'screenshots');
@@ -236,6 +238,14 @@ async function sendSession() {
 async function captureLive(browser) {
   await sendSession();
   const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+  // The first-visit welcome is seen already, so it never sits over the stats or the replay.
+  await page.addInitScript(() => {
+    try {
+      globalThis.localStorage.setItem('claude-room.welcomed', '1');
+    } catch {
+      // no storage: the welcome shows over the shots, which is easy to spot
+    }
+  });
   await page.goto(`${BASE}/`);
   await page.locator('#status').filter({ hasText: 'live' }).waitFor();
   await page.waitForTimeout(4000);
