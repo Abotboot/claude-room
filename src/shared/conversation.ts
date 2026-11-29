@@ -98,8 +98,7 @@ function userEntries(content: unknown, at: number, results: Map<string, Result>)
     if (b.type === 'tool_result' && str(b.tool_use_id)) {
       const ok = b.is_error !== true;
       results.set(b.tool_use_id as string, { ok, error: ok ? null : errorLine(b.content) });
-    }
-    else if (b.type === 'text' && str(b.text) && isPrompt(b.text as string))
+    } else if (b.type === 'text' && str(b.text) && isPrompt(b.text as string))
       out.push({ kind: 'you', at, text: clip(b.text as string) });
   }
   return out;

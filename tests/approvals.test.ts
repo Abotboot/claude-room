@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   approvalDetail,
-  approvalFor,
   approvalsForAgent,
   bubbleApproval,
   PREVIEW_MAX,
@@ -256,7 +255,7 @@ describe('auditLine', () => {
   });
 });
 
-describe('approvalFor', () => {
+describe('approvalsForAgent', () => {
   const list: PendingApproval[] = [
     {
       id: '1',
@@ -286,10 +285,6 @@ describe('approvalFor', () => {
       createdAt: 3,
     },
   ];
-  it('finds the pending approval for an agent', () => {
-    expect(approvalFor(list, 'b')?.id).toBe('2');
-    expect(approvalFor(list, 'c')).toBeNull();
-  });
   it('lists every pending approval of one agent (parallel tool calls)', () => {
     expect(approvalsForAgent(list, 'a').map((a) => a.id)).toEqual(['1', '3']);
     expect(approvalsForAgent(list, 'c')).toEqual([]);

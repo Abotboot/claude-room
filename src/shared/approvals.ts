@@ -48,13 +48,6 @@ export const DecisionSchema = z
   })
   .strict();
 
-export function approvalFor(
-  list: readonly PendingApproval[],
-  agentId: string,
-): PendingApproval | null {
-  return list.find((a) => a.agentId === agentId) ?? null;
-}
-
 export function approvalsForAgent(
   list: readonly PendingApproval[],
   agentId: string,

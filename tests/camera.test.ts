@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cameraFor, deskAt, deskRect, stepCamera, MAX_ZOOM } from '../web/src/scene/camera';
+import { cameraFor, deskRect, stepCamera, MAX_ZOOM } from '../web/src/scene/camera';
 import { LAYOUT } from '../web/src/scene/layout';
 
-describe('deskRect / deskAt', () => {
+describe('deskRect', () => {
   it('covers each desk: the seated agent, the monitor and the desk front', () => {
     LAYOUT.desks.forEach((desk, i) => {
       const r = deskRect(i);
@@ -11,13 +11,10 @@ describe('deskRect / deskAt', () => {
       expect(inside(desk.chair.x, desk.chair.y - 40)).toBe(true);
       expect(inside(desk.screen.x + 1, desk.screen.y + 1)).toBe(true);
       expect(inside(desk.front.x + desk.front.w - 1, desk.front.y + desk.front.h - 1)).toBe(true);
-      expect(deskAt({ x: desk.screen.x + 5, y: desk.screen.y + 5 })).toBe(i);
     });
   });
 
-  it('desks do not overlap, and the floor between them is not a desk', () => {
-    expect(deskAt({ x: 20, y: 300 })).toBeNull();
-    expect(deskAt({ x: 540, y: 330 })).toBeNull(); // the boss queue spots
+  it('desks do not overlap', () => {
     const rects = LAYOUT.desks.map((_, i) => deskRect(i));
     for (let a = 0; a < rects.length; a++)
       for (let b = a + 1; b < rects.length; b++) {

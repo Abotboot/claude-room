@@ -10,7 +10,6 @@ export const CHECK_STATES = ['success', 'pending', 'failure', 'none'] as const;
 export type CheckState = (typeof CHECK_STATES)[number];
 
 export const MAX_TITLE = 200;
-export const MAX_BRANCH = 255;
 export const MAX_PRS = 20;
 export const MAX_REVIEWS = 20;
 export const MAX_NOTE_TITLES = 5;
@@ -119,7 +118,6 @@ export type GithubDesk = z.infer<typeof GithubDeskSchema>;
  * unavailable: turned on but gh is missing or not logged in (message says how to fix it).
  */
 export const GITHUB_STATES = ['off', 'loading', 'ready', 'unavailable'] as const;
-export type GithubState = (typeof GITHUB_STATES)[number];
 
 export const GithubViewSchema = z.object({
   state: z.enum(GITHUB_STATES),

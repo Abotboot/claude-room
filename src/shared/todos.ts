@@ -128,8 +128,6 @@ const COLUMN_OF: Record<TodoStatus, Column> = {
   completed: 'done',
 };
 
-export const columnOf = (status: TodoStatus): Column => COLUMN_OF[status];
-
 export function toColumns(todos: readonly Todo[]): Columns {
   const by = (col: Column) => todos.filter((t) => COLUMN_OF[t.status] === col);
   return { todo: by('todo'), doing: by('doing'), done: by('done') };

@@ -19,7 +19,6 @@ export const AUTUMN = ['autumn-leaves', 'scarf-coat-rack', 'pumpkin'] as const;
 export const SPRING = ['blossom-branch', 'birds', 'flower-pots'] as const;
 export const SUMMER = ['desk-fan', 'sunshade', 'ice-cream-cart'] as const;
 /** Kept for older callers: the winter overlays. */
-export const SEASONAL = WINTER;
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 const SEASON_LAYERS: Readonly<Record<Season, readonly string[]>> = {
@@ -35,13 +34,11 @@ export const WALL_ITEMS = ['employee-of-the-month', 'poster-1', 'poster-2', 'pos
 export type WallItem = (typeof WALL_ITEMS)[number];
 export type SeasonChoice = 'auto' | Season | 'off';
 export type Upgrade = 'trophy-shelf' | 'bookshelf-big' | 'coffee-machine-deluxe' | 'plant-boss-big';
-export type OfficeEvent = 'party' | 'pizza-box';
 
 export type Rug = (typeof RUGS)[number];
 export type PlantSpot = (typeof PLANT_SPOTS)[number];
 export type Plant = (typeof PLANTS)[number];
 export type DeskItem = (typeof DESK_ITEMS)[number];
-export type WinterChoice = 'auto' | 'on' | 'off';
 
 export interface OfficeLook {
   readonly rug: Rug;
@@ -68,9 +65,6 @@ export function autoTheme(d: Date): Theme {
 /** 1 December to 6 January. */
 export const isWinter = (d: Date): boolean =>
   d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
-
-export const wantWinter = (choice: WinterChoice, d: Date): boolean =>
-  choice === 'on' || (choice === 'auto' && isWinter(d));
 
 /**
  * Spring 1 Mar – 31 May, summer 1 Jun – 21 Sep, autumn 22 Sep – 30 Nov, winter 1 Dec – 6 Jan

@@ -194,7 +194,6 @@ export const ICONS: Readonly<Record<'bell' | 'thumb' | 'rocket', PixelIcon>> = {
     colors: { k: C.ink, c: C.cream, b: 0x7fa6d6, a: C.ask, f: C.warn },
   },
 };
-export type IconName = keyof typeof ICONS;
 
 export function iconPixels(icon: PixelIcon): Array<{ x: number; y: number; key: string }> {
   return icon.rows.flatMap((row, y) =>
