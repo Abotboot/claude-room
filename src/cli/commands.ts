@@ -44,6 +44,7 @@ import {
 import { bold, confirm, dim, green, openBrowser, orange } from './ui';
 import { githubOn } from './github-cmd';
 import { askAutostart, autostartOn, ensureApp, removeAutostart } from './autostart-cmd';
+import { removeLoginItem } from './login-item';
 import { createGhSource } from '../server/github/source';
 import { execRunner } from '../server/github/runner';
 
@@ -223,13 +224,13 @@ function removeApproveScriptIfUnused(): void {
 }
 
 export interface UninstallOptions {
-  /** Takes the macOS login item away; set by the start-at-login code. */
+  /** Takes the macOS login item away; the real one (see login-item.ts) unless replaced. */
   removeLoginItem?: () => void;
 }
 
 export async function uninstall(f: Flags, opts: UninstallOptions = {}): Promise<void> {
   // Autostart belongs to this user, not to one project: only a global uninstall removes it.
-  if (!f.project) removeAutostart(opts.removeLoginItem ?? (() => {}));
+  if (!f.project) removeAutostart(opts.removeLoginItem ?? (() => removeLoginItem()));
   const file = settingsPath(f);
   const { exists, settings } = readSettings(file);
   const { settings: next, removed } = removeHooks(

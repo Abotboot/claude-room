@@ -133,16 +133,16 @@
   - `loginItemOn(agentsDir?: string): boolean`
   - `status(port: number): Promise<StatusLines>` and `printStatus`. The output covers: running or not (via `/health`), since when (server.json mtime), port, whether it was started in the background, autostart on/off and start at login on/off, each with the command that flips it.
   - `stop(port: number): Promise<boolean>`. Reads the pid from server.json, checks that `/health` answers on that port, then sends `SIGTERM` and waits until `/health` stops answering (up to 5 s).
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `plistText` matches the expected label and keys, and escapes `&` and `<` in paths.
   - `setStartAtLogin` writes and removes the plist in a temp `agentsDir` and calls `run` with the exact launchctl args.
   - It returns false with the message on `linux`.
   - `status` reports "not running" for a closed port, and "running, in the background" against a `startServer({ background:true })`.
   - `stop` stops a spawned `dist/office.mjs` and returns true; with nothing running, it returns false and prints `Claude Room is not running.`
-- [ ] **Step 2: Run** `pnpm exec vitest run tests/login-item.test.ts tests/status-cmd.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** as specified in Interfaces.
-- [ ] **Step 4: Run** the same command. Expected: PASS.
-- [ ] **Step 5: Commit** with `feat: start at login on macOS, plus status and stop commands`.
+- [x] **Step 2: Run** `pnpm exec vitest run tests/login-item.test.ts tests/status-cmd.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** as specified in Interfaces.
+- [x] **Step 4: Run** the same command. Expected: PASS.
+- [x] **Step 5: Commit** with `feat: start at login on macOS, plus status and stop commands`.
 
 ### Task 5: Tell the user, show it on the page and in doctor, and write the docs
 

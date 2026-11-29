@@ -12,6 +12,8 @@ import {
 import { parseArgs } from './args';
 import { setGithub } from './github-cmd';
 import { setAutostart } from './autostart-cmd';
+import { loginItemOn, setStartAtLogin } from './login-item';
+import { printStatus, stop } from './status-cmd';
 import { red } from './ui';
 
 const HELP = `
@@ -55,7 +57,7 @@ Office starts by itself (install asks once):
 
 /** Only turning something off: leave the rest of the setup alone. */
 function onlyTurningOff(f: Flags): boolean {
-  const toggles = [f.approve, f.messages, f.github, f.autostart];
+  const toggles = [f.approve, f.messages, f.github, f.autostart, f.startAtLogin];
   return toggles.includes(false) && !toggles.includes(true);
 }
 
@@ -71,14 +73,21 @@ async function main(): Promise<void> {
       if (flags.approve === false) await setApproveFromScreen(flags, false);
       if (flags.messages === false) await setMessages(flags, false);
       if (flags.github === false) await setGithub(flags, false);
-      // TODO(Task 4, start at login): pass loginItemOn from ./login-item here, so turning
-      // autostart off keeps the app copy that the LaunchAgent runs.
-      if (flags.autostart === false) await setAutostart(flags, false);
+      // Turning autostart off keeps the app copy while the login item still runs it.
+      if (flags.autostart === false) await setAutostart({ ...flags, loginItemOn }, false);
+      if (flags.startAtLogin === false) await setStartAtLogin(flags, false);
       if (onlyTurningOff(flags)) return;
       if (!(await install(flags))) return;
       if (flags.approve) await setApproveFromScreen(flags, true);
       if (flags.messages) await setMessages(flags, true);
       if (flags.github) await setGithub(flags, true);
+      // The flag is the answer, as with --autostart: no second question.
+      if (flags.startAtLogin) await setStartAtLogin({ ...flags, yes: true }, true);
+      return;
+    case 'status':
+      return printStatus(flags.port);
+    case 'stop':
+      if (!(await stop(flags.port))) process.exitCode = 1;
       return;
     case 'uninstall':
       return uninstall(flags);

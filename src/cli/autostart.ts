@@ -39,6 +39,11 @@ const canonical = (p: string): string => {
 const isDefault = (value: string | undefined, fallback: string): boolean =>
   value === undefined || canonical(value) === canonical(fallback);
 
+/** True when CLAUDE_ROOM_HOME and CLAUDE_CONFIG_DIR are unset or name the default folders. */
+export const usesDefaultFolders = (env: NodeJS.ProcessEnv, home: string): boolean =>
+  isDefault(env.CLAUDE_ROOM_HOME, roomOf(home)) &&
+  isDefault(env.CLAUDE_CONFIG_DIR, join(home, '.claude'));
+
 /** True when autostart.json holds {"version":1,"enabled":true}. Anything else means off. */
 function enabledIn(text: string | null): boolean {
   try {
@@ -62,8 +67,7 @@ export function shouldAutostart(
 ): boolean {
   if (env.CLAUDE_ROOM_NO_AUTOSTART === '1') return false;
   const room = roomOf(home);
-  if (!isDefault(env.CLAUDE_ROOM_HOME, room)) return false;
-  if (!isDefault(env.CLAUDE_CONFIG_DIR, join(home, '.claude'))) return false;
+  if (!usesDefaultFolders(env, home)) return false;
   if (!enabledIn(read(join(room, 'autostart.json')))) return false;
   return read(join(room, 'app', 'office.mjs')) !== null;
 }

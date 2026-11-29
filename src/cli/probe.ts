@@ -4,8 +4,14 @@ import { connect } from 'node:net';
 
 const PROBE_TIMEOUT_MS = 800;
 
-/** True when a Claude Room office answers /health on this port. */
-export const health = (port: number): Promise<boolean> =>
+export interface HealthInfo {
+  version: string;
+  /** Started by the hook or a login item, not from a terminal. */
+  background: boolean;
+}
+
+/** What a Claude Room office on this port says about itself; null when none answers. */
+export const healthInfo = (port: number): Promise<HealthInfo | null> =>
   new Promise((resolve) => {
     const req: ClientRequest = request(
       {
@@ -22,14 +28,30 @@ export const health = (port: number): Promise<boolean> =>
         res.on('data', (c) => (body += c));
         res.on('end', () => {
           req.destroy();
-          resolve(body.includes('"claude-room"'));
+          resolve(parseHealth(body));
         });
       },
     );
     req.on('timeout', () => req.destroy());
-    req.on('error', () => resolve(false));
+    req.on('error', () => resolve(null));
     req.end();
   });
+
+function parseHealth(body: string): HealthInfo | null {
+  try {
+    const v = JSON.parse(body) as { name?: unknown; version?: unknown; background?: unknown };
+    if (v?.name !== 'claude-room') return null;
+    return {
+      version: typeof v.version === 'string' ? v.version : 'unknown',
+      background: v.background === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** True when a Claude Room office answers /health on this port. */
+export const health = async (port: number): Promise<boolean> => (await healthInfo(port)) !== null;
 
 /** True when anything accepts a connection on this port. */
 export const listening = (port: number): Promise<boolean> =>

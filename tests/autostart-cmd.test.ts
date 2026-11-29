@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +12,7 @@ import {
   setAutostart,
 } from '../src/cli/autostart-cmd';
 import { uninstall, type Flags } from '../src/cli/commands';
+import { loginItemOn } from '../src/cli/login-item';
 import { expectMode } from './helpers/mode';
 
 let home = '';
@@ -190,7 +184,27 @@ describe('install and uninstall', () => {
     expect(existsSync(app())).toBe(false);
   });
 
-  it.todo('--no-autostart from the CLI keeps app/ while the start-at-login plist exists (Task 4)');
+  it('--no-autostart keeps app/ while the start-at-login plist exists', async () => {
+    const agents = join(home, 'LaunchAgents');
+    mkdirSync(agents);
+    writeFileSync(join(agents, 'com.claude-room.office.plist'), '<plist/>');
+    await askAutostart({ yes: false, autostart: true, from });
+    await askAutostart({
+      yes: false,
+      autostart: false,
+      from,
+      loginItemOn: () => loginItemOn(agents),
+    });
+    expect(autostartOn()).toBe(false);
+    expect(existsSync(join(app(), 'office.mjs'))).toBe(true);
+  });
+
+  it('uninstall never touches the real login item from a throwaway office', async () => {
+    // No removeLoginItem given: the real one runs, and refuses while CLAUDE_ROOM_HOME is a temp dir.
+    await setAutostart({ yes: true, from }, true);
+    await uninstall(flags());
+    expect(existsSync(app())).toBe(false);
+  });
 
   it('uninstall removes app/, autostart.json and the login item', async () => {
     await setAutostart({ yes: true, from }, true);
