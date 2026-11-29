@@ -10,6 +10,7 @@ import { canDispatchCourier, courierStop, freshEffects, queueDelivery } from './
 import { LAYOUT, tileCenter, toTile, type Point } from './layout';
 import { findPath } from './pathfinding';
 import type { SpriteSet } from './sprites';
+import { DESTROY_DEEP } from './dispose';
 
 const CELEBRATE_MS = 1_800;
 const PIZZA_KEY = 'claude-room.pizza-day';
@@ -69,7 +70,7 @@ export class FxDirector {
   clear(): void {
     this.queued.clear();
     this.layer.clear();
-    for (const c of this.couriers.values()) c.destroy({ children: true });
+    for (const c of this.couriers.values()) c.destroy(DESTROY_DEEP);
     this.couriers.clear();
   }
 
@@ -132,7 +133,7 @@ export class FxDirector {
     for (const [id, c] of this.couriers) {
       this.steer(c, spotOf(id));
       if (c.update(dtMs)) continue;
-      c.destroy({ children: true });
+      c.destroy(DESTROY_DEEP);
       this.couriers.delete(id);
       // The next queued delivery for this agent comes now.
       const [next, ...rest] = this.queued.get(id) ?? [];

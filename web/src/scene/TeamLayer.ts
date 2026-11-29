@@ -3,6 +3,7 @@ import type { Point } from './layout';
 import { dottedSegments } from './links';
 import { C } from './palette';
 import { PaperPlane } from './PaperPlane';
+import { DESTROY_DEEP } from './dispose';
 
 /** Keeps the room calm: extra notes beyond this are simply not drawn. */
 const MAX_PLANES = 6;
@@ -41,7 +42,7 @@ export class TeamLayer extends Container {
   update(dtMs: number): void {
     const done = this.planes.filter((p) => !p.update(dtMs));
     if (done.length === 0) return;
-    for (const p of done) p.destroy({ children: true });
+    for (const p of done) p.destroy(DESTROY_DEEP);
     this.planes = this.planes.filter((p) => !done.includes(p));
   }
 }

@@ -2,6 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { BubbleBox } from './bubbleLayout';
 import { C } from './palette';
 import { pixelText } from './glyphs';
+import { DESTROY_DEEP } from './dispose';
 
 export type BubbleStyle = 'normal' | 'ask' | 'error' | 'done';
 /**
@@ -164,7 +165,7 @@ export class Bubble extends Container {
   }
 
   private drawButtons(visible: boolean, x: number, y: number): void {
-    this.buttons.removeChildren().forEach((c) => c.destroy({ children: true }));
+    this.buttons.removeChildren().forEach((c) => c.destroy(DESTROY_DEEP));
     this.buttons.visible = visible;
     if (!visible) return;
     const make = (label: string, fill: number, choice: BubbleChoice, bx: number) => {

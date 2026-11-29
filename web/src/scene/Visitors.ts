@@ -4,6 +4,7 @@ import type { Theme } from './office-look';
 import { findPath } from './pathfinding';
 import { VISITOR_ANIMS, type VisitorAnim, type VisitorFrames } from './sprites';
 import { isScheduled, visitorPresent, type VisitorKind } from './visitor-schedule';
+import { DESTROY_DEEP } from './dispose';
 
 const SCALE = 2;
 const SPEED = 95; // px per second, about as quick as the agents
@@ -215,7 +216,7 @@ export class Visitors {
     for (const [kind, v] of this.here) {
       this.steer(v);
       if (!v.update(dtMs)) {
-        v.destroy();
+        v.destroy(DESTROY_DEEP);
         this.here.delete(kind);
       }
     }

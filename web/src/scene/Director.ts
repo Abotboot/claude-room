@@ -18,6 +18,7 @@ import type { SpriteSet } from './sprites';
 import { assignTargets, type Target } from './targets';
 import { TeamLayer } from './TeamLayer';
 import { screenMode } from './screen-mode';
+import { DESTROY_DEEP } from './dispose';
 
 /** Minimum time at a spot before a non-urgent move, so quick tool calls don't cause jitter. */
 const DWELL_MS = 1_500;
@@ -150,8 +151,8 @@ export class Director {
   reset(): void {
     this.handoffs.clear();
     for (const char of this.chars.values()) {
-      char.bubble.destroy({ children: true });
-      char.destroy({ children: true });
+      char.bubble.destroy(DESTROY_DEEP);
+      char.destroy(DESTROY_DEEP);
     }
     this.chars.clear();
     // A courier on its way to an agent of the old room must not walk on into the new one.
@@ -250,8 +251,8 @@ export class Director {
       if (this.handoffs.drive(id, char, at, dtMs)) this.committed.delete(id);
       else this.steer(id, char);
       if (!char.update(dtMs)) {
-        char.bubble.destroy({ children: true });
-        char.destroy({ children: true });
+        char.bubble.destroy(DESTROY_DEEP);
+        char.destroy(DESTROY_DEEP);
         this.chars.delete(id);
         this.committed.delete(id);
         if (this.hovered === id) this.hovered = null;
