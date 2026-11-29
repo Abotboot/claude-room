@@ -11,6 +11,12 @@ export interface Box {
   readonly h: number;
 }
 
+/** The two glass panes of the office window (measured on the background art). */
+export const WINDOW_PANES: readonly Box[] = [
+  { x: 670, y: 18, w: 102, h: 88 },
+  { x: 784, y: 18, w: 98, h: 88 },
+];
+
 /** Roughly this share of hours are rainy. */
 export const RAIN_SHARE = 0.25;
 const FALL_PX_PER_S = 140;

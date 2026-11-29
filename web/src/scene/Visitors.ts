@@ -5,6 +5,7 @@ import { findPath } from './pathfinding';
 import { VISITOR_ANIMS, type VisitorAnim, type VisitorFrames } from './sprites';
 import { isScheduled, visitorPresent, type VisitorKind } from './visitor-schedule';
 import { DESTROY_DEEP } from './dispose';
+import { WINDOW_PANES } from './weather';
 
 const SCALE = 2;
 const SPEED = 95; // px per second, about as quick as the agents
@@ -33,10 +34,7 @@ const KINDS: readonly VisitorKind[] = ['cat', 'pigeon', 'cleaner', 'mail', 'plum
 const INDOOR = new Set<VisitorKind>(['cat', 'mail', 'plumber', 'client']);
 const CHECK_MS = 5_000;
 /** The two window panes; outside visitors are clipped to them (the frame stays in front). */
-const PANES = [
-  { x: 670, y: 18, w: 102, h: 88 },
-  { x: 784, y: 18, w: 98, h: 88 },
-] as const;
+const PANES = WINDOW_PANES;
 
 type Phase = 'in' | 'stay' | 'out';
 
