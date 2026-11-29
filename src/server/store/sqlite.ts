@@ -2,6 +2,7 @@ import { chmodSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import type * as Sqlite from 'node:sqlite';
+import { storedProject } from '../../shared/project';
 import { parseStoredEvent, withoutDetail } from '../../shared/stored-event';
 import { ensurePrivateDir } from '../audit';
 import { DEFAULT_RANGE_LIMIT, type EventRange, type EventStore } from './types';
@@ -45,9 +46,10 @@ export function openSqliteStore(sqlite: SqliteModule, file: string): EventStore 
   );
   const remove = db.prepare('DELETE FROM events WHERE at < ?');
   const counts = db.prepare(
-    `SELECT json_extract(data, '$.project') AS project, COUNT(*) AS n FROM events
+    `SELECT json_extract(data, '$.project') AS project, json_extract(data, '$.cwd') AS cwd,
+     COUNT(*) AS n FROM events
      WHERE at >= ? AND at <= ? AND json_extract(data, '$.kind') = 'tool_start'
-     GROUP BY project`,
+     GROUP BY project, cwd`,
   );
 
   return {
@@ -68,10 +70,13 @@ export function openSqliteStore(sqlite: SqliteModule, file: string): EventStore 
       return { events, truncated: rows.length > limit };
     },
     toolCounts(from, to) {
-      const rows = counts.all(from, to) as Array<{ project: unknown; n: unknown }>;
-      return Object.fromEntries(
-        rows.flatMap((r) => (typeof r.project === 'string' ? [[r.project, Number(r.n)]] : [])),
-      );
+      const rows = counts.all(from, to) as Array<{ project: unknown; cwd: unknown; n: unknown }>;
+      // Old worktree events were filed under the worktree name: fold them into their repo.
+      return rows.reduce<Record<string, number>>((out, r) => {
+        if (typeof r.project !== 'string') return out;
+        const name = storedProject(r.project, typeof r.cwd === 'string' ? r.cwd : '');
+        return { ...out, [name]: (out[name] ?? 0) + Number(r.n) };
+      }, {});
     },
     prune(olderThan) {
       return Number(remove.run(olderThan).changes);

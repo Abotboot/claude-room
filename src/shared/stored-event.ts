@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { EFFECT_KINDS } from './celebrations';
 import type { RoomEvent } from './events';
 import { safeModelId } from './models';
+import { storedProject } from './project';
 import { MAX_TODOS, MAX_TODO_TEXT, type TodoChange } from './todos';
 
 /**
@@ -113,8 +114,13 @@ export const withoutDetail = (e: RoomEvent): RoomEvent =>
 export function parseStoredEvent(raw: unknown): RoomEvent | null {
   const r = StoredEventSchema.safeParse(raw);
   if (!r.success) return null;
-  const { activity, todos, ...fields } = r.data;
-  const rest = { ...fields, todos: (todos ?? null) as TodoChange | null, detail: null };
+  const { activity, todos, project, ...fields } = r.data;
+  const rest = {
+    ...fields,
+    project: storedProject(project, fields.cwd),
+    todos: (todos ?? null) as TodoChange | null,
+    detail: null,
+  };
   if (!activity) return { ...rest, activity: null };
   const { tool, ...act } = activity;
   return { ...rest, activity: tool === undefined ? act : { ...act, tool } };

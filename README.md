@@ -105,6 +105,10 @@ who is in the room, the boss queue, the agent's todo list and a live activity lo
 One room per project. Tabs over the office switch between **All** and each project; the
 **Rooms** cards in the sidebar show how many agents each has and who is waiting.
 
+Agents working in a git worktree inside a repo (`<repo>/.claude/worktrees/<name>` or
+`<repo>/.worktrees/<name>`) join that repo's room, with its name, colour and stats. Older
+history from such worktrees is moved into the repo's room too.
+
 <p align="center"><img src="docs/screenshots/office-live.png" alt="Two projects in one office: an agent editing, one running tests, one searching the web and one waiting at the boss desk" width="720"></p>
 
 ### Boss queue
