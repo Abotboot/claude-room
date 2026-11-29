@@ -257,6 +257,16 @@ The **Look** part of the settings panel has two choices, remembered in this brow
 Want to draw a whole new office (a cabin, a space station)? [docs/theme-kit.md](docs/theme-kit.md)
 lists every layer, file name, size and position the art needs.
 
+### Command palette and shortcuts
+
+Press **Ctrl+K** (**Cmd+K** on a Mac) for the command palette: type a few letters to find an
+agent (watch its monitor or open its conversation), any office item's card, the lighting, page
+theme or office colours, privacy mode, settings, replay or today's stats. ↑ and ↓ choose,
+Enter runs, Esc closes and puts focus back where it was. Press **?** for the list of keyboard
+shortcuts. Neither key does anything while you type in a text field. The palette offers only
+what the page shows: privacy mode keeps conversations out, phones get agents and items only,
+and the kiosk and stream overlay have no palette.
+
 ### Privacy, kiosk and stream overlay
 
 - **Privacy mode** (press `P` or the **Privacy** button) hides file names, commands and
