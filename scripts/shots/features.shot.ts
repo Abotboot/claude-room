@@ -14,8 +14,6 @@ import { AGENTS, GITHUB, TALKER, writeTranscript } from './fixtures';
 
 const PORT = Number(process.env.SHOTS_PORT ?? 4803);
 const OUT = resolve('docs/screenshots');
-const HOME = mkdtempSync(join(tmpdir(), 'claude-room-shots-ts-'));
-const PROJECTS = join(HOME, '.claude', 'projects');
 const BASE = `http://localhost:${PORT}`;
 
 interface Cam {
@@ -38,14 +36,18 @@ const chars = (page: Page) =>
 
 let server: RoomServer | null = null;
 let transcript = '';
+// Made in beforeAll, not at load: Playwright also loads this file to list the tests.
+let home = '';
 
 test.beforeAll(async () => {
-  transcript = writeTranscript(PROJECTS);
+  home = mkdtempSync(join(tmpdir(), 'claude-room-shots-ts-'));
+  const projects = join(home, '.claude', 'projects');
+  transcript = writeTranscript(projects);
   const source: GithubSource = { load: () => Promise.resolve(GITHUB) };
   server = await startServer({
     port: PORT,
     webDir: resolve('dist/web'),
-    transcripts: { root: PROJECTS },
+    transcripts: { root: projects },
     hookSecret: randomBytes(24).toString('base64url'),
     messages: { logFile: null },
     github: { source, intervalMs: 60_000 },
@@ -54,7 +56,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await server?.close();
-  rmSync(HOME, { recursive: true, force: true });
+  if (home) rmSync(home, { recursive: true, force: true });
 });
 
 async function feed(request: APIRequestContext) {
