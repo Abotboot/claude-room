@@ -170,7 +170,8 @@ only: phones never get it, and privacy mode closes it.
 Read from each session's transcript in `~/.claude/projects`. The bar over a character is the
 context window left (200k tokens assumed unless the model id ends in `[1m]`); it fetches a
 coffee when the context is compacted. Costs per agent and the "$X.XX today" chip are **estimates** at
-public list prices (`src/shared/pricing.ts`), not a bill. Turn the bars off with **Meters**.
+public list prices (`src/shared/pricing.ts`), not a bill. Turn the bars off with **Energy bars**
+in Settings (the gear).
 
 ### Whiteboard and tasks
 
@@ -180,7 +181,8 @@ the **Tasks** panel of the sidebar. Click a character to show its list.
 ### Celebrations and couriers
 
 Passing tests throw confetti, a commit rings a bell, a push launches a rocket, and MCP calls
-arrive by courier with the connector's name on the box. Turn them all off with **Effects**.
+arrive by courier with the connector's name on the box. Turn them all off with **Effects** in
+Settings.
 
 ### Replay
 
@@ -202,14 +204,36 @@ and press **Record replay**: it records what plays until you click again or the 
 
 <p align="center"><img src="docs/screenshots/stats.png" alt="Today's stats: files changed, tests, commits, cost, boss visits and an hourly heatmap" width="720"></p>
 
+### First visit and settings
+
+The first time you open the office, a short welcome (four small steps) says what you are
+looking at, what to click, where the settings are and how privacy mode works. Skip it, finish
+it or press Esc: it never shows again in that browser. It never shows in the demo, kiosk, stream
+overlay or phone view. While no agent is in the room, a note says how agents walk in and how to
+check the setup with `npx claude-room doctor`.
+
+The bottom bar keeps the everyday buttons (sound, privacy, replay, bell, items, stats,
+recording, mini window). Everything else is in one **Settings** panel (the gear), in sections:
+
+- **Look:** lighting, page theme, office colours, season and holiday decorations, and the decor
+  (rug, plants, desk items, posters, employee of the month).
+- **Sound:** sound on or off, volume and the lo-fi loop.
+- **Privacy:** privacy mode and hiding project names.
+- **Office:** energy bars, effects, focus mode, stuck alerts and an optional **daily cost
+  limit**: when today's estimated cost passes it, the cost chip turns red and you get one note
+  that day.
+- **Opt-ins:** whether approve from the screen, messages from the screen and GitHub in the
+  office are on, with the command that turns each one on or off. The page only shows this; the
+  terminal command changes it.
+- **Characters:** the character editor (below).
+
+Your choices are remembered in this browser, as before.
+
 ### Character editor
 
-The gear button gives each project a display name, a shirt color and a hat. Settings are saved
-in `~/.claude-room/config.json`, so every open tab shows the same office.
-
-The same panel has sound and privacy switches and an optional **daily cost limit**: when
-today's estimated cost passes it, the cost chip turns red and you get one note that day. The
-limit is remembered in this browser.
+The **Characters** part of the settings panel gives each project a display name, a shirt color
+and a hat. They are saved in `~/.claude-room/config.json`, so every open tab shows the same
+office.
 
 Some hours it rains on the office window (add `?rain` to the address to see it now). With
 reduced motion turned on in your system settings, it never rains.
@@ -242,9 +266,9 @@ lists every layer, file name, size and position the art needs.
   the mouse pointer hides after 3 seconds. Good for a spare screen or a TV.
 - `http://localhost:4777/?overlay=1`: transparent background with only the characters and
   their bubbles, for an OBS browser source.
-- Lighting: **Auto** follows the clock (morning, day, evening, night), or pick one. An empty
-  office always shows at night.
-- Office look (gear button): choose the lounge rug, the three floor plants and the item on each
+- Lighting (Settings, **Look**): **Auto** follows the clock (morning, day, evening, night), or
+  pick one. An empty office always shows at night.
+- Office look (Settings, **Look**): choose the lounge rug, the three floor plants and the item on each
   desk. Rugs, plants and some desk items are unlocked by achievements (see **Stats**).
 - Seasons: autumn (leaves, a scarf on the coat rack, a pumpkin) from 22 September to 30
   November, winter (pine tree, string lights, wreath, snow) from 1 December to 6 January. Pick
@@ -260,7 +284,8 @@ lists every layer, file name, size and position the art needs.
 
 **Off by default.** The speaker button turns on soft typing, footsteps, a ding when someone
 reaches the boss, a bell and an error buzz, each rate-limited so a busy office stays calm. A
-volume slider and an optional ambient **Lo-fi** loop appear once sound is on. Everything is
+volume slider and an optional ambient **Lo-fi** loop appear in Settings (**Sound**) once sound
+is on. Everything is
 synthesized in the browser; nothing is downloaded.
 
 ### Phone view (opt-in)
