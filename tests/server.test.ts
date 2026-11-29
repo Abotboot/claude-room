@@ -264,6 +264,7 @@ describe('websocket frames from clients', () => {
     await new Promise((r) => ws.once('message', r));
     const closed = new Promise<number>((r) => ws.once('close', (code) => r(code)));
     ws.send('x'.repeat(64 * 1024));
-    expect(await closed).toBe(1009);
+    // 1009 (message too big); Windows may reset the connection before the close frame (1006).
+    expect([1009, 1006]).toContain(await closed);
   });
 });
