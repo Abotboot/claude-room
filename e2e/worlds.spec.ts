@@ -13,11 +13,11 @@ const BASE =
 test('?world= opens a drawn world for this page only, without saving it', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/?demo&test&world=station');
+  await page.goto('/?demo&test&world=space-station');
   await ready(page);
-  await expect(page.locator('html')).toHaveAttribute('data-world', 'station');
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'space-station');
   await page.locator('#settings-toggle').click();
-  await expect(page.locator('#look-world')).toHaveValue('station');
+  await expect(page.locator('#look-world')).toHaveValue('space-station');
   expect(await page.evaluate(() => localStorage.getItem('claude-room.world'))).toBeNull();
   // Click areas follow the drawn parts: only the items every room has.
   await expect.poll(async () => (await spots(page)).length).toBeGreaterThan(5);
@@ -32,13 +32,13 @@ test('the world picker switches live and is remembered', async ({ page }) => {
   const canvas = page.locator('#canvas canvas');
   const before = await canvas.screenshot();
   await page.locator('#settings-toggle').click();
-  await page.locator('#look-world').selectOption('cabin');
-  await expect(page.locator('html')).toHaveAttribute('data-world', 'cabin');
+  await page.locator('#look-world').selectOption('cozy-cabin');
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'cozy-cabin');
   await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
   await page.reload();
   await ready(page);
-  await expect(page.locator('html')).toHaveAttribute('data-world', 'cabin');
-  await expect(page.locator('#look-world')).toHaveValue('cabin');
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'cozy-cabin');
+  await expect(page.locator('#look-world')).toHaveValue('cozy-cabin');
   // And back to the painted office.
   await page.locator('#settings-toggle').click();
   await page.locator('#look-world').selectOption('classic');
@@ -50,23 +50,60 @@ test('the command palette can pick a world', async ({ page }) => {
   await page.goto('/?demo&test&focus');
   await ready(page);
   await page.keyboard.press('Control+k');
-  await page.keyboard.type('office world neon');
+  await page.keyboard.type('office world cyberpunk');
   await page.keyboard.press('Enter');
-  await expect(page.locator('html')).toHaveAttribute('data-world', 'neon');
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'cyberpunk-loft');
 });
 
 test('people are re-drawn for each world as it switches, without errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/?demo&test&world=neon');
+  await page.goto('/?demo&test&world=cyberpunk-loft');
   await ready(page);
   await page.locator('#settings-toggle').click();
   // The demo walks its agents in; switch with them in the room (each world draws its people).
   await page.waitForTimeout(3_000);
-  for (const world of ['station', 'cabin', 'classic', 'neon']) {
+  for (const world of ['space-station', 'cozy-cabin', 'classic', 'cyberpunk-loft']) {
     await page.locator('#look-world').selectOption(world);
     await expect(page.locator('html')).toHaveAttribute('data-world', world);
     await page.waitForTimeout(400);
   }
+  expect(errors).toEqual([]);
+});
+
+test('every world: picked in settings, changes the room, opens item cards, survives a reload', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/?demo&test&focus');
+  await ready(page);
+  const canvas = page.locator('#canvas canvas');
+  const ids = await page
+    .locator('#look-world option')
+    .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  expect(ids).toEqual(['classic', 'space-station', 'cozy-cabin', 'cyberpunk-loft']);
+  for (const id of ids.slice(1)) {
+    const before = await canvas.screenshot();
+    await page.locator('#settings-toggle').click();
+    await page.locator('#look-world').selectOption(id);
+    await expect(page.locator('html')).toHaveAttribute('data-world', id);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
+    // Item cards still open over a drawn world.
+    await page.locator('#items-toggle').click();
+    await page.locator('#items-menu').getByRole('button', { name: 'Door' }).click();
+    await expect(page.locator('.item-view .desk-title')).toHaveText('Door');
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await ready(page);
+    await expect(page.locator('html')).toHaveAttribute('data-world', id);
+  }
+  await page.locator('#settings-toggle').click();
+  await page.locator('#look-world').selectOption('classic');
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'classic');
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'classic');
   expect(errors).toEqual([]);
 });
