@@ -58,8 +58,8 @@ const PARTS: Readonly<Record<string, Readonly<Record<string, Field>>>> = {
     rim: 'colour?',
     props: { many: DESK_PROPS },
   },
-  chairs: { seat: 'colour', frame: 'colour' },
-  monitors: { frame: 'colour' },
+  chairs: { seat: 'colour', frame: 'colour', edge: 'colour?' },
+  monitors: { frame: 'colour', edge: 'colour?', standby: 'colour?' },
   plants: { pot: 'colour', leaf: 'colour', kind: PLANT_KINDS, glow: 'colour' },
   signs: { main: 'colour', second: 'colour' },
   lamps: { pole: 'colour', shade: 'colour', glow: 'colour' },
@@ -205,6 +205,7 @@ function lightingPart(raw: unknown, pal: Palette, n: Notes): World['lighting'] {
       ambientStrength: strength(r.ambientStrength, `${at}.ambientStrength`, def.ambientStrength, n),
       lampGlow: strength(r.lampGlow, `${at}.lampGlow`, def.lampGlow, n),
       windowLight: strength(r.windowLight, `${at}.windowLight`, def.windowLight, n),
+      shadow: strength(r.shadow, `${at}.shadow`, def.shadow, n),
     };
   };
   return Object.fromEntries(THEMES.map((t) => [t, one(t)])) as World['lighting'];

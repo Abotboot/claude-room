@@ -51,12 +51,12 @@ export const PLACES = {
     w: item('clock').x - (BOARD.x + BOARD.w) - 32,
     h: 96,
   } as Rect,
-  /** The rug under the boss's queue. */
+  /** The rug under the boss's queue; it ends above the first row's chair backs. */
   rug: {
     x: LAYOUT.queue.reduce((m, p) => Math.min(m, p.x), Infinity) - 90,
     y: 300,
     w: 380,
-    h: 96,
+    h: 72,
   } as Rect,
 } as const;
 

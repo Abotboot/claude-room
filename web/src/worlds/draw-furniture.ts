@@ -1,6 +1,7 @@
 /** Desks, chairs, monitors, the boss desk and the bookshelf. Pure (writes a pixel buffer). */
 import type { Desk } from '../scene/layout';
 import { bevel, highlight, mix, outline, rect, recolour, shade, type Pixels } from './pixels';
+import { bossChair, bossDeskItems, bossTop } from './draw-boss';
 import { deskProp } from './draw-props';
 import { art, ART_SCALE, PLACES } from './places';
 import type { World } from './recipe';
@@ -39,6 +40,10 @@ function chair(p: Pixels, w: World, cx: number, top: number, width = 18, height 
   rect(p, x + 3, top + 3, width - 6, 1, highlight(pad, 0.25));
   rect(p, x + 3, top + height - 5, width - 6, 1, shade(pad, 0.3));
   rect(p, cx - 1, top + height, 2, 3, frame);
+  if (w.chairs.edge === null) return;
+  rect(p, x + 1, top, width - 2, 1, w.chairs.edge);
+  rect(p, x, top + 1, 1, height - 2, mix(w.chairs.edge, frame, 0.4));
+  rect(p, x + width - 1, top + 1, 1, height - 2, mix(w.chairs.edge, frame, 0.4));
 }
 
 /** Under the panel: legs, or (a hovering console) a light strip and a glow right under it. */
@@ -63,7 +68,9 @@ function monitor(p: Pixels, w: World, desk: Desk): void {
   const s = art(desk.screen);
   const f = w.monitors.frame;
   bevel(p, s.x - 2, s.y - 2, s.w + 4, s.h + 4, f, INK);
-  rect(p, s.x, s.y, s.w, s.h, 0x181e26); // the code draws the live screen here
+  if (w.monitors.edge !== null) outline(p, s.x - 2, s.y - 2, s.w + 4, s.h + 4, w.monitors.edge);
+  // The code draws the live screen here (in the standby colour while nobody works).
+  rect(p, s.x, s.y, s.w, s.h, w.monitors.standby ?? 0x181e26);
   const mid = s.x + Math.floor(s.w / 2);
   rect(p, mid - 2, s.y + s.h + 2, 4, 3, shade(f, 0.2));
   rect(p, mid - 6, s.y + s.h + 5, 12, 1, f);
@@ -109,17 +116,10 @@ function keyboard(p: Pixels, w: World, cx: number, y: number): void {
   rect(p, cx - 4, y + 2, 8, 1, shade(body, 0.2));
 }
 
-/** Where the boss desk's top sits (art pixels). */
-function bossTop(): Box {
-  const b = art(PLACES.bossDesk);
-  return { x: b.x + 2, y: b.y + 34, w: b.w - 4, h: 20 };
-}
-
 function bossDesk(p: Pixels, w: World): void {
   const b = art(PLACES.bossDesk);
   const cx = b.x + Math.floor(b.w / 2);
-  chair(p, w, cx, b.y + 8, 28, 28);
-  rect(p, cx - 10, b.y + 6, 20, 3, highlight(w.chairs.frame, 0.3));
+  bossChair(p, w, cx, b.y + 6);
   const top = bossTop();
   floorShadow(p, b.x + 6, b.y + b.h - 1, b.w - 8, 3);
   bevel(p, top.x, top.y, top.w, top.h, w.desks.top, INK);
@@ -134,6 +134,7 @@ function bossDesk(p: Pixels, w: World): void {
   };
   rect(p, label.x - 18, label.y - 6, 36, 11, shade(w.desks.front, 0.35));
   outline(p, label.x - 18, label.y - 6, 36, 11, mix(w.door.handle, INK, 0.3));
+  bossDeskItems(p, w);
 }
 
 /** A thin light along each desk top's front edge, drawn after the lighting so it stays lit. */

@@ -18,7 +18,8 @@ export type FloorPattern = (typeof FLOOR_PATTERNS)[number];
 export const OUTSIDES = ['city', 'stars-planet', 'forest-snow', 'rain-neon'] as const;
 export type Outside = (typeof OUTSIDES)[number];
 
-export const RUG_PATTERNS = ['plain', 'stripes', 'diamonds'] as const;
+/** Plain, stripes, diamonds, or deck plates (riveted steel plates with a hazard-striped edge). */
+export const RUG_PATTERNS = ['plain', 'stripes', 'diamonds', 'deck'] as const;
 export type RugPattern = (typeof RUG_PATTERNS)[number];
 
 /**
@@ -96,6 +97,11 @@ export interface LightingRecipe {
   readonly lampGlow?: number;
   /** How much light falls on the floor under the window. */
   readonly windowLight?: number;
+  /**
+   * How much darker the room gets away from its lights (lamps, desks, the fire): about 0.4 at
+   * night, 0.15 in the evening, 0 by day. The pools of light round each lamp stay lit.
+   */
+  readonly shadow?: number;
 }
 
 export interface WorldRecipe {
@@ -138,8 +144,19 @@ export interface WorldRecipe {
     /** One prop per desk, taken in turn by desk number. */
     readonly props?: readonly DeskProp[];
   };
-  readonly chairs?: { readonly seat?: ColourRef; readonly frame?: ColourRef };
-  readonly monitors?: { readonly frame?: ColourRef };
+  readonly chairs?: {
+    readonly seat?: ColourRef;
+    readonly frame?: ColourRef;
+    /** A thin light line round the chair back, so heads stand out from it (none if left out). */
+    readonly edge?: ColourRef;
+  };
+  readonly monitors?: {
+    readonly frame?: ColourRef;
+    /** A 1px lighter edge round the bezel, so it parts from a dark desk (none if left out). */
+    readonly edge?: ColourRef;
+    /** The faint colour of a screen nobody is using (near black if left out). */
+    readonly standby?: ColourRef;
+  };
   readonly plants?: {
     readonly pot?: ColourRef;
     readonly leaf?: ColourRef;
@@ -219,6 +236,7 @@ export interface Lighting {
   readonly ambientStrength: number;
   readonly lampGlow: number;
   readonly windowLight: number;
+  readonly shadow: number;
 }
 
 /** A recipe after checking: every part present, every colour a number. */
@@ -247,8 +265,12 @@ export interface World {
     readonly rim: Rgb | null;
     readonly props: readonly DeskProp[];
   };
-  readonly chairs: { readonly seat: Rgb; readonly frame: Rgb };
-  readonly monitors: { readonly frame: Rgb };
+  readonly chairs: { readonly seat: Rgb; readonly frame: Rgb; readonly edge: Rgb | null };
+  readonly monitors: {
+    readonly frame: Rgb;
+    readonly edge: Rgb | null;
+    readonly standby: Rgb | null;
+  };
   readonly plants: {
     readonly pot: Rgb;
     readonly leaf: Rgb;

@@ -61,27 +61,62 @@ function alienPlant(p: Pixels, w: World, cx: number, potTop: number): void {
   }
 }
 
+/**
+ * A floor lamp's pole and base. The lighting pass draws them again over its glow, so the lamp
+ * still reads as a standing lamp when it is lit.
+ */
+export function lampStand(p: Pixels, w: World, box: Rect): void {
+  const b = art(box);
+  const cx = b.x + Math.floor(b.w / 2);
+  rect(p, cx - 6, b.y + b.h - 3, 12, 2, w.lamps.pole);
+  rect(p, cx - 6, b.y + b.h - 3, 12, 1, highlight(w.lamps.pole, 0.25));
+  rect(p, cx - 1, b.y + 13, 2, b.h - 15, w.lamps.pole);
+  rect(p, cx - 1, b.y + 13, 1, b.h - 15, highlight(w.lamps.pole, 0.2));
+}
+
 function lamp(p: Pixels, w: World, box: Rect): void {
   const b = art(box);
   const cx = b.x + Math.floor(b.w / 2);
   floorShadow(p, cx - 7, b.y + b.h - 1, 14, 2);
-  rect(p, cx - 6, b.y + b.h - 3, 12, 2, w.lamps.pole);
-  rect(p, cx - 1, b.y + 12, 2, b.h - 14, w.lamps.pole);
+  lampStand(p, w, box);
   bevel(p, cx - 9, b.y + 2, 18, 11, w.lamps.shade, INK);
   rect(p, cx - 7, b.y + 12, 14, 1, highlight(w.lamps.glow, 0.4));
+}
+
+/** Riveted deck plates in two tones of the base, inside a muted hazard-striped edge. */
+function deckPlate(base: number, accent: number, w: number, h: number) {
+  const seam = shade(base, 0.4);
+  return (x: number, y: number): number => {
+    if (x < 3 || y < 3 || x >= w - 3 || y >= h - 3)
+      return Math.floor((x + y) / 3) % 2 === 0 ? accent : shade(accent, 0.6);
+    const px = (x - 3) % 22;
+    const py = (y - 3) % 14;
+    if (px === 0 || py === 0) return seam;
+    if (py === 1) return highlight(base, 0.12);
+    if ((px === 3 || px === 19) && (py === 3 || py === 11)) return highlight(base, 0.4);
+    const odd = (Math.floor((x - 3) / 22) + Math.floor((y - 3) / 14)) % 2 === 1;
+    return odd ? mix(base, seam, 0.25) : base;
+  };
+}
+
+function rugPaint(w: World, rw: number, rh: number): (x: number, y: number) => number {
+  const { base, accent } = w.rug;
+  if (w.rug.pattern === 'deck') return deckPlate(base, accent, rw, rh);
+  return (x, y) => {
+    if (x < 2 || y < 2 || x >= rw - 2 || y >= rh - 2) return accent;
+    if (w.rug.pattern === 'stripes') return Math.floor(y / 4) % 3 === 0 ? accent : base;
+    if (w.rug.pattern === 'diamonds')
+      return Math.abs((x % 16) - 8) + Math.abs((y % 16) - 8) === 6 ? accent : base;
+    return base;
+  };
 }
 
 export function drawRug(p: Pixels, w: World): void {
   const r = art(PLACES.rug);
   const { base, accent } = w.rug;
-  pattern(p, r.x, r.y, r.w, r.h, (x, y) => {
-    if (x < 2 || y < 2 || x >= r.w - 2 || y >= r.h - 2) return accent;
-    if (w.rug.pattern === 'stripes') return Math.floor(y / 4) % 3 === 0 ? accent : base;
-    if (w.rug.pattern === 'diamonds')
-      return Math.abs((x % 16) - 8) + Math.abs((y % 16) - 8) === 6 ? accent : base;
-    return base;
-  });
+  pattern(p, r.x, r.y, r.w, r.h, rugPaint(w, r.w, r.h));
   outline(p, r.x - 1, r.y - 1, r.w + 2, r.h + 2, shade(base, 0.4));
+  if (w.rug.pattern === 'deck') return; // a steel deck has no fringe
   for (let x = r.x; x < r.x + r.w; x += 3) {
     dot(p, x, r.y - 2, highlight(accent, 0.3));
     dot(p, x, r.y + r.h + 1, highlight(accent, 0.3));

@@ -1,5 +1,6 @@
 import type { Container } from 'pixi.js';
 import type { Director } from '../scene/Director';
+import type { GithubProps } from '../scene/GithubProps';
 import type { Office } from '../scene/Office';
 import { SHIRTS } from '../scene/palette';
 import type { SpriteSet } from '../scene/sprites';
@@ -20,6 +21,8 @@ export interface WorldDeps {
   readonly sidebar: Sidebar;
   /** The live to-do board, repainted in each world's board colours. */
   readonly whiteboard: Whiteboard;
+  /** The GitHub rack, dressed for each world (null where it is not shown). */
+  readonly github: GithubProps | null;
   /** The stream overlay draws no room, so no extras either. */
   readonly overlay: boolean;
   readonly phone: boolean;
@@ -52,6 +55,7 @@ export function mountWorlds(d: WorldDeps): MountedWorlds {
     dressPeople(entry);
     d.office.setWorld(entry.world);
     fx.setWorld(entry.world);
+    d.github?.setWorld(entry.world);
     d.whiteboard.setLook(entry.world?.board ?? CLASSIC_BOARD);
     const shirts = entry.world?.people.shirts ?? SHIRTS;
     d.director.setShirts(shirts);

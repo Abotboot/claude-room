@@ -2,6 +2,8 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { RackLights } from '../../../src/shared/github';
 import { RACK, TRAY } from './github-spots';
 import { C } from './palette';
+import type { Theme } from './office-look';
+import type { World } from '../worlds/recipe';
 
 const FONT = "'Pixelify Sans', monospace";
 const UNITS = 5;
@@ -18,6 +20,47 @@ export const LIGHT_COLOR: Readonly<Record<RackLights, number>> = {
   /** Off: the lights stay dark. */
   off: 0x3a3d44,
 };
+
+/** In a world with wooden furniture the rack is a chest of drawers in that wood. */
+export interface RackWood {
+  readonly wood: number;
+  readonly handle: number;
+}
+
+/** The rack's look in a world: wood for a world with a wooden cabinet, else the metal rack. */
+export const rackWoodFor = (world: World | null): RackWood | null =>
+  world?.machines.rack === 'wood' ? { wood: world.shelves.wood, handle: world.door.handle } : null;
+
+const tone = (c: number, k: number): number => {
+  const ch = (s: number) => Math.min(255, Math.round(((c >> s) & 0xff) * k)) << s;
+  return (ch(16) | ch(8) | ch(0)) >>> 0;
+};
+
+/** How a wooden chest is lit at each time of day (the metal rack keeps its painted colours). */
+const WOOD_LIGHT: Readonly<Record<Theme, number>> = {
+  morning: 0xfff0e0,
+  day: 0xffffff,
+  evening: 0xc8a898,
+  night: 0x7a7890,
+};
+
+/** A wooden chest of drawers: one drawer per server unit, a brass knob on each, short feet. */
+function drawChest(g: Graphics, look: RackWood): void {
+  g.rect(3, RACK.h - 2, RACK.w, 5).fill({ color: C.ink, alpha: 0.3 }); // shadow
+  g.rect(0, 0, RACK.w, RACK.h - 2).fill(C.ink);
+  g.rect(2, 2, RACK.w - 4, RACK.h - 6).fill(look.wood);
+  g.rect(-2, 0, RACK.w + 4, 4).fill(C.ink);
+  g.rect(-1, 1, RACK.w + 2, 2).fill(tone(look.wood, 1.2));
+  for (let i = 0; i < UNITS; i++) {
+    const y = 7 + i * UNIT_H;
+    g.rect(4, y, RACK.w - 8, UNIT_H - 3).fill(tone(look.wood, 0.78));
+    g.rect(4, y, RACK.w - 8, 1).fill(tone(look.wood, 1.15));
+    g.rect(8, y + 5, 6, 2).fill(look.handle);
+  }
+  g.rect(3, RACK.h - 4, 5, 4)
+    .rect(RACK.w - 8, RACK.h - 4, 5, 4)
+    .fill(tone(look.wood, 0.55));
+}
 
 /** The rack's case and server units (the lights are drawn on top, separately). */
 function drawRack(g: Graphics): void {
@@ -64,6 +107,9 @@ export class GithubProps extends Container {
   private readonly tray = new Graphics();
   private readonly badge = new Container();
   private readonly badgeText: Text;
+  private readonly body = new Graphics();
+  private wood: RackWood | null = null;
+  private theme: Theme = 'day';
   private state: RackLights = 'off';
   private unread: number | null = null;
   private clock = 0;
@@ -72,9 +118,8 @@ export class GithubProps extends Container {
   constructor() {
     super();
     const rack = new Container();
-    const body = new Graphics();
-    drawRack(body);
-    rack.addChild(body, this.lights);
+    drawRack(this.body);
+    rack.addChild(this.body, this.lights);
     rack.position.set(RACK.x, RACK.y);
     const trayBox = new Container();
     trayBox.position.set(TRAY.x, TRAY.y);
@@ -91,6 +136,25 @@ export class GithubProps extends Container {
     this.eventMode = 'none';
     this.drawLights();
     this.setUnread(null);
+  }
+
+  /** Re-dress the rack for a world (null or a metal world: the painted metal rack). */
+  setWorld(world: World | null): void {
+    this.wood = rackWoodFor(world);
+    this.body.clear();
+    if (this.wood) drawChest(this.body, this.wood);
+    else drawRack(this.body);
+    this.light();
+  }
+
+  /** The time of day: a wooden chest darkens with the room after dark. */
+  setTheme(theme: Theme): void {
+    this.theme = theme;
+    this.light();
+  }
+
+  private light(): void {
+    this.body.tint = this.wood ? WOOD_LIGHT[this.theme] : 0xffffff;
   }
 
   get lightState(): RackLights {

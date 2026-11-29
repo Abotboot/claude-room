@@ -5,8 +5,11 @@
  */
 import type { Theme } from '../scene/office-look';
 import { bayer, glow, halo, mix, multiply, recolour, screen, wedge, type Pixels } from './pixels';
+import { bossLamp } from './draw-boss';
 import { DESK_LIP, LEGS } from './draw-furniture';
-import { ALIEN_BULBS } from './draw-decor';
+import { ALIEN_BULBS, lampStand } from './draw-decor';
+import { onGlobe } from './draw-fixtures';
+import { lampPool, shadowPass } from './draw-shadow';
 import { signBoxes, statusLeds } from './draw-signs';
 import { hearth, screens } from './extras';
 import { art, EXTRA_PLACES, PLACES } from './places';
@@ -37,41 +40,40 @@ function stepLit(level: number, x: number, y: number): boolean {
   return level === 1 && bayer(x, y) < 0.25;
 }
 
-/** A slab of sunlight from the window onto the floor, fading in three dithered steps. */
-function sunbeam(p: Pixels, w: World, t: Theme, l: Lighting): void {
+/**
+ * A slab of light from the window onto the floor: a slanting parallelogram that fades in three
+ * dithered steps. `tint` gives its colour across its width; the globe stand stays out of it.
+ */
+function beam(
+  p: Pixels,
+  depth: number,
+  strength: number,
+  tint: (across: number, x: number, y: number) => number,
+): void {
   const win = art(PLACES.window);
   const wallH = art(PLACES.wall).h;
-  const light = w.window.beam ?? w.window.sky[t][1];
-  const depth = 60;
   recolour(p, win.x - 10, wallH, win.w + 40, depth, (c, x, y) => {
     const d = (y - wallH) / depth;
     const left = win.x + Math.round(d * 30);
-    if (x < left || x >= left + win.w) return c;
-    const level = Math.ceil((1 - d) * 3);
-    return stepLit(level, x, y) ? mix(c, screen(c, light), Math.min(1, l.windowLight)) : c;
+    if (x < left || x >= left + win.w || onGlobe(x, y)) return c;
+    if (!stepLit(Math.ceil((1 - d) * 3), x, y)) return c;
+    return mix(c, screen(c, tint((x - left) / win.w, x, y)), Math.min(1, strength));
   });
 }
 
-/** Thin pink and cyan bands of neon from the signs outside, slanting across the floor. */
+/** Sunlight in the beam colour (or the bottom of the sky). */
+function sunbeam(p: Pixels, w: World, t: Theme, l: Lighting): void {
+  const light = w.window.beam ?? w.window.sky[t][1];
+  beam(p, 60, l.windowLight, () => light);
+}
+
+/** A soft wash of neon from the signs outside: pink on one side, cyan on the other. */
 function neonSpill(p: Pixels, w: World, l: Lighting): void {
-  const k = Math.max(l.windowLight, l.lampGlow * 0.45);
+  const k = Math.max(l.windowLight, l.lampGlow * 0.3) * 0.6;
   if (k <= 0) return;
-  const win = art(PLACES.window);
-  const wallH = art(PLACES.wall).h;
-  const depth = 44;
-  const bands = [
-    { x: win.x + 30, colour: w.signs.main },
-    { x: win.x + 48, colour: w.signs.second },
-    { x: win.x + win.w - 70, colour: w.signs.main },
-    { x: win.x + win.w - 52, colour: w.signs.second },
-  ];
-  for (const b of bands)
-    recolour(p, b.x - 2, wallH, 40, depth, (c, x, y) => {
-      const d = (y - wallH) / depth;
-      const left = b.x + Math.round(d * 24);
-      if (x < left || x >= left + 3) return c;
-      return stepLit(Math.ceil((1 - d) * 3), x, y) ? mix(c, screen(c, b.colour), k) : c;
-    });
+  beam(p, 48, k, (across, x, y) =>
+    across + (bayer(x, y) - 0.5) * 0.3 < 0.5 ? w.signs.main : w.signs.second,
+  );
 }
 
 function windowLight(p: Pixels, w: World, t: Theme, l: Lighting): void {
@@ -79,14 +81,28 @@ function windowLight(p: Pixels, w: World, t: Theme, l: Lighting): void {
   if (l.windowLight > 0) sunbeam(p, w, t, l);
 }
 
-function lamps(p: Pixels, w: World, l: Lighting): void {
-  if (l.lampGlow <= 0) return;
+/**
+ * Each floor lamp: a tight glow round the shade, a soft wash over its pool of light and a pool
+ * on the floor at its base. The pole and base are drawn again on top, so the lamp keeps its shape.
+ */
+function floorLamps(p: Pixels, w: World, l: Lighting): void {
   for (const box of PLACES.lamps) {
     const b = art(box);
-    const cx = b.x + Math.floor(b.w / 2);
-    halo(p, cx, b.y + 8, 22, w.lamps.glow, l.lampGlow);
-    halo(p, cx, b.y + b.h, 26, w.lamps.glow, l.lampGlow * 0.6, 0.45);
+    const pool = lampPool(box);
+    glow(p, pool.x, pool.y, pool.r, w.lamps.glow, l.lampGlow * 0.12, pool.squash);
+    halo(p, pool.x, b.y + b.h - 2, 16, w.lamps.glow, l.lampGlow * 0.5, 0.45);
+    halo(p, pool.x, b.y + 7, 12, w.lamps.glow, l.lampGlow);
+    lampStand(p, w, box);
   }
+}
+
+function lamps(p: Pixels, w: World, l: Lighting): void {
+  if (l.lampGlow <= 0) return;
+  floorLamps(p, w, l);
+  // The boss's desk lamp: a small glow at the shade and a pool on the desk top under it.
+  const bl = bossLamp();
+  halo(p, bl.x, bl.y + 2, 6, w.lamps.glow, l.lampGlow);
+  glow(p, bl.x - 6, bl.y + 14, 18, w.lamps.glow, l.lampGlow * 0.45, 0.5);
   if (w.extras.includes('fireplace-glow')) {
     const h = art(hearth());
     const f = art(EXTRA_PLACES.fireplace);
@@ -162,6 +178,7 @@ function glowingExtras(p: Pixels, w: World, l: Lighting): void {
 export function applyLighting(p: Pixels, w: World, t: Theme): void {
   const l = lightingFor(w, t);
   ambient(p, l);
+  shadowPass(p, w, l);
   windowLight(p, w, t, l);
   lamps(p, w, l);
   glowingExtras(p, w, l);

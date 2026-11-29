@@ -220,6 +220,7 @@ async function boot(): Promise<void> {
     sprites,
     sidebar,
     whiteboard,
+    github: github?.props ?? null,
     overlay: view.overlay,
     phone: phone.phone,
     changed: (classic) => {
@@ -341,6 +342,7 @@ async function boot(): Promise<void> {
     officeLook.setTheme(theme);
     visitors.setTheme(theme);
     portrait?.setTheme(theme);
+    github?.props.setTheme(theme);
   });
   bindMetersToggle((on) => director.setEnergyVisible(on));
   bindLookSettings((m) => mood.set(m));

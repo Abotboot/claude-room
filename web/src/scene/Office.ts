@@ -146,6 +146,8 @@ export class Office extends Container {
    */
   setWorld(world: World | null): void {
     this.world = world;
+    // Idle screens take the world's standby colour: draw every screen again.
+    this.screenKeys.fill('');
     const scene = this.lastScene ?? { theme: this.sprites.firstTheme, layers: [] };
     void this.setScene(scene.theme, scene.layers);
   }
@@ -221,6 +223,11 @@ export class Office extends Container {
     this.drawFx();
   }
 
+  /** An idle screen's colour: the world's dim standby tint, or Classic's near black. */
+  private standby(): number {
+    return this.world?.monitors.standby ?? C.screenOff;
+  }
+
   private screenKey(deskIndex: number, mode: MonitorMode): string {
     const t = this.elapsed;
     if (mode === 'off') return 'off';
@@ -233,14 +240,14 @@ export class Office extends Container {
     const { w, h } = LAYOUT.desks[deskIndex]?.screen ?? { w: 60, h: 34 };
     g.clear()
       .rect(0, 0, w, h)
-      .fill(mode === 'off' ? C.screenOff : C.screenOn);
+      .fill(mode === 'off' ? this.standby() : C.screenOn);
     if (mode === 'off') {
       g.rect(w / 2 - 3, h / 2 - 3, 6, 6).fill(C.screenDot);
       return;
     }
     if (mode === 'away') {
       // Screensaver: a dark screen with one small dot drifting slowly, so it reads as "nobody here".
-      g.clear().rect(0, 0, w, h).fill(C.screenOff);
+      g.clear().rect(0, 0, w, h).fill(this.standby());
       const t = this.elapsed / 1000 + deskIndex * 3.7;
       const x = 4 + ((Math.sin(t * 0.7) + 1) / 2) * (w - 12);
       const y = 4 + ((Math.sin(t * 0.45 + 1.3) + 1) / 2) * (h - 12);

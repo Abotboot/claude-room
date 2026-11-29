@@ -6,12 +6,33 @@ import { C, SHIRTS } from '../scene/palette';
 import type { Theme } from '../scene/office-look';
 import type { Figures, Lighting, World } from './recipe';
 
-/** Morning warm and low, day bright, evening orange lamps, night dark with lit lamps. */
+/**
+ * Morning warm and low, day bright, evening orange lamps and a little shadow, night dark away
+ * from the lamps and desks.
+ */
 export const DEFAULT_LIGHTING: Readonly<Record<Theme, Lighting>> = {
-  morning: { ambient: 0xffd2a8, ambientStrength: 0.14, lampGlow: 0.15, windowLight: 0.3 },
-  day: { ambient: 0xffffff, ambientStrength: 0, lampGlow: 0, windowLight: 0.4 },
-  evening: { ambient: 0xff9a60, ambientStrength: 0.26, lampGlow: 0.55, windowLight: 0.15 },
-  night: { ambient: 0x2c3366, ambientStrength: 0.5, lampGlow: 0.85, windowLight: 0.05 },
+  morning: {
+    ambient: 0xffd2a8,
+    ambientStrength: 0.14,
+    lampGlow: 0.15,
+    windowLight: 0.3,
+    shadow: 0,
+  },
+  day: { ambient: 0xffffff, ambientStrength: 0, lampGlow: 0, windowLight: 0.4, shadow: 0 },
+  evening: {
+    ambient: 0xff9a60,
+    ambientStrength: 0.2,
+    lampGlow: 0.55,
+    windowLight: 0.15,
+    shadow: 0.15,
+  },
+  night: {
+    ambient: 0x2c3366,
+    ambientStrength: 0.3,
+    lampGlow: 0.85,
+    windowLight: 0.05,
+    shadow: 0.4,
+  },
 };
 
 export const DEFAULT_SKY: Readonly<Record<Theme, readonly [number, number]>> = {
@@ -47,8 +68,8 @@ export const DEFAULT_WORLD: World = {
     rim: null,
     props: ['mug'],
   },
-  chairs: { seat: 0x4f5b6b, frame: 0x2a2f38 },
-  monitors: { frame: 0x2a2d33 },
+  chairs: { seat: 0x4f5b6b, frame: 0x2a2f38, edge: null },
+  monitors: { frame: 0x2a2d33, edge: null, standby: null },
   plants: { pot: 0xc0643f, leaf: 0x4f9a4a, kind: 'leafy', glow: 0x9bff8f },
   signs: { main: 0xff4fa3, second: 0x3fe0ff },
   lamps: { pole: 0x3a3330, shade: 0xf0d79a, glow: 0xffd98a },

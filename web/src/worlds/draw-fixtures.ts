@@ -90,20 +90,34 @@ function rack(p: Pixels, w: World): void {
   floorShadow(p, r.x + 2, r.y + r.h - 2, r.w - 2, 2);
 }
 
-/** The rack as a tall wooden cabinet: two panelled doors, knobs and a small vent of lights. */
+/**
+ * The rack as a tall wooden wardrobe standing on the floor against the wall: a moulded top, two
+ * doors side by side with knobs in the middle, a drawer, short feet and a shadow on the floor.
+ */
 function cabinet(p: Pixels, w: World, r: Rect): void {
   const wood = w.shelves.wood;
-  bevel(p, r.x + 2, r.y + 1, r.w - 4, r.h - 3, wood, INK);
-  rect(p, r.x + 2, r.y + 1, r.w - 4, 3, shade(wood, 0.3));
-  const doorH = Math.floor((r.h - 12) / 2);
-  for (const y of [r.y + 6, r.y + 8 + doorH]) {
-    outline(p, r.x + 5, y, r.w - 10, doorH - 2, shade(wood, 0.35));
-    outline(p, r.x + 7, y + 2, r.w - 14, doorH - 6, highlight(wood, 0.12));
-    rect(p, r.x + r.w - 9, y + Math.floor(doorH / 2) - 1, 2, 2, w.door.handle);
+  const feet = 4;
+  const bodyH = r.h - feet - 1;
+  floorShadow(p, r.x + 1, r.y + r.h - 3, r.w - 1, 3);
+  for (const fx of [r.x + 4, r.x + r.w - 8]) {
+    rect(p, fx - 1, r.y + bodyH, 5, feet, INK);
+    rect(p, fx, r.y + bodyH, 3, feet - 1, shade(wood, 0.35));
   }
-  rect(p, r.x + 8, r.y + 3, r.w - 16, 1, shade(wood, 0.5));
-  for (let x = r.x + 9; x < r.x + r.w - 9; x += 4) dot(p, x, r.y + 3, w.machines.light);
-  floorShadow(p, r.x + 2, r.y + r.h - 2, r.w - 2, 2);
+  bevel(p, r.x + 3, r.y + 3, r.w - 6, bodyH - 3, wood, INK);
+  bevel(p, r.x + 1, r.y, r.w - 2, 4, highlight(wood, 0.1), INK);
+  const doorTop = r.y + 7;
+  const doorH = bodyH - 22;
+  const half = Math.floor((r.w - 12) / 2);
+  for (const dx of [r.x + 6, r.x + 7 + half]) {
+    outline(p, dx, doorTop, half - 1, doorH, shade(wood, 0.35));
+    outline(p, dx + 2, doorTop + 3, half - 5, doorH - 6, highlight(wood, 0.12));
+  }
+  const mid = r.x + Math.floor(r.w / 2);
+  rect(p, mid - 3, doorTop + Math.floor(doorH / 2), 2, 3, w.door.handle);
+  rect(p, mid + 1, doorTop + Math.floor(doorH / 2), 2, 3, w.door.handle);
+  const drawerY = doorTop + doorH + 3;
+  outline(p, r.x + 6, drawerY, r.w - 12, bodyH - drawerY + r.y - 4, shade(wood, 0.35));
+  rect(p, mid - 3, drawerY + 4, 6, 1, w.door.handle);
 }
 
 function terminal(p: Pixels, w: World): void {
@@ -119,10 +133,24 @@ function terminal(p: Pixels, w: World): void {
   floorShadow(p, t.x + 3, t.y + t.h, t.w - 4, 2);
 }
 
-function globe(p: Pixels, w: World): void {
+/** The middle of the globe (art pixels). */
+function globeCentre(): { cx: number; cy: number } {
   const g = art(PLACES.globe);
-  const cx = g.x + Math.floor(g.w / 2);
-  const cy = g.y + 9;
+  return { cx: g.x + Math.floor(g.w / 2), cy: g.y + 9 };
+}
+
+/** True on the globe or its stand: the window's light falls round it, not over it. */
+export function onGlobe(x: number, y: number): boolean {
+  const { cx, cy } = globeCentre();
+  const dx = x - cx;
+  const dy = y - cy;
+  if (dx * dx + dy * dy <= 64) return true;
+  if (dx >= -1 && dx < 1 && dy >= 9 && dy < 21) return true;
+  return dx >= -6 && dx < 6 && dy >= 21 && dy < 23;
+}
+
+function globe(p: Pixels, w: World): void {
+  const { cx, cy } = globeCentre();
   for (let y = -8; y <= 8; y++)
     for (let x = -8; x <= 8; x++) {
       if (x * x + y * y > 64) continue;

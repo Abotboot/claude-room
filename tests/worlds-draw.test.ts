@@ -159,7 +159,7 @@ describe('drawn worlds line up with the office', () => {
         ...w,
         lighting: {
           ...w.lighting,
-          day: { ambient: 0xffffff, ambientStrength: 0, lampGlow: 0, windowLight: 0 },
+          day: { ambient: 0xffffff, ambientStrength: 0, lampGlow: 0, windowLight: 0, shadow: 0 },
         },
       },
       'day',
