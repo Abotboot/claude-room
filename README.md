@@ -427,7 +427,8 @@ and run `gh auth login` first. If `gh` is missing or not logged in, or GitHub re
 `install` asks once: "Start the office by itself when Claude Code starts?". Say yes, and when a
 session starts while the office is not running, the hook starts it in the background. No
 terminal window and no browser tab. A private copy of the office is kept in
-`~/.claude-room/app/`, so it keeps working after the npx cache is cleaned.
+`~/.claude-room/app/`, so it keeps working after the npx cache is cleaned. `--yes` skips the
+question and leaves autostart off; only `--autostart` turns it on without asking.
 
 ```bash
 npx claude-room install --autostart          # turn on without asking
@@ -449,7 +450,15 @@ It never starts an office for a test or a throwaway office: it stays off when
 `CLAUDE_ROOM_HOME` or `CLAUDE_CONFIG_DIR` points somewhere else, or when
 `CLAUDE_ROOM_NO_AUTOSTART=1` is set. To turn it off for good, run
 `npx claude-room install --no-autostart` (and `--no-start-at-login` if you turned that on).
-`npx claude-room uninstall` removes the copy, the login item and the setting.
+`npx claude-room uninstall` removes the copy, the login item and the setting. Turning it off
+or uninstalling first stops a background office that runs from the copy.
+
+If a start fails (say another program holds the port), sessions skip starting it for five
+minutes, so Claude Code never gets slower. `status` and `doctor` say so and point to
+`~/.claude-room/office.log`. When you run a newer `npx claude-room` while an older background
+office runs, the copy is left alone and you are told to run `npx claude-room stop` first.
+Start at login keeps the `PATH` you turned it on with, so the office finds `gh` as your
+terminal does.
 
 Start at login runs the Node.js you used to turn it on. If you remove or upgrade that Node.js
 (for example with nvm or Homebrew), the office cannot start at login. `status` and `doctor` say
