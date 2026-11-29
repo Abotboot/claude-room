@@ -126,6 +126,7 @@ describe('lan routes', () => {
     expect(lanRouteAllowed('GET', '/api/approve')).toBe(false);
     expect(lanRouteAllowed('GET', '/api/events')).toBe(false);
     expect(lanRouteAllowed('GET', '/api/events?from=0')).toBe(false);
+    expect(lanRouteAllowed('GET', '/api/employee')).toBe(false);
   });
 });
 

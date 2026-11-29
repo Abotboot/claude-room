@@ -191,10 +191,11 @@ export class OfficeSettings {
       holiday: this.forcedHoliday ?? holidayFor(this.holidays, new Date(now)),
     });
     const key = `${this.theme}|${layers.join(',')}`;
+    // A change that flips back within the batching delay cancels the pending rebuild too.
+    window.clearTimeout(this.pending);
     if (key === this.shown) return;
     // Rebuilding the office image costs a few frames: never while hidden, and clutter or event
     // changes are batched so a busy room rebuilds at most about once a second.
-    window.clearTimeout(this.pending);
     const theme = this.theme;
     const run = () => {
       if (document.hidden) return;

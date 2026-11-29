@@ -42,6 +42,17 @@ describe.each(impls)('%s event store', (_name, make) => {
     expect(store.range(3_001, 4_000).events).toEqual([]);
   });
 
+  it('counts tool calls per project in a time range', () => {
+    const store = track(make(tmp()));
+    store.append(ev(hooks.editStart, 1_000));
+    store.append(ev(hooks.editStart, 2_000));
+    store.append(ev(hooks.prompt, 2_500));
+    store.append(ev({ ...hooks.editStart, cwd: '/home/dev/api' }, 3_000));
+    store.append(ev(hooks.editStart, 9_000));
+    expect(store.toolCounts(0, 5_000)).toEqual({ shop: 2, api: 1 });
+    expect(store.toolCounts(6_000, 7_000)).toEqual({});
+  });
+
   it('never keeps code or command detail on disk', () => {
     const dir = tmp();
     const store = track(make(dir));

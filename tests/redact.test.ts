@@ -163,6 +163,14 @@ describe('redactMeta', () => {
   });
 });
 
+describe('redactMeta and the thought', () => {
+  it('masks secrets in the latest thought too', () => {
+    const out = redactMeta({ model: null, usage: null, todos: null, thought: `use ${GITHUB}` });
+    expect(out.thought).toBe(`use ${MASK}`);
+    expect(redactMeta({ model: null, usage: null, todos: null }).thought).toBeUndefined();
+  });
+});
+
 describe('redactMeta with no transcript list yet', () => {
   it('keeps null todos as null', () => {
     expect(redactMeta({ model: null, usage: null, todos: null }).todos).toBeNull();

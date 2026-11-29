@@ -25,6 +25,8 @@ const hideAgent = (a: Agent): Agent => ({
   project: codeName(a.project),
   name: hideName(a.name, a.project),
   cwd: '',
+  // The latest message is free text: it can name the project, so it never goes out.
+  thought: null,
 });
 
 export function anonymizeState(state: RoomState): RoomState {

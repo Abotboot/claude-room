@@ -45,9 +45,13 @@ describe('holidayFor', () => {
     expect(holidayFor('auto', at(2026, 10, 10))).toBe('diwali');
     expect(holidayFor('auto', at(2026, 10, 11))).toBeNull();
     expect(holidayFor('auto', at(2028, 9, 17))).toBe('diwali');
-    // Halloween week wins when both fall together (2027: Diwali 29 Oct).
-    expect(holidayFor('auto', at(2027, 9, 29))).toBe('halloween');
+    // Diwali comes first when it falls in Halloween week (2027: Diwali 29 Oct).
+    expect(holidayFor('auto', at(2027, 9, 29))).toBe('diwali');
+    expect(holidayFor('auto', at(2027, 9, 26))).toBe('halloween');
     expect(holidayFor('auto', at(2031, 9, 20))).toBeNull();
+    expect(holidayFor('auto', at(2031, 10, 14))).toBe('diwali');
+    expect(holidayFor('auto', at(2036, 9, 18))).toBe('diwali');
+    expect(holidayFor('auto', at(2037, 9, 18))).toBeNull(); // past the table: no guessing
   });
 
   it('off means no holidays', () => {

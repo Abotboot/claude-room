@@ -155,6 +155,27 @@ export class Sidebar {
     $('room-count').textContent = String(agents.length);
     document.title = waiting > 0 ? `(${waiting}) Claude Room` : 'Claude Room';
     $('empty').hidden = everyone.length > 0;
+    // Most state pushes change nothing in this list: keep the rows (and keyboard focus) then.
+    const rows = agents.map((a) => [
+      a.id,
+      a.status,
+      this.nameOf(a),
+      whereText(a, state.bossQueue),
+      metaText(a),
+      a.thought,
+      a.id === this.selected,
+    ]);
+    const key = JSON.stringify(rows);
+    if (key !== this.roomKey) {
+      this.roomKey = key;
+      this.renderRoom(agents, state);
+    }
+    this.renderQueue();
+  }
+
+  private roomKey = '';
+
+  private renderRoom(agents: readonly Agent[], state: RoomState): void {
     $('room').replaceChildren(
       ...agents.map((a) => {
         const li = el('li', '');
@@ -189,7 +210,6 @@ export class Sidebar {
         return li;
       }),
     );
-    this.renderQueue();
   }
 
   /** "$X.XX today" chip in the header (estimated, see PRICE_NOTE). */

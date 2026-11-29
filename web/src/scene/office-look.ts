@@ -86,7 +86,10 @@ export function seasonFor(choice: SeasonChoice, d: Date): Season | null {
   return m === 8 || m === 9 || m === 10 ? 'autumn' : null;
 }
 
-/** Diwali (Lakshmi Puja) follows the lunar calendar: [month (0-based), day] per year. */
+/**
+ * Diwali (Lakshmi Puja) follows the lunar calendar: [month (0-based), day] per year, New Delhi
+ * dates from Drik Panchang. The ±2 day window absorbs local differences of a day.
+ */
 const DIWALI: Readonly<Record<number, readonly [number, number]>> = {
   2025: [9, 21],
   2026: [10, 8],
@@ -94,6 +97,12 @@ const DIWALI: Readonly<Record<number, readonly [number, number]>> = {
   2028: [9, 17],
   2029: [10, 5],
   2030: [9, 26],
+  2031: [10, 14],
+  2032: [10, 2],
+  2033: [9, 22],
+  2034: [10, 10],
+  2035: [9, 30],
+  2036: [9, 18],
 };
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -104,15 +113,16 @@ function nearDiwali(d: Date): boolean {
   return Math.abs(new Date(d).setHours(12, 0, 0, 0) - day) <= 2.5 * DAY_MS;
 }
 
-/** New Year 31 Dec – 2 Jan, Valentine's 10–14 Feb, Halloween 25–31 Oct, Diwali ±2 days. */
+/** New Year 31 Dec – 2 Jan, Valentine's 10–14 Feb, Diwali ±2 days, Halloween 25–31 Oct. */
 export function holidayFor(choice: HolidayChoice, d: Date): Holiday | null {
   if (choice === 'off') return null;
   const m = d.getMonth();
   const day = d.getDate();
   if ((m === 11 && day === 31) || (m === 0 && day <= 2)) return 'new-year';
   if (m === 1 && day >= 10 && day <= 14) return 'valentines';
-  if (m === 9 && day >= 25) return 'halloween';
-  return nearDiwali(d) ? 'diwali' : null;
+  // Diwali moves and lasts a few days; when it falls in Halloween week it comes first.
+  if (nearDiwali(d)) return 'diwali';
+  return m === 9 && day >= 25 ? 'halloween' : null;
 }
 
 /** The office grows with real work; upgrades are never chosen, only earned. */

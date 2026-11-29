@@ -32,7 +32,11 @@ const readEdition = (): string | null => {
 export class NewspaperDialog {
   private root: HTMLElement | null = null;
 
-  constructor(private readonly onRead: () => void) {}
+  constructor(
+    private readonly onRead: () => void,
+    /** Privacy mode right now: the paper prints no project names. */
+    private readonly hideNames: () => boolean = () => false,
+  ) {}
 
   /** Whether this week's edition is still unread. */
   unread(now = Date.now()): boolean {
@@ -62,7 +66,8 @@ export class NewspaperDialog {
     close.focus();
     let body: HTMLElement[];
     try {
-      const p = newspaper(await loadHistory(week.from, week.to), week, catNapHours(week));
+      const events = await loadHistory(week.from, week.to);
+      const p = newspaper(events, week, catNapHours(week), { hideNames: this.hideNames() });
       const list = el('ul', 'paper-stories');
       for (const s of p.stories) list.append(el('li', '', s));
       body = [

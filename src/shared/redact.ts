@@ -69,10 +69,11 @@ export function redactEvent(e: RoomEvent): RoomEvent {
   };
 }
 
-/** Return a copy of transcript meta with todo text redacted (todos come straight from transcripts). */
+/** Return a copy of transcript meta with todo and thought text redacted (both come straight from transcripts). */
 export function redactMeta(meta: AgentMeta): AgentMeta {
   return {
     ...meta,
     todos: meta.todos?.map((t) => ({ ...t, content: redactSecrets(t.content) })) ?? null,
+    ...(typeof meta.thought === 'string' ? { thought: redactSecrets(meta.thought) } : {}),
   };
 }

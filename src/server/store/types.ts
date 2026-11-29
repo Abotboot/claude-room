@@ -12,6 +12,8 @@ export interface EventStore {
   append(event: RoomEvent): void;
   /** Events with from <= at <= to, oldest first (insertion order for equal times). */
   range(from: number, to: number, limit?: number): EventRange;
+  /** Tool calls (tool_start events) per project with from <= at <= to. */
+  toolCounts(from: number, to: number): Record<string, number>;
   /** Deletes events with at < olderThan; returns how many were removed. */
   prune(olderThan: number): number;
   close(): void;

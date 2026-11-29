@@ -57,8 +57,18 @@ function busiestDay(events: readonly RoomEvent[]): string | null {
   return best ? (WEEKDAYS[best[0]] ?? null) : null;
 }
 
+export interface PaperOptions {
+  /** Privacy mode: no project or agent names in print. */
+  readonly hideNames?: boolean;
+}
+
 /** `catNapHours`: how long the office cat was around for a nap that week. */
-export function newspaper(events: readonly RoomEvent[], week: Week, catNapHours: number): Paper {
+export function newspaper(
+  events: readonly RoomEvent[],
+  week: Week,
+  catNapHours: number,
+  opts: PaperOptions = {},
+): Paper {
   const inWeek = events.filter((e) => e.at >= week.from && e.at < week.to);
   const s = dayStats(inWeek);
   const dateline = `Week of ${new Date(week.from).toLocaleDateString(undefined, {
@@ -89,7 +99,7 @@ export function newspaper(events: readonly RoomEvent[], week: Week, catNapHours:
   const day = busiestDay(inWeek);
   const stories = [
     s.busiest
-      ? `Employee of the week: ${s.busiest.name}, with ${plural(s.busiest.tools, 'tool call')}.`
+      ? `Employee of the week: ${opts.hideNames ? 'a busy worker' : s.busiest.name}, with ${plural(s.busiest.tools, 'tool call')}.`
       : null,
     `${plural(s.commits, 'commit')}, ${plural(s.pushes, 'push', 'pushes')} and ${plural(
       s.filesChanged,

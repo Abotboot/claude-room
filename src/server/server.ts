@@ -33,6 +33,7 @@ import { toolCallKey } from './tool-key';
 import { createLanAccess, type LanOptions, type Viewer } from './lan-access';
 import { forPhone, withoutApprovals } from './phone-feed';
 import { privateState } from '../shared/privacy';
+import { MONTH_MS, topProject } from '../shared/employee';
 import { serveStatic } from './static';
 import { createTranscriptTailer, type TranscriptTailer } from './transcript-tailer';
 import type { EventStore } from './store/types';
@@ -128,6 +129,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (!q.ok) return send(res, 400, { error: q.error });
     const { events, truncated } = store.range(q.from, q.to, q.limit);
     send(res, 200, { from: q.from, to: q.to, events, truncated });
+  };
+
+  /** Employee of the month: counted in the store, so a busy month is never cut short. */
+  const handleEmployee = (res: ServerResponse) => {
+    if (!store) return send(res, 503, { error: 'event store disabled' });
+    const t = now();
+    send(res, 200, { project: topProject(store.toolCounts(t - MONTH_MS, t)) });
   };
 
   const encode = (msg: ServerMessage, feed: Feed) =>
@@ -278,6 +286,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (url === '/api/events' || url.startsWith('/api/events?')) {
       try {
         return handleEvents(new URL(url, 'http://localhost'), res);
+      } catch {
+        return send(res, 500, { error: 'internal error' });
+      }
+    }
+    if (url === '/api/employee') {
+      try {
+        return handleEmployee(res);
       } catch {
         return send(res, 500, { error: 'internal error' });
       }
