@@ -32,7 +32,7 @@ export interface MountedWorlds {
 
 /** Office worlds: the one to open on, the settings picker and the extras' animation. */
 export function mountWorlds(d: WorldDeps): MountedWorlds {
-  const fx = new WorldFx();
+  const fx = new WorldFx(() => d.office.sceneTheme());
   if (!d.overlay) d.scene.addChildAt(fx, d.scene.getChildIndex(d.office) + 1);
   let current = startWorld(location.search);
   let people: WorldPeople | null = null;

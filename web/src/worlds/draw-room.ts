@@ -6,6 +6,7 @@
 import type { Theme } from '../scene/office-look';
 import { drawDecor, drawExtras, drawRug } from './draw-decor';
 import { drawFixtures } from './draw-fixtures';
+import { neonSigns } from './draw-signs';
 import { drawFurniture } from './draw-furniture';
 import { applyLighting } from './draw-light';
 import { drawFloor, drawWall } from './draw-surfaces';
@@ -27,6 +28,8 @@ export function drawRoomArt(world: World, theme: Theme): Pixels {
   drawFurniture(p, world);
   drawDecor(p, world);
   applyLighting(p, world, theme);
+  // Neon gives its own light: its tubes stay bright whatever the time of day.
+  if (world.extras.includes('neon-signs')) neonSigns(p, world);
   return p;
 }
 

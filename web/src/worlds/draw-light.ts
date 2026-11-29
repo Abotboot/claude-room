@@ -5,7 +5,9 @@
  */
 import type { Theme } from '../scene/office-look';
 import { bayer, glow, mix, multiply, recolour, screen, type Pixels } from './pixels';
-import { hearth } from './extras';
+import { ALIEN_BULBS } from './draw-decor';
+import { signBoxes, statusLeds } from './draw-signs';
+import { hearth, screens } from './extras';
 import { art, EXTRA_PLACES, PLACES } from './places';
 import type { Lighting, World } from './recipe';
 
@@ -68,9 +70,51 @@ function lamps(p: Pixels, w: World, l: Lighting): void {
   }
 }
 
+const centre = (r: { x: number; y: number; w: number; h: number }) => ({
+  x: Math.floor(r.x + r.w / 2),
+  y: Math.floor(r.y + r.h / 2),
+});
+
+/** Things that give their own light: brighter as the room gets darker, a little even by day. */
+function glowingExtras(p: Pixels, w: World, l: Lighting): void {
+  const k = Math.max(0.15, l.lampGlow);
+  const has = (e: World['extras'][number]) => w.extras.includes(e);
+  if (has('neon-signs')) {
+    const [big, thin] = signBoxes().map(art);
+    if (big) glow(p, centre(big).x, centre(big).y, 30, w.signs.main, k * 0.35, 0.8);
+    if (thin) glow(p, centre(thin).x, centre(thin).y, 14, w.signs.main, k * 0.35, 2.5);
+  }
+  if (has('floating-screens'))
+    for (const s of screens().map(art))
+      glow(p, centre(s).x, centre(s).y, 24, w.machines.light, k * 0.5);
+  if (has('status-lights'))
+    for (const led of statusLeds()) glow(p, led.x / 2 + 1, led.y / 2 + 1, 3, w.machines.light, k);
+  if (w.plants.kind === 'alien')
+    for (const box of PLACES.plants) {
+      const b = art(box);
+      const cx = b.x + Math.floor(b.w / 2);
+      const potTop = b.y + b.h - 12;
+      for (const [bx, by] of ALIEN_BULBS) glow(p, cx + bx, potTop + by, 8, w.plants.glow, k * 0.8);
+    }
+  if (w.desks.style === 'hover')
+    for (const d of PLACES.desks) {
+      const f = art(d.front);
+      glow(
+        p,
+        f.x + Math.floor(f.w / 2),
+        f.y + f.h,
+        Math.floor(f.w / 2),
+        w.desks.glow,
+        k * 0.5,
+        0.2,
+      );
+    }
+}
+
 export function applyLighting(p: Pixels, w: World, t: Theme): void {
   const l = lightingFor(w, t);
   ambient(p, l);
   windowLight(p, w, t, l);
   lamps(p, w, l);
+  glowingExtras(p, w, l);
 }

@@ -12,6 +12,10 @@ function wallPaint(kind: WallPattern, base: Rgb, accent: Rgb): Paint {
         const px = x % 28;
         if (px === 0) return shade(accent, 0.25);
         if (px === 1 || y % 50 === 8) return highlight(base, 0.12);
+        // Rivets in each panel's corners: a lit dot over a shadow dot.
+        if ((px === 6 || px === 21) && (y % 50 === 14 || y % 50 === 43))
+          return highlight(base, 0.35);
+        if ((px === 7 || px === 22) && (y % 50 === 15 || y % 50 === 44)) return shade(accent, 0.3);
         if (px >= 4 && px <= 23 && y % 50 > 12 && y % 50 < 46)
           return px === 4 || px === 23 ? accent : base;
         return mix(base, accent, 0.5);

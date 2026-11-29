@@ -2,6 +2,7 @@
 import type { Rect } from '../scene/layout';
 import { bevel, dot, highlight, mix, outline, pattern, rect, shade, type Pixels } from './pixels';
 import { floorShadow } from './draw-furniture';
+import { cables, neonSigns, statusPanel } from './draw-signs';
 import { bulbs, hearth, screens } from './extras';
 import { art, EXTRA_PLACES, PLACES } from './places';
 import type { World } from './recipe';
@@ -15,6 +16,7 @@ function plant(p: Pixels, w: World, box: Rect): void {
   floorShadow(p, cx - 9, b.y + b.h - 1, 18, 2);
   bevel(p, cx - 7, potTop, 14, 11, w.plants.pot, INK);
   rect(p, cx - 8, potTop, 16, 2, highlight(w.plants.pot, 0.2));
+  if (w.plants.kind === 'alien') return alienPlant(p, w, cx, potTop);
   const leaf = w.plants.leaf;
   // Leaves: a few dithered blobs fanning out from the pot.
   const blobs = [
@@ -31,6 +33,32 @@ function plant(p: Pixels, w: World, box: Rect): void {
         const c = y < -r / 3 ? highlight(leaf, 0.18) : (x + y) % 3 === 0 ? shade(leaf, 0.25) : leaf;
         dot(p, cx + dx + x, potTop + dy + y + 2, c);
       }
+}
+
+/** Where an alien plant's bulbs sit, from the middle of the pot's rim (art pixels). */
+export const ALIEN_BULBS: readonly (readonly [number, number])[] = [
+  [-6, -17],
+  [5, -21],
+  [0, -26],
+  [8, -12],
+];
+
+/** Curling stems from the pot, each ending in a bulb (lit by the lighting pass after dark). */
+function alienPlant(p: Pixels, w: World, cx: number, potTop: number): void {
+  const stem = w.plants.leaf;
+  for (const [bx, by] of ALIEN_BULBS) {
+    const steps = -by;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = cx + Math.round(bx * t + Math.sin(t * Math.PI * 1.5) * 2);
+      dot(p, x, potTop - i, i % 4 === 0 ? highlight(stem, 0.2) : stem);
+      if (i % 6 === 3) dot(p, x + (bx < 0 ? -1 : 1), potTop - i, shade(stem, 0.2));
+    }
+    const x = cx + bx;
+    const y = potTop + by;
+    bevel(p, x - 2, y - 2, 4, 4, w.plants.glow);
+    dot(p, x - 1, y - 1, highlight(w.plants.glow, 0.6));
+  }
 }
 
 function lamp(p: Pixels, w: World, box: Rect): void {
@@ -87,13 +115,16 @@ function fireplace(p: Pixels, w: World): void {
   rect(p, h.x + Math.floor(h.w / 2) - 3, h.y + h.h - 11, 6, 3, 0xf2b84a);
 }
 
-function floatingScreens(p: Pixels): void {
+/** See-through screens in the world's machine light colour (cyan by default). */
+function floatingScreens(p: Pixels, w: World): void {
+  const light = w.machines.light;
   for (const s of screens().map(art)) {
     pattern(p, s.x, s.y, s.w, s.h, (x, y) =>
-      y % 3 === 0 ? 0x1f6f8a : (x + y) % 7 === 0 ? 0x3fe0ff : 0x174a5c,
+      y % 3 === 0 ? mix(light, INK, 0.55) : (x + y) % 7 === 0 ? light : mix(light, INK, 0.7),
     );
-    outline(p, s.x, s.y, s.w, s.h, 0x6ff0ff);
-    for (let i = 0; i < 3; i++) rect(p, s.x + 3, s.y + 4 + i * 4, s.w - 10 - i * 5, 1, 0x9ff6ff);
+    outline(p, s.x, s.y, s.w, s.h, highlight(light, 0.3));
+    for (let i = 0; i < 3; i++)
+      rect(p, s.x + 3, s.y + 4 + i * 4, s.w - 10 - i * 5, 1, highlight(light, 0.55));
   }
 }
 
@@ -112,7 +143,10 @@ export function drawDecor(p: Pixels, w: World): void {
 /** The still parts of the extras (the animation adds the light and motion). */
 export function drawExtras(p: Pixels, w: World): void {
   if (w.extras.includes('fireplace-glow')) fireplace(p, w);
-  if (w.extras.includes('floating-screens')) floatingScreens(p);
+  if (w.extras.includes('status-lights')) statusPanel(p, w);
+  if (w.extras.includes('neon-signs')) neonSigns(p, w);
+  if (w.extras.includes('cables')) cables(p, w);
+  if (w.extras.includes('floating-screens')) floatingScreens(p, w);
   if (w.extras.includes('steam')) radiator(p, w);
   if (w.extras.includes('blinking-lights')) lights(p, w);
 }

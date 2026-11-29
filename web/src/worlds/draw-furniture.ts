@@ -15,11 +15,30 @@ export function floorShadow(p: Pixels, x: number, y: number, w: number, h: numbe
   );
 }
 
+/** A chair seen from behind: a padded back in a frame, on a short post. */
 function chair(p: Pixels, w: World, cx: number, top: number, width = 18, height = 20): void {
   const x = cx - Math.floor(width / 2);
-  bevel(p, x, top, width, height, w.chairs.seat, INK);
-  rect(p, x + 2, top + 2, width - 4, 2, highlight(w.chairs.seat, 0.2));
+  bevel(p, x, top, width, height, w.chairs.frame, INK);
+  bevel(p, x + 2, top + 2, width - 4, height - 5, w.chairs.seat);
+  rect(p, x + 4, top + 4, width - 8, 1, highlight(w.chairs.seat, 0.3));
+  rect(p, x + 4, top + height - 6, width - 8, 1, shade(w.chairs.seat, 0.2));
   rect(p, cx - 1, top + height, 2, 3, w.chairs.frame);
+}
+
+/** Under the panel: legs, or (a hovering console) a light strip and a glow on the floor. */
+function deskBase(p: Pixels, w: World, front: { x: number; y: number; w: number }, panelH: number) {
+  if (w.desks.style === 'hover') {
+    rect(p, front.x + 4, front.y + panelH - 3, front.w - 8, 1, w.desks.glow);
+    const y = front.y + panelH + 3;
+    recolour(p, front.x + 6, y, front.w - 12, 3, (c, x, yy) =>
+      (x + yy) % 2 === 0 || yy === y + 1 ? mix(c, w.desks.glow, 0.45) : mix(c, w.desks.glow, 0.2),
+    );
+    return;
+  }
+  for (const lx of [front.x + 2, front.x + front.w - 5]) {
+    rect(p, lx, front.y + panelH, 3, LEGS - 2, shade(w.desks.front, 0.3));
+    rect(p, lx, front.y + panelH, 1, LEGS - 2, INK);
+  }
 }
 
 function monitor(p: Pixels, w: World, desk: Desk): void {
@@ -38,7 +57,7 @@ function desk(p: Pixels, w: World, d: Desk): void {
   const top = { x: front.x, y: front.y - topH, w: front.w, h: topH };
   const chairAt = { x: Math.round(d.chair.x / ART_SCALE), y: Math.round(d.chair.y / ART_SCALE) };
   chair(p, w, chairAt.x, chairAt.y - 20);
-  floorShadow(p, front.x + 2, front.y + front.h - 3, front.w, 3);
+  if (w.desks.style === 'legs') floorShadow(p, front.x + 2, front.y + front.h - 3, front.w, 3);
   bevel(p, top.x, top.y, top.w, top.h, w.desks.top, INK);
   // The desk front is cut out and drawn over seated people: an opaque panel, then legs.
   const panelH = front.h - LEGS;
@@ -49,16 +68,22 @@ function desk(p: Pixels, w: World, d: Desk): void {
     outline(p, front.x + dx, front.y + 5, 20, panelH - 9, shade(w.desks.front, 0.3));
     rect(p, front.x + dx + 8, front.y + 8, 4, 1, highlight(w.desks.front, 0.35));
   }
-  for (const lx of [front.x + 2, front.x + front.w - 5]) {
-    rect(p, lx, front.y + panelH, 3, LEGS - 2, shade(w.desks.front, 0.3));
-    rect(p, lx, front.y + panelH, 1, LEGS - 2, INK);
-  }
+  deskBase(p, w, front, panelH);
   monitor(p, w, d);
   // Keyboard in front of the chair, a mug at the far end.
   rect(p, chairAt.x - 8, top.y + 4, 16, 4, shade(w.monitors.frame, 0.1));
   for (let k = 0; k < 7; k++)
     rect(p, chairAt.x - 7 + k * 2, top.y + 5, 1, 1, highlight(w.monitors.frame, 0.4));
-  rect(p, top.x + top.w - 10, top.y + 3, 4, 5, mix(w.desks.top, 0xfbf3e2, 0.7));
+  mug(p, w, top.x + top.w - 11, top.y + 2);
+}
+
+/** A mug at the far end of the desk, with a handle. */
+function mug(p: Pixels, w: World, x: number, y: number): void {
+  const c = mix(w.plants.pot, 0xfbf3e2, 0.35);
+  rect(p, x, y, 4, 5, c);
+  rect(p, x, y, 4, 1, shade(c, 0.4));
+  rect(p, x + 4, y + 1, 1, 3, shade(c, 0.2));
+  rect(p, x, y + 4, 4, 1, shade(c, 0.25));
 }
 
 function bossDesk(p: Pixels, w: World): void {

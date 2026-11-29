@@ -83,6 +83,11 @@ export class Office extends Container {
     this.setTheme(sprites.firstTheme);
   }
 
+  /** The time of day the room shows now (null before the first scene). */
+  sceneTheme(): Theme | null {
+    return this.lastScene?.theme ?? null;
+  }
+
   setTheme(theme: Theme): void {
     void this.setScene(theme, []);
   }

@@ -3,9 +3,9 @@
  * stays the default; the others are recipes drawn by code. A new world is one new file in
  * recipes/ plus one line here. Pure.
  */
-import { cabin } from './recipes/cabin';
-import { neon } from './recipes/neon';
-import { station } from './recipes/station';
+import { cozyCabin } from './recipes/cozy-cabin';
+import { cyberpunkLoft } from './recipes/cyberpunk-loft';
+import { spaceStation } from './recipes/space-station';
 import type { World, WorldRecipe } from './recipe';
 import { checkRecipe } from './validate';
 
@@ -18,7 +18,7 @@ export interface WorldEntry {
   readonly world: World | null;
 }
 
-const RECIPES: readonly WorldRecipe[] = [cabin, station, neon];
+const RECIPES: readonly WorldRecipe[] = [spaceStation, cozyCabin, cyberpunkLoft];
 
 /** Recipes checked once; a recipe whose id clashes with an earlier one is left out. */
 export function buildRegistry(recipes: readonly WorldRecipe[]): readonly WorldEntry[] {

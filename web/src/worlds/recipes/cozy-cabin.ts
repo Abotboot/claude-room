@@ -1,9 +1,13 @@
 import type { WorldRecipe } from '../recipe';
 
-/** A log cabin in the snowy woods: warm wood, a fireplace and a string of lights. */
-export const cabin: WorldRecipe = {
-  id: 'cabin',
-  name: 'Snowy cabin',
+/**
+ * A log cabin in the pine woods: log walls, a plank floor and a rug, a crackling fireplace, warm
+ * lamps and a string of lights. Out of the window the sun comes up over the snow in the morning
+ * and snow falls at night. Everyone wears plaid, beanies and scarves.
+ */
+export const cozyCabin: WorldRecipe = {
+  id: 'cozy-cabin',
+  name: 'Cozy cabin',
   palette: {
     log: '#8a5a36',
     logDark: '#6a4128',
@@ -16,7 +20,12 @@ export const cabin: WorldRecipe = {
   window: {
     outside: 'forest-snow',
     frame: 'cream',
-    sky: { day: ['#8fbfe8', '#dcecf8'], night: ['#0a1430', '#2a3a6a'] },
+    sky: {
+      morning: ['#8aa8d8', '#f8c8a0'],
+      day: ['#8fbfe8', '#dcecf8'],
+      evening: ['#4a3a6a', '#f09060'],
+      night: ['#0a1430', '#2a3a6a'],
+    },
   },
   desks: { top: '#b4875a', front: '#8a5a36' },
   chairs: { seat: 'rust', frame: '#3a2a20' },
@@ -32,8 +41,10 @@ export const cabin: WorldRecipe = {
   sofa: { base: '#6a7a4a', cushion: '#8a9a5e' },
   extras: ['fireplace-glow', 'blinking-lights'],
   lighting: {
-    evening: { ambient: '#ff9050', ambientStrength: 0.3, lampGlow: 0.7 },
-    night: { ambient: '#2a2650', ambientStrength: 0.48, lampGlow: 0.95 },
+    morning: { ambient: '#ffc8a0', ambientStrength: 0.12, lampGlow: 0.3, windowLight: 0.35 },
+    day: { ambient: '#ffffff', ambientStrength: 0, lampGlow: 0.15, windowLight: 0.4 },
+    evening: { ambient: '#ff9050', ambientStrength: 0.28, lampGlow: 0.7 },
+    night: { ambient: '#2a2650', ambientStrength: 0.46, lampGlow: 0.95 },
   },
   people: {
     shirts: ['#b4553a', '#3f7a4f', '#d9a441', '#4f6a8a', '#8a5a7a', '#c48a4a'],

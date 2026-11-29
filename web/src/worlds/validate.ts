@@ -6,9 +6,11 @@
 import { THEMES, type Theme } from '../scene/office-look';
 import { DEFAULT_WORLD } from './defaults';
 import {
+  DESK_STYLES,
   EXTRAS,
   FLOOR_PATTERNS,
   OUTSIDES,
+  PLANT_KINDS,
   RUG_PATTERNS,
   WALL_PATTERNS,
   type Extra,
@@ -42,10 +44,11 @@ type Field = 'colour' | 'colours' | readonly string[];
 const PARTS: Readonly<Record<string, Readonly<Record<string, Field>>>> = {
   wall: { pattern: WALL_PATTERNS, base: 'colour', accent: 'colour', trim: 'colour' },
   floor: { pattern: FLOOR_PATTERNS, base: 'colour', accent: 'colour' },
-  desks: { top: 'colour', front: 'colour' },
+  desks: { top: 'colour', front: 'colour', style: DESK_STYLES, glow: 'colour' },
   chairs: { seat: 'colour', frame: 'colour' },
   monitors: { frame: 'colour' },
-  plants: { pot: 'colour', leaf: 'colour' },
+  plants: { pot: 'colour', leaf: 'colour', kind: PLANT_KINDS, glow: 'colour' },
+  signs: { main: 'colour', second: 'colour' },
   lamps: { pole: 'colour', shade: 'colour', glow: 'colour' },
   shelves: { wood: 'colour', books: 'colours' },
   board: { frame: 'colour' },

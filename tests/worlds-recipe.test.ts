@@ -4,9 +4,9 @@ import { SHIRTS } from '../web/src/scene/palette';
 import { DEFAULT_LIGHTING, DEFAULT_WORLD } from '../web/src/worlds/defaults';
 import { lightingFor } from '../web/src/worlds/draw-light';
 import { buildRegistry, CLASSIC, pickWorld, worldById, WORLDS } from '../web/src/worlds/index';
-import { cabin } from '../web/src/worlds/recipes/cabin';
-import { neon } from '../web/src/worlds/recipes/neon';
-import { station } from '../web/src/worlds/recipes/station';
+import { cozyCabin as cabin } from '../web/src/worlds/recipes/cozy-cabin';
+import { cyberpunkLoft as neon } from '../web/src/worlds/recipes/cyberpunk-loft';
+import { spaceStation as station } from '../web/src/worlds/recipes/space-station';
 import { checkRecipe, parseColour } from '../web/src/worlds/validate';
 
 describe('parseColour', () => {
@@ -23,7 +23,7 @@ describe('parseColour', () => {
 describe('checkRecipe', () => {
   it('accepts every shipped world without a single problem', () => {
     for (const r of [cabin, station, neon]) expect(checkRecipe(r).problems).toEqual([]);
-    expect(WORLDS.map((w) => w.id)).toEqual([CLASSIC, 'cabin', 'station', 'neon']);
+    expect(WORLDS.map((w) => w.id)).toEqual([CLASSIC, 'space-station', 'cozy-cabin', 'cyberpunk-loft']);
   });
 
   it('resolves palette names to colours', () => {
@@ -155,19 +155,19 @@ describe('world registry', () => {
 
   it('leaves out a recipe whose id is taken', () => {
     const reg = buildRegistry([cabin, { ...cabin, name: 'Copy' }, { id: 'classic', name: 'No' }]);
-    expect(reg.map((w) => w.name)).toEqual(['Classic', 'Snowy cabin']);
+    expect(reg.map((w) => w.name)).toEqual(['Classic', 'Cozy cabin']);
   });
 
   it('falls back to Classic for an unknown id', () => {
     expect(worldById('nope').id).toBe(CLASSIC);
     expect(worldById(null).id).toBe(CLASSIC);
-    expect(worldById('cabin').world?.name).toBe('Snowy cabin');
+    expect(worldById('cozy-cabin').world?.name).toBe('Cozy cabin');
   });
 
   it('lets ?world= win over the saved world, unless it is unknown', () => {
-    expect(pickWorld('?world=station', 'cabin').id).toBe('station');
-    expect(pickWorld('?world=moon', 'cabin').id).toBe('cabin');
-    expect(pickWorld('', 'neon').id).toBe('neon');
+    expect(pickWorld('?world=space-station', 'cozy-cabin').id).toBe('space-station');
+    expect(pickWorld('?world=moon', 'cozy-cabin').id).toBe('cozy-cabin');
+    expect(pickWorld('', 'cyberpunk-loft').id).toBe('cyberpunk-loft');
     expect(pickWorld('', null).id).toBe(CLASSIC);
   });
 });

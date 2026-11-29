@@ -1,27 +1,37 @@
 import { Graphics } from 'pixi.js';
 import { prefersReducedMotion } from '../ui/motion';
+import type { Theme } from '../scene/office-look';
 import { bulbs, hearth, screens, steamVents } from './extras';
+import { neonFlicker, precipitation, statusBlink } from './fx-parts';
 import type { World } from './recipe';
 
 const BLINK_MS = 700;
 const FLAME_MS = 140;
 const STEAM_MS = 2400;
 const SCAN_MS = 120;
+/** Rain and snow in the window move in small steps. */
+const FALL_MS = 60;
 
 /**
  * The moving part of a drawn world's extras: blinking lights, steam from the radiator, a scan
- * line on the floating screens and the fire's flicker. Redrawn only when a step changes.
+ * line on the floating screens, the fire's flicker, neon flicker, the status panel and rain or
+ * snow in the window. Redrawn only when a step changes.
  */
 export class WorldFx extends Graphics {
   private world: World | null = null;
   private elapsed = 0;
   private key = '';
 
+  /** `theme`: the time of day the room shows now (snow falls only at night). */
+  constructor(private readonly theme: () => Theme | null = () => null) {
+    super();
+  }
+
   setWorld(world: World | null): void {
     this.world = world;
     this.key = '';
     this.clear();
-    this.visible = world !== null && world.extras.length > 0;
+    this.visible = world !== null && (world.extras.length > 0 || world.window.outside !== 'city');
   }
 
   update(dtMs: number): void {
@@ -29,9 +39,10 @@ export class WorldFx extends Graphics {
     if (!w || !this.visible) return;
     this.elapsed += prefersReducedMotion() ? 0 : dtMs;
     const t = this.elapsed;
-    const key = [BLINK_MS, FLAME_MS, STEAM_MS / 6, SCAN_MS]
+    const key = [BLINK_MS, FLAME_MS, STEAM_MS / 6, SCAN_MS, FALL_MS]
       .map((ms) => Math.floor(t / ms))
-      .join(':');
+      .join(':')
+      .concat(this.theme() ?? '');
     if (key === this.key) return;
     this.key = key;
     this.clear();
@@ -39,6 +50,9 @@ export class WorldFx extends Graphics {
     if (w.extras.includes('fireplace-glow')) this.fire(t);
     if (w.extras.includes('floating-screens')) this.scan(t);
     if (w.extras.includes('steam')) this.steam(t);
+    if (w.extras.includes('neon-signs')) neonFlicker(this, Math.floor(t / FLAME_MS));
+    if (w.extras.includes('status-lights')) statusBlink(this, w, Math.floor(t / BLINK_MS));
+    precipitation(this, w, this.theme(), t);
   }
 
   private lights(w: World, t: number): void {

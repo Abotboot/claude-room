@@ -21,9 +21,28 @@ export type Outside = (typeof OUTSIDES)[number];
 export const RUG_PATTERNS = ['plain', 'stripes', 'diamonds'] as const;
 export type RugPattern = (typeof RUG_PATTERNS)[number];
 
-/** Little things drawn and animated by code on top of the room. */
-export const EXTRAS = ['blinking-lights', 'steam', 'floating-screens', 'fireplace-glow'] as const;
+/**
+ * Little things drawn and animated by code on top of the room. The fireplace, the status panel
+ * and the big neon sign share the free wall between the whiteboard and the clock: pick one.
+ */
+export const EXTRAS = [
+  'blinking-lights',
+  'steam',
+  'floating-screens',
+  'fireplace-glow',
+  'status-lights',
+  'neon-signs',
+  'cables',
+] as const;
 export type Extra = (typeof EXTRAS)[number];
+
+/** Desks on legs (wood, metal), or hovering consoles with a glow underneath. */
+export const DESK_STYLES = ['legs', 'hover'] as const;
+export type DeskStyle = (typeof DESK_STYLES)[number];
+
+/** Leafy pot plants, or alien plants: curling stems with glowing bulbs. */
+export const PLANT_KINDS = ['leafy', 'alien'] as const;
+export type PlantKind = (typeof PLANT_KINDS)[number];
 
 /** How hair is cut: short (as painted), buzz (cropped close), bun (tied up top), long (to the shoulders). */
 export const HAIR_STYLES = ['short', 'buzz', 'bun', 'long'] as const;
@@ -76,10 +95,24 @@ export interface WorldRecipe {
     /** Sky colours per time of day, top then bottom. */
     readonly sky?: Partial<Readonly<Record<Theme, readonly [ColourRef, ColourRef]>>>;
   };
-  readonly desks?: { readonly top?: ColourRef; readonly front?: ColourRef };
+  readonly desks?: {
+    readonly top?: ColourRef;
+    readonly front?: ColourRef;
+    readonly style?: DeskStyle;
+    /** The light strip of a hovering desk and the glow under it. */
+    readonly glow?: ColourRef;
+  };
   readonly chairs?: { readonly seat?: ColourRef; readonly frame?: ColourRef };
   readonly monitors?: { readonly frame?: ColourRef };
-  readonly plants?: { readonly pot?: ColourRef; readonly leaf?: ColourRef };
+  readonly plants?: {
+    readonly pot?: ColourRef;
+    readonly leaf?: ColourRef;
+    readonly kind?: PlantKind;
+    /** The bulbs of an alien plant (they light up after dark). */
+    readonly glow?: ColourRef;
+  };
+  /** The neon sign's two tube colours (with the 'neon-signs' extra). */
+  readonly signs?: { readonly main?: ColourRef; readonly second?: ColourRef };
   readonly lamps?: {
     readonly pole?: ColourRef;
     readonly shade?: ColourRef;
@@ -158,10 +191,21 @@ export interface World {
     readonly frame: Rgb;
     readonly sky: Readonly<Record<Theme, readonly [Rgb, Rgb]>>;
   };
-  readonly desks: { readonly top: Rgb; readonly front: Rgb };
+  readonly desks: {
+    readonly top: Rgb;
+    readonly front: Rgb;
+    readonly style: DeskStyle;
+    readonly glow: Rgb;
+  };
   readonly chairs: { readonly seat: Rgb; readonly frame: Rgb };
   readonly monitors: { readonly frame: Rgb };
-  readonly plants: { readonly pot: Rgb; readonly leaf: Rgb };
+  readonly plants: {
+    readonly pot: Rgb;
+    readonly leaf: Rgb;
+    readonly kind: PlantKind;
+    readonly glow: Rgb;
+  };
+  readonly signs: { readonly main: Rgb; readonly second: Rgb };
   readonly lamps: { readonly pole: Rgb; readonly shade: Rgb; readonly glow: Rgb };
   readonly shelves: { readonly wood: Rgb; readonly books: readonly Rgb[] };
   readonly board: { readonly frame: Rgb };

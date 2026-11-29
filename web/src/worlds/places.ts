@@ -68,6 +68,8 @@ const WINDOW = item('window');
 export const EXTRA_PLACES = {
   /** A fireplace standing on the floor line, in the wall gap. */
   fireplace: { x: PLACES.wallGap.x, y: WALL_H - 72, w: PLACES.wallGap.w, h: 70 } as Rect,
+  /** A status panel of lights on the free wall (a space station's fireplace). */
+  statusPanel: { x: PLACES.wallGap.x + 6, y: 24, w: PLACES.wallGap.w - 12, h: 84 } as Rect,
   /** Two floating screens on the wall between the clock and the window. */
   screens: {
     x: CLOCK.x + CLOCK.w + 10,
