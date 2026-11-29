@@ -1,0 +1,166 @@
+/**
+ * What the command palette offers, built from plain data about the page right now.
+ * Pure, so it is unit tested; running a command is up to the page (see CommandPalette).
+ */
+
+export type PaletteAction =
+  | { readonly kind: 'monitor'; readonly id: string }
+  | { readonly kind: 'conversation'; readonly id: string }
+  | { readonly kind: 'item'; readonly id: string }
+  | { readonly kind: 'lighting'; readonly value: string }
+  | { readonly kind: 'page-theme'; readonly value: string }
+  | { readonly kind: 'mood'; readonly value: string }
+  | { readonly kind: 'privacy' }
+  | { readonly kind: 'settings' }
+  | { readonly kind: 'replay' }
+  | { readonly kind: 'stats' }
+  | { readonly kind: 'help' };
+
+export interface PaletteCommand {
+  /** Unique and stable: the option's id in the list is made from it. */
+  readonly key: string;
+  readonly label: string;
+  readonly group: string;
+  /** A short note shown beside the label ("Now on", "Opens its card"). */
+  readonly hint: string;
+  readonly keywords: readonly string[];
+  readonly action: PaletteAction;
+}
+
+export interface PaletteAgent {
+  readonly id: string;
+  readonly name: string;
+  readonly project: string;
+}
+
+export interface PaletteChoice {
+  readonly value: string;
+  readonly label: string;
+  readonly current: boolean;
+}
+
+/** Plain facts about the page; a missing part means the page does not offer it. */
+export interface PaletteInput {
+  readonly agents: readonly PaletteAgent[];
+  /** Conversations open on this computer only, and never in privacy mode. */
+  readonly conversations: boolean;
+  readonly items: readonly { readonly id: string; readonly label: string }[];
+  readonly lighting: readonly PaletteChoice[];
+  readonly pageThemes: readonly PaletteChoice[];
+  readonly moods: readonly PaletteChoice[];
+  /** null when privacy can't be switched here (phones keep it on). */
+  readonly privacy: boolean | null;
+  /** null when there is no replay here (phones). */
+  readonly replay: boolean | null;
+  readonly stats: boolean;
+  readonly settings: boolean;
+}
+
+const cmd = (
+  key: string,
+  label: string,
+  group: string,
+  action: PaletteAction,
+  hint = '',
+  keywords: readonly string[] = [],
+): PaletteCommand => ({ key, label, group, hint, keywords, action });
+
+function agentCommands(input: PaletteInput): PaletteCommand[] {
+  const watch = input.agents.map((a) =>
+    cmd(`monitor:${a.id}`, `Watch ${a.name}`, 'Agents', { kind: 'monitor', id: a.id }, a.project, [
+      'agent',
+      'monitor',
+      'jump',
+      a.project,
+    ]),
+  );
+  if (!input.conversations) return watch;
+  const talk = input.agents.map((a) =>
+    cmd(
+      `conversation:${a.id}`,
+      `Conversation with ${a.name}`,
+      'Conversations',
+      { kind: 'conversation', id: a.id },
+      a.project,
+      ['chat', 'transcript', 'messages', a.project],
+    ),
+  );
+  return [...watch, ...talk];
+}
+
+const choices = (
+  prefix: string,
+  group: string,
+  list: readonly PaletteChoice[],
+  action: (value: string) => PaletteAction,
+  keywords: readonly string[],
+): PaletteCommand[] =>
+  list.map((c) =>
+    cmd(
+      `${prefix}:${c.value}`,
+      `${group}: ${c.label}`,
+      'Look',
+      action(c.value),
+      c.current ? 'Now on' : '',
+      keywords,
+    ),
+  );
+
+function viewCommands(input: PaletteInput): PaletteCommand[] {
+  const out: PaletteCommand[] = [];
+  if (input.privacy !== null)
+    out.push(
+      cmd(
+        'privacy',
+        input.privacy ? 'Turn privacy mode off' : 'Turn privacy mode on',
+        'View',
+        { kind: 'privacy' },
+        'P',
+        ['hide', 'screen share', 'private'],
+      ),
+    );
+  if (input.settings)
+    out.push(cmd('settings', 'Open settings', 'View', { kind: 'settings' }, '', ['preferences']));
+  if (input.replay !== null)
+    out.push(
+      cmd('replay', input.replay ? 'Leave replay' : 'Open replay', 'View', { kind: 'replay' }, '', [
+        'history',
+        'past',
+        'timeline',
+      ]),
+    );
+  if (input.stats)
+    out.push(cmd('stats', "Open today's stats", 'View', { kind: 'stats' }, '', ['day', 'report']));
+  return out;
+}
+
+/** Every command the page offers now: agents first, then items, the view and the look. */
+export function paletteCommands(input: PaletteInput): PaletteCommand[] {
+  const items = input.items.map((i) =>
+    cmd(`item:${i.id}`, i.label, 'Office items', { kind: 'item', id: i.id }, 'Opens its card', [
+      'card',
+      'item',
+    ]),
+  );
+  return [
+    ...agentCommands(input),
+    ...items,
+    ...viewCommands(input),
+    ...choices('lighting', 'Lighting', input.lighting, (value) => ({ kind: 'lighting', value }), [
+      'time of day',
+      'theme',
+    ]),
+    ...choices(
+      'page-theme',
+      'Page theme',
+      input.pageThemes,
+      (value) => ({ kind: 'page-theme', value }),
+      ['dark', 'light', 'colours'],
+    ),
+    ...choices('mood', 'Office colours', input.moods, (value) => ({ kind: 'mood', value }), [
+      'mood',
+      'colors',
+    ]),
+    cmd('help', 'Show keyboard shortcuts', 'Help', { kind: 'help' }, '?', ['keys', 'help']),
+  ];
+}
