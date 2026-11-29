@@ -53,7 +53,7 @@ import { exposeTestHook } from './test-hook';
 import { bindSwitch } from './ui/switches';
 import { SettingsPanel } from './ui/settings';
 import { Sidebar } from './ui/sidebar';
-import { Selection, taskAgent, wallAgent } from './ui/selection';
+import { Selection, deskOf, taskAgent, wallAgent } from './ui/selection';
 import { bindSoundControls } from './ui/soundControls';
 import { TasksPanel } from './ui/tasks';
 import { ConversationPanel } from './ui/ConversationPanel';
@@ -257,6 +257,14 @@ async function boot(): Promise<void> {
       if (a) talk.open(a.sessionId, a.name, a.parentId !== null);
     };
   };
+  // Only agents at a real desk get the Desk button; the desk is looked up again on click.
+  const deskButton = (id: string): (() => void) | null => {
+    if (deskOf(roomState, id, LAYOUT.desks.length) === null) return null;
+    return () => {
+      const desk = deskOf(roomState, id, LAYOUT.desks.length);
+      if (desk !== null) zoomDesk(desk);
+    };
+  };
   const showTasks = () => {
     if (!latest || !roomState) return;
     if (selection.id && !(selection.id in latest.agents)) selection.set(null);
@@ -270,7 +278,7 @@ async function boot(): Promise<void> {
       owner !== null && owner.id === selection.id,
       resume,
       owner ? talkFor(owner.id) : null,
-      owner && !view.overlay ? () => zoomDesk(owner.deskIndex) : null,
+      owner && !view.overlay ? deskButton(owner.id) : null,
     );
   };
   // Clicking the wall whiteboard picks its owner and brings the Tasks panel into view.
@@ -338,6 +346,7 @@ async function boot(): Promise<void> {
     () => costTodayUsd,
     () => achievements?.progress ?? emptyProgress(),
     () => privacy || phone.forcePrivacy,
+    (text) => toasts.note(text),
   );
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
@@ -460,6 +469,7 @@ async function boot(): Promise<void> {
     document.getElementById('record-toggle') as HTMLButtonElement,
     document.getElementById('record-format') as HTMLButtonElement,
     () => replay,
+    (text) => toasts.note(text),
   );
 
   const demo = params.has('demo');
