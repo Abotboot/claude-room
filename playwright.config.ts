@@ -30,8 +30,9 @@ export default defineConfig({
       CLAUDE_ROOM_HOME: join(home, '.claude-room'),
       CLAUDE_CONFIG_DIR: join(home, '.claude'),
       CLAUDE_ROOM_PORT: String(PORT),
-      // Screen approvals give up after 4s here, so the terminal fallback is quick to test.
-      CLAUDE_ROOM_APPROVAL_WAIT_MS: '4000',
+      // Screen approvals give up quickly here, so the terminal fallback is quick to test. CI
+      // renders slowly (no GPU), so it gets more time to show the card and take the click.
+      CLAUDE_ROOM_APPROVAL_WAIT_MS: process.env.CI ? '15000' : '4000',
     },
   },
 });
