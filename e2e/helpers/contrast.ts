@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 export interface LowContrast {
   readonly text: string;
+  readonly where: string;
   readonly ratio: number;
   readonly need: number;
 }
@@ -65,7 +66,7 @@ export async function lowContrast(page: Page): Promise<LowContrast[]> {
         o *= Number(getComputedStyle(n).opacity);
       return o;
     };
-    const out: { text: string; ratio: number; need: number }[] = [];
+    const out: { text: string; where: string; ratio: number; need: number }[] = [];
     for (const el of Array.from(document.querySelectorAll('body *'))) {
       if (el.closest('#canvas')) continue;
       const own = Array.from(el.childNodes).some(
@@ -83,7 +84,13 @@ export async function lowContrast(page: Page): Promise<LowContrast[]> {
       const size = parseFloat(cs.fontSize);
       const large = size >= 24 || (Number(cs.fontWeight) >= 700 && size >= 18.66);
       const need = large ? 3 : 4.5;
-      if (ratio < need) out.push({ text: (el.textContent ?? '').trim().slice(0, 40), ratio, need });
+      if (ratio < need)
+        out.push({
+          text: (el.textContent ?? '').trim().slice(0, 40),
+          where: `${el.tagName.toLowerCase()}.${el.className}`,
+          ratio,
+          need,
+        });
     }
     return out;
   });

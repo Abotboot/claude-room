@@ -278,7 +278,9 @@ ul {
   padding: 0 6px;
   font-size: 11px;
   font-weight: 400;
-  color: var(--c, var(--accent));
+  /* The project colour marks the tag; the text stays readable whatever the colour (WCAG AA). */
+  color: var(--cream);
+  border-left: 3px solid var(--c, var(--accent));
   background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent);
 }
 .log-row .what {

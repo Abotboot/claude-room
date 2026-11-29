@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { pickBy, SHIRTS } from '../web/src/scene/palette';
 import { lowContrast } from './helpers/contrast';
 
 /**
@@ -11,8 +12,8 @@ type Hook = { camera(): { scale: number; x: number; y: number } };
 const camera = (page: Page) =>
   page.evaluate(() => (window as unknown as { __claudeRoom: Hook }).__claudeRoom.camera());
 
-async function arrive(request: APIRequestContext, session: string) {
-  const base = { session_id: session, cwd: CWD, transcript_path: `/x/${session}.jsonl` };
+async function arrive(request: APIRequestContext, session: string, cwd = CWD) {
+  const base = { session_id: session, cwd, transcript_path: `/x/${session}.jsonl` };
   await request.post('/event', { data: { ...base, hook_event_name: 'SessionStart' } });
   await request.post('/event', {
     data: {
@@ -138,11 +139,27 @@ test('drawers and cards take focus and give it back on Esc', async ({ page, requ
   }
 });
 
+/** Project names that between them get every shirt colour (tags in the log use it). */
+function oneProjectPerColour(): string[] {
+  const byColour = new Map<number, string>();
+  for (let i = 0; byColour.size < SHIRTS.length && i < 1_000; i++) {
+    const name = `kb-colour-${i}`;
+    const shirt = pickBy(SHIRTS, name);
+    if (!byColour.has(shirt)) byColour.set(shirt, name);
+  }
+  return [...byColour.values()];
+}
+
 test('text meets WCAG AA contrast in every page theme', async ({ page, request }) => {
-  const leave = await arrive(request, `e2e-kb-contrast-${Date.now()}`);
+  const stamp = Date.now();
+  const leavers = await Promise.all(
+    oneProjectPerColour().map((project, i) =>
+      arrive(request, `e2e-kb-contrast-${stamp}-${i}`, `/work/${project}`),
+    ),
+  );
   try {
     await page.goto('/?test&focus');
-    await expect(page.locator('#room li')).not.toHaveCount(0);
+    await expect(page.locator('#log .tag', { hasText: 'kb-colour-' })).not.toHaveCount(0);
     for (const theme of ['cream', 'dark', 'contrast']) {
       await page.locator('#settings-toggle').click();
       await page.locator('#look-page').selectOption(theme);
@@ -153,7 +170,7 @@ test('text meets WCAG AA contrast in every page theme', async ({ page, request }
       expect(await lowContrast(page), `low contrast in ${theme}`).toEqual([]);
     }
   } finally {
-    await leave();
+    await Promise.all(leavers.map((leave) => leave()));
   }
 });
 
