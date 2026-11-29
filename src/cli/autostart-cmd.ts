@@ -5,12 +5,16 @@
  * because the npx cache that holds this code can be cleaned at any time.
  */
 import { cpSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import pkg from '../../package.json';
 import { ensurePrivateDir, replacePrivateFile } from '../server/audit';
-import { appDir, autostartSettingPath, roomDir } from './paths';
+import { usesDefaultFolders } from './autostart';
+import { appDir, autostartFailedPath, autostartSettingPath, roomDir } from './paths';
+import { healthInfo, type HealthInfo } from './probe';
+import { stop } from './stop-office';
 import { bold, confirm, dim, green, orange } from './ui';
 
 const SettingSchema = z.object({ version: z.literal(1), enabled: z.boolean() });
@@ -94,10 +98,29 @@ function explain(): void {
 
 export interface AutostartOptions {
   yes: boolean;
+  /** The office's port: a background office there is stopped before its copy is deleted. */
+  port: number;
+  /** Asks /health on the port; replaced in tests. */
+  ask?: (port: number) => Promise<HealthInfo | null>;
+  /** Stops the office on the port; replaced in tests. */
+  stopOffice?: (port: number) => Promise<boolean>;
   /** Where the built office is (dist/); found next to the CLI when left out. */
   from?: string;
   /** Start at login also needs the app copy, so turning autostart off keeps it then. */
   loginItemOn?: () => boolean;
+}
+
+/** The hook only starts the real office, so autostart does nothing while these are set. */
+export const NOT_DEFAULT_FOLDERS =
+  'Autostart stays off while CLAUDE_ROOM_HOME or CLAUDE_CONFIG_DIR is set.';
+
+/** True when the hook would really start the office from these folders. */
+export const autostartWorksHere = (): boolean => usesDefaultFolders(process.env, homedir());
+
+/** What to say once it is on: that it works, or why it does nothing here. */
+function sayOn(text: string): void {
+  if (!autostartWorksHere()) return void console.log(orange(`Saved. ${NOT_DEFAULT_FOLDERS}`));
+  console.log(green(text));
 }
 
 async function turnOn(opts: AutostartOptions): Promise<boolean> {
@@ -110,28 +133,43 @@ async function turnOn(opts: AutostartOptions): Promise<boolean> {
   }
   ensureApp(pkg.version, opts.from);
   save(true);
-  console.log(green('✓ The office starts by itself with your Claude Code sessions.'));
+  rmSync(autostartFailedPath(), { force: true });
+  sayOn('✓ The office starts by itself with your Claude Code sessions.');
   console.log(dim('  Turn it off with: npx claude-room install --no-autostart'));
   return true;
+}
+
+/**
+ * Deletes the app copy. A background office runs from it, so that office is stopped first;
+ * when it cannot be stopped, the user is told how.
+ */
+export async function retireApp(opts: AutostartOptions): Promise<void> {
+  const info = await (opts.ask ?? healthInfo)(opts.port);
+  if (info?.background && !(await (opts.stopOffice ?? stop)(opts.port)))
+    console.log(orange('A background office is still running. Stop it with: npx claude-room stop'));
+  removeApp();
+  rmSync(autostartFailedPath(), { force: true });
 }
 
 export async function setAutostart(opts: AutostartOptions, on: boolean): Promise<boolean> {
   if (on) {
     if (!autostartOn()) return turnOn(opts);
     ensureApp(pkg.version, opts.from);
-    console.log(green('✓ The office already starts by itself.'));
+    rmSync(autostartFailedPath(), { force: true });
+    sayOn('✓ The office already starts by itself.');
     return true;
   }
   const wasOn = autostartOn();
   save(false);
-  if (!(opts.loginItemOn?.() ?? false)) removeApp();
+  if (!(opts.loginItemOn?.() ?? false)) await retireApp(opts);
   console.log(green(wasOn ? '✓ The office no longer starts by itself.' : '✓ Autostart is off.'));
   return true;
 }
 
 /**
- * The install step: --autostart / --no-autostart set it without asking; otherwise the
- * question is asked only while it has never been answered.
+ * The install step: --autostart / --no-autostart set it without asking. Otherwise the question
+ * is asked only on a terminal, without --yes, while it has never been answered: --yes skips
+ * questions, it never turns on something in the background nobody chose.
  */
 export async function askAutostart(
   opts: AutostartOptions & { autostart: boolean | null },
@@ -140,12 +178,20 @@ export async function askAutostart(
   // terminal). explain() still says what was turned on.
   if (opts.autostart !== null)
     return void (await setAutostart({ ...opts, yes: opts.yes || opts.autostart }, opts.autostart));
-  if (!autostartDecided()) await setAutostart(opts, true);
+  if (autostartDecided()) return;
+  if (opts.yes || !process.stdin.isTTY) {
+    console.log(dim('  To start the office by itself: npx claude-room install --autostart'));
+    return;
+  }
+  await setAutostart({ ...opts, yes: false }, true);
 }
 
-/** `uninstall`: the app copy, the setting and the login item all go. */
-export function removeAutostart(removeLoginItem: () => void): void {
+/** `uninstall`: the login item, the app copy (after its office stops) and the setting go. */
+export async function removeAutostart(
+  removeLoginItem: () => void,
+  opts: AutostartOptions,
+): Promise<void> {
   removeLoginItem();
-  removeApp();
+  await retireApp(opts);
   rmSync(autostartSettingPath(), { force: true });
 }

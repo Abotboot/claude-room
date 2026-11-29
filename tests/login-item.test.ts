@@ -71,6 +71,14 @@ describe('plistText', () => {
     expect(text).toMatch(/<key>StandardErrorPath<\/key>\s*<string>\/l\/office.log<\/string>/);
   });
 
+  it('passes PATH on, so an office started at login finds gh like a terminal does', () => {
+    const text = plistText('/n', '/o.mjs', 1, '/l', '/opt/homebrew/bin:/usr/bin&x');
+    expect(text).toMatch(
+      /<key>EnvironmentVariables<\/key>\s*<dict>\s*<key>PATH<\/key>\s*<string>\/opt\/homebrew\/bin:\/usr\/bin&amp;x<\/string>\s*<\/dict>/,
+    );
+    expect(plistText('/n', '/o.mjs', 1, '/l')).not.toContain('EnvironmentVariables');
+  });
+
   it('escapes & and < in paths', () => {
     const text = plistText('/a&b/node', '/c<d/office.mjs', 1, '/e>"f\'/log');
     expect(text).toContain('<string>/a&amp;b/node</string>');
@@ -98,6 +106,7 @@ describe('setStartAtLogin', () => {
     expect(readFileSync(plist(), 'utf8')).toContain(join(app(), 'office.mjs'));
     expect(existsSync(join(app(), 'office.mjs'))).toBe(true);
     expect(run).toHaveBeenCalledWith('launchctl', ['bootstrap', `gui/${uid}`, plist()]);
+    if (process.env.PATH) expect(readFileSync(plist(), 'utf8')).toContain('<key>PATH</key>');
   });
 
   it('removes the plist after unloading it', async () => {

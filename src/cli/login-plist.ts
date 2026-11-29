@@ -19,8 +19,28 @@ const unxml = (s: string): string =>
   s.replace(/&(?:amp|lt|gt|quot|apos);/g, (e) => XML_UNESCAPES[e] ?? e);
 const str = (s: string) => `<string>${xml(s)}</string>`;
 
-/** The LaunchAgent: runs `node office.mjs --port <port>` once at login, output to the log. */
-export function plistText(node: string, office: string, port: number, log: string): string {
+/** launchd starts agents with a bare PATH, so the installing shell's PATH is passed on. */
+const envBlock = (path: string | undefined): string =>
+  path
+    ? `
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    ${str(path)}
+  </dict>`
+    : '';
+
+/**
+ * The LaunchAgent: runs `node office.mjs --port <port>` once at login, output to the log, with
+ * the PATH it was installed with (so a Homebrew gh is found, as in a terminal).
+ */
+export function plistText(
+  node: string,
+  office: string,
+  port: number,
+  log: string,
+  path?: string,
+): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -41,7 +61,7 @@ export function plistText(node: string, office: string, port: number, log: strin
   <key>StandardOutPath</key>
   ${str(log)}
   <key>StandardErrorPath</key>
-  ${str(log)}
+  ${str(log)}${envBlock(path)}
 </dict>
 </plist>
 `;

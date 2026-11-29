@@ -3,18 +3,18 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build } from 'tsup';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startServer, type RoomServer } from '../src/server/server';
 import { plistText } from '../src/cli/login-plist';
 import { printStatus, status, stop } from '../src/cli/status-cmd';
+import { privateBuild } from './helpers/private-build';
 
 /**
  * The office is built from source into a private folder, the way tsup builds dist/office.mjs,
  * so this file never runs a stale bundle or one another test is rewriting.
  */
-const OUT = mkdtempSync(join(tmpdir(), 'claude-room-office-build-'));
-const OFFICE = join(OUT, 'office.mjs');
+let OUT = '';
+const office = () => join(OUT, 'office.mjs');
 const saved = { home: process.env.CLAUDE_ROOM_HOME, config: process.env.CLAUDE_CONFIG_DIR };
 let home = '';
 let agents = '';
@@ -23,21 +23,7 @@ let server: RoomServer | null = null;
 let child: ChildProcess | null = null;
 
 beforeAll(async () => {
-  await build({
-    entry: { office: 'src/cli/office.ts' },
-    format: ['esm'],
-    platform: 'node',
-    target: 'node18',
-    outDir: OUT,
-    outExtension: () => ({ js: '.mjs' }),
-    splitting: false,
-    noExternal: [/.*/],
-    silent: true,
-    config: false,
-    banner: {
-      js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
-    },
-  });
+  OUT = await privateBuild('office', 'src/cli/office.ts');
 }, 60_000);
 afterAll(() => rmSync(OUT, { recursive: true, force: true }));
 
@@ -66,6 +52,7 @@ afterEach(async () => {
   else process.env.CLAUDE_CONFIG_DIR = saved.config;
   rmSync(home, { recursive: true, force: true });
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 }, 15_000);
 
 /** A port nothing listens on right now: ask the OS for one, then let it go. */
@@ -105,6 +92,24 @@ describe('status', () => {
     expect(text).toContain('npx claude-room install --start-at-login');
   });
 
+  it('says autostart does nothing while CLAUDE_ROOM_HOME or CLAUDE_CONFIG_DIR is set', async () => {
+    mkdirSync(join(home, '.claude-room'), { recursive: true });
+    writeFileSync(join(home, '.claude-room', 'autostart.json'), '{"version":1,"enabled":true}');
+    const s = await status(await freePort(), { agentsDir: agents, platform: 'linux' });
+    expect(s.lines.join('\n')).toContain(
+      'Starts with Claude Code: off. Autostart stays off while CLAUDE_ROOM_HOME or CLAUDE_CONFIG_DIR is set.',
+    );
+  });
+
+  it('says when the last start failed', async () => {
+    vi.stubEnv('HOME', home);
+    mkdirSync(join(home, '.claude-room'), { recursive: true });
+    writeFileSync(join(home, '.claude-room', 'autostart.json'), '{"version":1,"enabled":true}');
+    writeFileSync(join(home, '.claude-room', 'autostart.failed'), 'x');
+    const s = await status(await freePort(), { agentsDir: agents, platform: 'linux' });
+    expect(s.lines.join('\n')).toContain('The last start failed');
+  });
+
   it('reports "running, in the background" against a background office', async () => {
     server = await startServer({ port: 0, background: true });
     mkdirSync(join(home, '.claude-room'), { recursive: true });
@@ -118,6 +123,8 @@ describe('status', () => {
       join(agents, 'com.claude-room.office.plist'),
       plistText(process.execPath, '/o.mjs', server.port, '/log'),
     );
+    // HOME is the temp home, so the room and Claude folders count as the default ones.
+    vi.stubEnv('HOME', home);
     const s = await status(server.port, { agentsDir: agents, platform: 'darwin' });
     expect(s.running).toBe(true);
     const text = s.lines.join('\n');
@@ -162,7 +169,7 @@ describe('status and the login item', () => {
 describe('stop', () => {
   it('stops a spawned office and returns true', async () => {
     const port = await freePort();
-    child = spawn(process.execPath, [OFFICE, '--port', String(port)], {
+    child = spawn(process.execPath, [office(), '--port', String(port)], {
       cwd: OUT,
       env: { ...process.env, CLAUDE_ROOM_PORT: '1' },
       stdio: 'ignore',

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import pkg from '../../package.json';
 import { replacePrivateFile } from '../server/audit';
 import { DEFAULT_PORT } from '../server/server';
-import { autostartOn, ensureApp, removeApp } from './autostart-cmd';
+import { autostartOn, ensureApp, retireApp } from './autostart-cmd';
 import { usesDefaultFolders } from './autostart';
 import { LOGIN_LABEL, plistNode, plistText } from './login-plist';
 import { officeLogPath } from './paths';
@@ -70,6 +70,8 @@ export interface LoginItemOptions {
   run?: Run;
   /** Asks /health on the port; replaced in tests. */
   ask?: (port: number) => Promise<HealthInfo | null>;
+  /** Stops a background office before its copy is deleted; replaced in tests. */
+  stopOffice?: (port: number) => Promise<boolean>;
   /** Where the built office is (dist/); found next to the CLI when left out. */
   from?: string;
   port?: number;
@@ -114,7 +116,8 @@ function writeAndLoad(opts: LoginItemOptions, agentsDir: string, run: Run): void
   mkdirSync(agentsDir, { recursive: true });
   replacePrivateFile(
     file,
-    plistText(process.execPath, join(app, 'office.mjs'), port, officeLogPath()),
+    // launchd gives agents a bare PATH; keep this shell's so the office finds gh like here.
+    plistText(process.execPath, join(app, 'office.mjs'), port, officeLogPath(), process.env.PATH),
   );
   run('launchctl', ['bootstrap', `gui/${uid()}`, file]);
 }
@@ -150,7 +153,7 @@ async function turnOff(opts: LoginItemOptions, agentsDir: string, run: Run): Pro
   const stopped = await unloadStopsOffice(opts, run);
   rmSync(file, { force: true });
   // Nothing else starts the app copy once autostart is off too.
-  if (!autostartOn()) removeApp();
+  if (!autostartOn()) await retireApp({ ...opts, port: opts.port ?? DEFAULT_PORT });
   console.log(green(wasOn ? '✓ Start at login is off.' : '✓ Start at login is already off.'));
   if (stopped) {
     console.log(dim('  The office it had started was stopped too.'));

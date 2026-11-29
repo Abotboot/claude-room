@@ -23,12 +23,15 @@ import {
   messageHookPath,
   messageLogPath,
   appDir,
+  autostartFailedPath,
+  officeLogPath,
   permissionHookPath,
   projectSettingsPath,
   serverInfoPath,
 } from './paths';
 import { loginItemOn, loginItemState } from './login-item';
-import { autostartOn } from './autostart-cmd';
+import { autostartOn, autostartWorksHere } from './autostart-cmd';
+import { failedRecently } from './autostart';
 import { pluginEnabled } from './plugin';
 import { portStatus } from './probe';
 import { readSettings } from './settings-file';
@@ -126,6 +129,8 @@ export async function gatherFacts(port: number, hookPortEnv?: string): Promise<D
       appVersion: appVersion(),
       loginItem: loginItemOn(),
       version: pkg.version,
+      blocked: !autostartWorksHere(),
+      failed: failedRecently(autostartFailedPath(), Date.now()) ? { log: officeLogPath() } : null,
     },
   };
 }

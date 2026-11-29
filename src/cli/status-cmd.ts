@@ -2,15 +2,13 @@
  * `claude-room status` and `claude-room stop`: is the office running, how it was started,
  * and the two settings that start it by itself, each with the command that flips it.
  */
-import { readFileSync, statSync } from 'node:fs';
-import { parseServerInfo } from '../server/hook-auth';
-import { autostartOn } from './autostart-cmd';
+import { autostartOn, autostartWorksHere, NOT_DEFAULT_FOLDERS } from './autostart-cmd';
+import { failedRecently } from './autostart';
+import { autostartFailedPath, officeLogPath } from './paths';
 import { loginItemState, type LoginItemState } from './login-item';
-import { healthInfo, waitUntilGone } from './probe';
-import { serverInfoPath } from './paths';
+import { healthInfo } from './probe';
+import { serverInfoFor } from './stop-office';
 import { dim, green, orange } from './ui';
-
-const STOP_WAIT_MS = 5_000;
 
 export interface StatusLines {
   running: boolean;
@@ -22,17 +20,6 @@ export interface StatusOptions {
   agentsDir?: string;
   /** Start at login is only on macOS; replaced in tests. */
   platform?: NodeJS.Platform;
-}
-
-/** The office's own server.json, when it is for this port. */
-function serverInfoFor(port: number): { pid: number; since: Date } | null {
-  try {
-    const info = parseServerInfo(readFileSync(serverInfoPath(), 'utf8'));
-    if (!info || info.port !== port) return null;
-    return { pid: info.pid, since: statSync(serverInfoPath()).mtime };
-  } catch {
-    return null;
-  }
 }
 
 const onOff = (on: boolean) => (on ? 'on' : 'off');
@@ -49,17 +36,27 @@ function loginLine(state: LoginItemState): string {
   return `Starts at login (macOS): ${onOff(on)} ${flip('start-at-login', on)}`;
 }
 
+/** The autostart line: on, off, or on but unable to do anything right now, and why. */
+function autostartLine(): string {
+  const auto = autostartOn();
+  const line = `Starts with Claude Code: ${onOff(auto)} ${flip('autostart', auto)}`;
+  if (!auto) return line;
+  if (!autostartWorksHere()) return orange(`Starts with Claude Code: off. ${NOT_DEFAULT_FOLDERS}`);
+  if (failedRecently(autostartFailedPath(), Date.now()))
+    return orange(`${line}. The last start failed, see ${officeLogPath()}. It tries again soon.`);
+  return line;
+}
+
 export async function status(port: number, opts: StatusOptions = {}): Promise<StatusLines> {
   const info = await healthInfo(port);
   const how = info?.background ? 'in the background' : 'started from a terminal';
   const since = info ? serverInfoFor(port)?.since : undefined;
-  const auto = autostartOn();
   const mac = (opts.platform ?? process.platform) === 'darwin';
   const lines = [
     info ? green(`Claude Room is running, ${how}.`) : orange('Claude Room is not running.'),
     ...(since ? [`Since: ${since.toLocaleString()}`] : []),
     `Port: ${port}`,
-    `Starts with Claude Code: ${onOff(auto)} ${flip('autostart', auto)}`,
+    autostartLine(),
     ...(mac ? [loginLine(loginItemState(opts.agentsDir))] : []),
   ];
   return { running: info !== null, lines };
@@ -69,35 +66,4 @@ export async function printStatus(port: number, opts: StatusOptions = {}): Promi
   for (const line of (await status(port, opts)).lines) console.log(line);
 }
 
-const notOurs = (port: number) => {
-  console.log(orange(`Claude Room is running on port ${port}, but not from this setup.`));
-  console.log(dim('  Stop it where it was started (Ctrl+C in its terminal).'));
-  return false;
-};
-
-/**
- * Stops the office on this port, found through its server.json. The pid there must be the one
- * the office on the port reports, so a pid left behind by a crash is never signalled.
- * True once it has stopped.
- */
-export async function stop(port: number): Promise<boolean> {
-  const health = await healthInfo(port);
-  if (!health) {
-    console.log('Claude Room is not running.');
-    return false;
-  }
-  const info = serverInfoFor(port);
-  if (!info || health.pid !== info.pid) return notOurs(port);
-  try {
-    process.kill(info.pid, 'SIGTERM');
-  } catch (err) {
-    console.log(orange(`Claude Room could not be stopped: ${(err as Error).message}`));
-    return false;
-  }
-  if (!(await waitUntilGone(port, STOP_WAIT_MS))) {
-    console.log(orange('Claude Room is still running after 5 seconds.'));
-    return false;
-  }
-  console.log(green('✓ Claude Room stopped.'));
-  return true;
-}
+export { stop } from './stop-office';

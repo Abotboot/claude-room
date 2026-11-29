@@ -64,6 +64,10 @@ export interface DoctorFacts {
     readonly loginItem: boolean;
     /** This Claude Room's version, which the copy should match. */
     readonly version: string;
+    /** CLAUDE_ROOM_HOME or CLAUDE_CONFIG_DIR is set, so the hook never starts the office. */
+    readonly blocked?: boolean;
+    /** The last start did not answer, so sessions skip it for a few minutes. */
+    readonly failed?: { readonly log: string } | null;
   };
   /** The macOS login item; 'node-missing' when the Node.js it runs is gone. */
   readonly loginItem?: 'off' | 'on' | 'node-missing';
@@ -246,6 +250,20 @@ function autostartChecks(f: DoctorFacts): Check[] {
       fail(`Start at login: ${problem}`, 'Run: npx claude-room install --start-at-login'),
     ];
   }
+  if (a.blocked)
+    return [
+      info(
+        'Office starts by itself: saved as on, but it stays off while CLAUDE_ROOM_HOME or CLAUDE_CONFIG_DIR is set',
+        'Unset them to use it',
+      ),
+    ];
+  if (a.failed && copy === 'fine')
+    return [
+      fail(
+        'Office starts by itself: on, but the last start failed',
+        `See ${a.failed.log}. Sessions try again in a few minutes.`,
+      ),
+    ];
   return [
     copy === 'fine'
       ? ok('Office starts by itself: on', 'Turn off: npx claude-room install --no-autostart')

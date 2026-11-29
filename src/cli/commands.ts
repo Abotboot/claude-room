@@ -21,7 +21,7 @@ import {
 } from './hooks-config';
 import { pluginEnabled } from './plugin';
 import { doctor as runDoctor } from './doctor';
-import { health } from './probe';
+import { health, healthInfo, type HealthInfo } from './probe';
 import {
   auditLogPath,
   configPath,
@@ -43,7 +43,13 @@ import {
 } from './messages-cmd';
 import { bold, confirm, dim, green, openBrowser, orange } from './ui';
 import { githubOn } from './github-cmd';
-import { askAutostart, autostartOn, ensureApp, removeAutostart } from './autostart-cmd';
+import {
+  askAutostart,
+  autostartOn,
+  autostartWorksHere,
+  ensureApp,
+  removeAutostart,
+} from './autostart-cmd';
 import { removeLoginItem } from './login-item';
 import { createGhSource } from '../server/github/source';
 import { execRunner } from '../server/github/runner';
@@ -100,7 +106,7 @@ export async function install(f: Flags): Promise<boolean> {
   if (!(await installHooks(f))) return false;
   if (f.autostart === false) return true;
   try {
-    await askAutostart({ yes: f.yes, autostart: f.autostart });
+    await askAutostart({ yes: f.yes, autostart: f.autostart, port: f.port });
   } catch (err) {
     // The hooks are in; the office just cannot start by itself until this is fixed.
     console.log(orange(`The office cannot start by itself: ${(err as Error).message}`));
@@ -226,11 +232,21 @@ function removeApproveScriptIfUnused(): void {
 export interface UninstallOptions {
   /** Takes the macOS login item away; the real one (see login-item.ts) unless replaced. */
   removeLoginItem?: () => void;
+  /** Asks /health on the port; replaced in tests. */
+  ask?: (port: number) => Promise<HealthInfo | null>;
+  /** Stops a background office before its copy is deleted; replaced in tests. */
+  stopOffice?: (port: number) => Promise<boolean>;
 }
 
 export async function uninstall(f: Flags, opts: UninstallOptions = {}): Promise<void> {
   // Autostart belongs to this user, not to one project: only a global uninstall removes it.
-  if (!f.project) removeAutostart(opts.removeLoginItem ?? (() => removeLoginItem()));
+  if (!f.project)
+    await removeAutostart(opts.removeLoginItem ?? (() => removeLoginItem()), {
+      yes: f.yes,
+      port: f.port,
+      ...(opts.ask ? { ask: opts.ask } : {}),
+      ...(opts.stopOffice ? { stopOffice: opts.stopOffice } : {}),
+    });
   const file = settingsPath(f);
   const { exists, settings } = readSettings(file);
   const { settings: next, removed } = removeHooks(
@@ -279,7 +295,7 @@ async function ensureInstalled(f: Flags): Promise<void> {
 export async function start(f: Flags, version: string, opts: StartOptions = {}): Promise<void> {
   const background = opts.background === true;
   if (!background) await ensureInstalled(f);
-  if (!background && autostartOn()) refreshApp(version);
+  if (!background && autostartOn()) await refreshApp(f.port, version);
 
   const url = `http://localhost:${f.port}`;
   // 0.0.0.0 can bind next to an office already on 127.0.0.1:port, so ask first.
@@ -304,7 +320,8 @@ export async function start(f: Flags, version: string, opts: StartOptions = {}):
       hookSecret,
       // Read again on every request: the hook can be installed while the office runs.
       approveOn,
-      autostartOn: () => autostartOn(),
+      // The panel says on only when the hook would really start the office.
+      autostartOn: () => autostartOn() && autostartWorksHere(),
       // The hook copy is refreshed at every start, like the emitter, so it never runs old code.
       messages: messagesOn() && refreshMessageHook() ? { logFile: messageLogPath() } : null,
       // Opt-in, off by default: the only network calls besides your browser to localhost.
@@ -343,8 +360,22 @@ export async function start(f: Flags, version: string, opts: StartOptions = {}):
   }
 }
 
-/** Keeps the app copy the hook starts in step with this version; the office runs anyway. */
-function refreshApp(version: string): void {
+/**
+ * Keeps the app copy the hook starts in step with this version; the office runs anyway.
+ * A background office of another version runs from that copy, so it is left alone then:
+ * swapping it would serve this version's page from that older server.
+ */
+export async function refreshApp(
+  port: number,
+  version: string,
+  ask: (port: number) => Promise<HealthInfo | null> = healthInfo,
+): Promise<void> {
+  const running = await ask(port);
+  if (running?.background && running.version !== version) {
+    console.log(orange(`  The office in the background is an older copy (${running.version}).`));
+    console.log(dim('  To update it, run: npx claude-room stop, then npx claude-room'));
+    return;
+  }
   try {
     ensureApp(version);
   } catch (err) {

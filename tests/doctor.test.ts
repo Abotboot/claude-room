@@ -70,6 +70,18 @@ describe('doctor checks', () => {
     }
   });
 
+  it('does not call autostart on when it is blocked, and flags a failed start', () => {
+    const line = (patch: Partial<DoctorFacts>) =>
+      run(patch).find((c) => c.text.startsWith('Office starts by itself')) as Check;
+    const on = { ...healthy.autostart, on: true, appVersion: '1.2.3' };
+    const blocked = line({ autostart: { ...on, blocked: true } });
+    expect(blocked.status).toBe('info');
+    expect(blocked.text).toContain('stays off while CLAUDE_ROOM_HOME or CLAUDE_CONFIG_DIR is set');
+    const failed = line({ autostart: { ...on, failed: { log: '/r/office.log' } } });
+    expect(failed.status).toBe('fail');
+    expect(failed.fix).toContain('/r/office.log');
+  });
+
   it('says whether the office starts by itself, and fixes a missing or old copy', () => {
     const line = (patch: Partial<DoctorFacts>) =>
       run(patch).find((c) => c.text.startsWith('Office starts by itself')) as Check;
