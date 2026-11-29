@@ -66,3 +66,21 @@ export function stepAfter(
   if (next >= total) return null;
   return Math.max(0, next);
 }
+
+/** What an Esc key press was aimed at, for escapeClosesWelcome. */
+export interface EscapeAim {
+  readonly key: string;
+  /** Focus was inside the welcome card. */
+  readonly inCard: boolean;
+  /** Focus was on the page itself (nothing focused), e.g. after clicking the office. */
+  readonly onPage: boolean;
+  /** Another dialog (settings, an item card, the monitor…) was showing when Esc was pressed. */
+  readonly otherDialogOpen: boolean;
+}
+
+/**
+ * Esc closes the welcome only when aimed at it: from inside the card, or from the bare page
+ * while no other dialog is showing. Esc that closes settings or another card leaves it alone.
+ */
+export const escapeClosesWelcome = (a: EscapeAim): boolean =>
+  a.key === 'Escape' && (a.inCard || (a.onPage && !a.otherDialogOpen));

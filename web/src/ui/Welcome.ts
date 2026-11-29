@@ -1,4 +1,10 @@
-import { WELCOME_STEPS, WELCOMED_KEY, stepAfter, type WelcomeStep } from './welcome-steps';
+import {
+  WELCOME_STEPS,
+  WELCOMED_KEY,
+  escapeClosesWelcome,
+  stepAfter,
+  type WelcomeStep,
+} from './welcome-steps';
 
 const read = (): string | null => {
   try {
@@ -16,6 +22,16 @@ const remember = (): void => {
 };
 
 export const welcomeSeen = read;
+
+/** True when a dialog other than the welcome is showing (settings, an item card, the monitor…). */
+const otherDialogOpen = (card: HTMLElement): boolean =>
+  Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).some(
+    (d) => d !== card && !card.contains(d) && d.getClientRects().length > 0,
+  );
+
+/** The page itself had the focus: nothing in particular was aimed at. */
+const onPage = (target: EventTarget | null): boolean =>
+  target === document.body || target === document.documentElement || target === null;
 
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -37,7 +53,8 @@ const button = (text: string, className: string, onClick: () => void): HTMLButto
 
 /**
  * The first-visit welcome: a small card over the office with a few steps. Skip, Done or Esc
- * close it for good (remembered in this browser). It never blocks the office: clicks around
+ * close it for good (remembered in this browser). Esc only counts when it is aimed at the
+ * welcome: an Esc that closes settings or another card leaves the welcome alone. It never blocks the office: clicks around
  * it still reach the room.
  */
 export function showWelcome(
@@ -73,8 +90,16 @@ export function showWelcome(
     next.textContent = index === steps.length - 1 ? 'Done' : 'Next';
     glow(true);
   };
+  // Capture phase, so it sees the other dialogs before their own Esc handlers close them.
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') close();
+    const target = e.target instanceof Node ? e.target : null;
+    const aim = {
+      key: e.key,
+      inCard: target !== null && card.contains(target),
+      onPage: onPage(e.target),
+      otherDialogOpen: otherDialogOpen(card),
+    };
+    if (escapeClosesWelcome(aim)) close();
   };
   function go(move: 1 | -1): void {
     glow(false);
@@ -87,10 +112,13 @@ export function showWelcome(
   function close(): void {
     glow(false);
     remember();
-    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('keydown', onKey, true);
+    host.classList.remove('welcome-open');
     card.remove();
   }
-  document.addEventListener('keydown', onKey);
+  window.addEventListener('keydown', onKey, true);
+  // While it shows, it stands in for the empty-office note (see first-run.css).
+  host.classList.add('welcome-open');
   host.append(card);
   render();
   next.focus();

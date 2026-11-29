@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { WELCOME_STEPS, shouldWelcome, stepAfter } from '../web/src/ui/welcome-steps';
+import {
+  WELCOME_STEPS,
+  escapeClosesWelcome,
+  shouldWelcome,
+  stepAfter,
+} from '../web/src/ui/welcome-steps';
 
 const full = { overlay: false, kiosk: false, phone: false, demo: false, seen: null };
 
@@ -25,5 +30,16 @@ describe('first-visit welcome', () => {
     expect(stepAfter(0, -1, 4)).toBe(0);
     expect(stepAfter(2, -1, 4)).toBe(1);
     expect(stepAfter(3, 1, 4)).toBeNull();
+  });
+
+  it('closes on Esc only when the Esc is aimed at the welcome', () => {
+    const esc = { key: 'Escape', inCard: false, onPage: false, otherDialogOpen: false };
+    expect(escapeClosesWelcome({ ...esc, inCard: true })).toBe(true);
+    expect(escapeClosesWelcome({ ...esc, inCard: true, otherDialogOpen: true })).toBe(true);
+    expect(escapeClosesWelcome({ ...esc, onPage: true })).toBe(true);
+    // Esc that closes settings, an item card or the monitor leaves the welcome alone.
+    expect(escapeClosesWelcome({ ...esc, onPage: true, otherDialogOpen: true })).toBe(false);
+    expect(escapeClosesWelcome(esc)).toBe(false);
+    expect(escapeClosesWelcome({ ...esc, key: 'Enter', inCard: true })).toBe(false);
   });
 });
