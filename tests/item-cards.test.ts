@@ -4,13 +4,17 @@ import type { PendingApproval } from '../src/shared/approvals';
 import { toRoomEvent, type RoomEvent } from '../src/shared/events';
 import { createRoom } from '../src/shared/reducer';
 import type { Agent, RoomState } from '../src/shared/state';
-import { daySummary, type DaySummary } from '../web/src/ui/day-summary';
+import { RETENTION_MS } from '../src/server/store/open';
+import { daySummary, namedDay, type DaySummary } from '../web/src/ui/day-summary';
+import { focusKeys } from '../web/src/ui/focus-keys';
 import { cap, clockTime, duration, plural, present } from '../web/src/ui/item-card';
 import {
   bookshelfCard,
   bossCard,
   couchCard,
+  editionsKept,
   employeeCard,
+  HISTORY_MS,
   plantCard,
   posterCard,
   trophyCard,
@@ -107,9 +111,15 @@ describe('daySummary', () => {
     expect(s.arrivals.map((v) => v.name)).toEqual(['shop', 'api']);
     expect(s.departures.map((v) => [v.name, v.at])).toEqual([['shop', at(11)]]);
   });
-  it('hides project names when asked', () => {
-    const s = daySummary(events, true);
-    expect(s.arrivals.every((v) => v.name.startsWith('Project '))).toBe(true);
+  it('hides project names when asked, at show time', () => {
+    const raw = daySummary(events);
+    const hidden = namedDay(raw, true);
+    expect(hidden.arrivals.every((v) => v.name.startsWith('Project '))).toBe(true);
+    expect(hidden.departures.every((v) => v.name.startsWith('Project '))).toBe(true);
+    expect(JSON.stringify(hidden)).not.toMatch(/shop|api/);
+    // The cached summary keeps its names, so turning privacy off shows them again.
+    expect(raw.arrivals.map((v) => v.name)).toEqual(['shop', 'api']);
+    expect(namedDay(raw, false)).toBe(raw);
   });
   it('is empty without events', () => {
     expect(daySummary([])).toMatchObject({ firstAt: null, lastAt: null, activeMs: 0 });
@@ -121,10 +131,10 @@ const summary: DaySummary = {
   lastAt: at(14, 30),
   activeMs: 135 * 60_000,
   arrivals: [
-    { name: 'shop', at: at(9), helper: false },
-    { name: 'Explore', at: at(9, 30), helper: true },
+    { name: 'shop', project: 'shop', at: at(9), helper: false },
+    { name: 'Explore', project: 'shop', at: at(9, 30), helper: true },
   ],
-  departures: [{ name: 'Explore', at: at(9, 40), helper: true }],
+  departures: [{ name: 'Explore', project: 'shop', at: at(9, 40), helper: true }],
   coffeeBreaks: 2,
 };
 
@@ -256,6 +266,7 @@ describe('door card', () => {
   it('caps long lists', () => {
     const many = Array.from({ length: 15 }, (_, i) => ({
       name: `a${i}`,
+      project: 'shop',
       at: at(9, i),
       helper: false,
     }));
@@ -383,16 +394,23 @@ describe('employee card', () => {
 });
 
 describe('bookshelf card', () => {
-  it('offers the replay and four editions', () => {
+  it('offers the replay and the editions the history still holds', () => {
+    // Saturday: a fourth edition would start 33 days ago, past the 30 days kept.
     const c = bookshelfCard({ now: at(12), history: null, readOnly: false });
     expect(c.buttons).toEqual([{ action: 'replay', label: 'Replay the last 24 hours' }]);
-    expect(c.sections[0]?.rows.map((r) => r.action)).toEqual([
-      'paper:0',
-      'paper:1',
-      'paper:2',
-      'paper:3',
-    ]);
+    expect(c.sections[0]?.rows.map((r) => r.action)).toEqual(['paper:0', 'paper:1', 'paper:2']);
     expect(c.sections[0]?.rows[0]?.text).toBe('Week of Nov 16');
+  });
+  it('never lists a week whose first days are already gone', () => {
+    const sunday = new Date(2026, 10, 29, 22).getTime();
+    const monday = new Date(2026, 10, 30, 9).getTime();
+    expect(editionsKept(sunday)).toBe(3);
+    expect(editionsKept(monday)).toBe(4);
+    const rows = bookshelfCard({ now: sunday, history: null, readOnly: false }).sections[0]?.rows;
+    expect(rows?.map((r) => r.text)).toEqual(['Week of Nov 16', 'Week of Nov 9', 'Week of Nov 2']);
+  });
+  it('knows how long the server keeps history', () => {
+    expect(HISTORY_MS).toBe(RETENTION_MS);
   });
   it('is read-only in kiosk and empty without history', () => {
     const ro = bookshelfCard({ now: at(12), history: null, readOnly: true });
@@ -406,9 +424,30 @@ describe('bookshelf card', () => {
 describe('trophy card', () => {
   it('lists earned achievements', () => {
     const p = { ...emptyProgress(), earned: ['first-tool'] };
-    const c = trophyCard(p);
+    const c = trophyCard(p, false);
     expect(c.lead).toMatch(/^\d+ of \d+ achievements earned\.$/);
-    expect(trophyCard(emptyProgress()).sections[0]?.empty).toBe('None yet.');
+    expect(c.buttons).toEqual([{ action: 'stats', label: 'All achievements' }]);
+    expect(trophyCard(emptyProgress(), false).sections[0]?.empty).toBe('None yet.');
+  });
+  it('has no buttons on kiosk and phone views', () => {
+    expect(trophyCard(emptyProgress(), true).buttons).toEqual([]);
+  });
+});
+
+describe('focus keys', () => {
+  it('names controls the same way on every build', () => {
+    const build = () => {
+      const k = focusKeys();
+      return [k('close'), k('row:review'), k('row:review'), k('row:select:a'), k('row:review')];
+    };
+    expect(build()).toEqual([
+      'close',
+      'row:review',
+      'row:review#2',
+      'row:select:a',
+      'row:review#3',
+    ]);
+    expect(build()).toEqual(build());
   });
 });
 

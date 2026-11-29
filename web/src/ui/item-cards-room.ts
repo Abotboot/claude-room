@@ -137,8 +137,18 @@ export function employeeCard(info: EmployeeInfo, hideNames: boolean): ItemCardMo
 }
 
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
-/** The event store keeps 30 days: four past editions can be printed. */
+/** The event store keeps 30 days (RETENTION_MS on the server). */
+export const HISTORY_MS = 30 * 24 * 60 * 60_000;
+/** At most this many past editions; fewer when the oldest week starts before the history. */
 const EDITIONS = 4;
+
+/** How many past weeks still have every day in the event store, newest first. */
+export function editionsKept(now: number): number {
+  const kept = Array.from({ length: EDITIONS }, (_, i) => lastWeek(now - i * WEEK_MS)).filter(
+    (week) => week.from >= now - HISTORY_MS,
+  );
+  return kept.length;
+}
 
 export interface ShelfInput {
   readonly now: number;
@@ -149,7 +159,7 @@ export interface ShelfInput {
 
 export function bookshelfCard({ now, history, readOnly }: ShelfInput): ItemCardModel {
   if (history !== null) return card('Bookshelf', { lead: history });
-  const papers: CardRow[] = Array.from({ length: EDITIONS }, (_, i) => {
+  const papers: CardRow[] = Array.from({ length: editionsKept(now) }, (_, i) => {
     const week = lastWeek(now - i * WEEK_MS);
     return {
       text: `Week of ${DATE.format(week.from)}`,
@@ -164,7 +174,7 @@ export function bookshelfCard({ now, history, readOnly }: ShelfInput): ItemCardM
   });
 }
 
-export function trophyCard(p: Progress): ItemCardModel {
+export function trophyCard(p: Progress, readOnly: boolean): ItemCardModel {
   const earned = ACHIEVEMENTS.filter((a) => p.earned.includes(a.id));
   return card('Trophy shelf', {
     lead: `${earned.length} of ${ACHIEVEMENTS.length} achievements earned.`,
@@ -175,7 +185,7 @@ export function trophyCard(p: Progress): ItemCardModel {
         empty: 'None yet.',
       },
     ],
-    buttons: [{ action: 'stats', label: 'All achievements' }],
+    buttons: readOnly ? [] : [{ action: 'stats', label: 'All achievements' }],
   });
 }
 

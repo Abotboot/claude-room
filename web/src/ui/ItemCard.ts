@@ -1,3 +1,4 @@
+import { focusKeys, type FocusKeys } from './focus-keys';
 import type { CardChoice, CardSection, ItemCardModel } from './item-card';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
@@ -17,9 +18,10 @@ export interface ItemCardHandlers {
   readonly picture: (kind: 'window') => HTMLElement | null;
 }
 
-function button(text: string, cls: string, onClick: () => void): HTMLButtonElement {
+function button(text: string, cls: string, onClick: () => void, key: string): HTMLButtonElement {
   const b = el('button', cls, text);
   b.type = 'button';
+  b.dataset.focus = key;
   b.addEventListener('click', onClick);
   return b;
 }
@@ -57,10 +59,13 @@ export class ItemCard {
     if (this.open && key === this.shownKey) return;
     const wasOpen = this.open;
     if (!wasOpen) this.returnFocus = document.activeElement;
+    // Live numbers (waiting 12s) rebuild the card often: focus stays on the same control.
+    const focused = wasOpen ? this.focusedKey() : null;
     this.shownKey = key;
     this.box.hidden = false;
     this.box.setAttribute('aria-label', model.title);
-    const close = button('×', 'desk-close', () => this.handlers.onClose());
+    const keys = focusKeys();
+    const close = button('×', 'desk-close', () => this.handlers.onClose(), keys('close'));
     close.setAttribute('aria-label', `Close ${model.title}`);
     const head = el('header', 'desk-head');
     head.append(el('h2', 'desk-title', model.title), close);
@@ -68,16 +73,33 @@ export class ItemCard {
     const picture = model.picture ? this.handlers.picture(model.picture) : null;
     if (picture) parts.push(picture);
     if (model.lead) parts.push(el('p', 'desk-doing', model.lead));
-    parts.push(...model.sections.flatMap((s) => this.section(s)));
-    if (model.choices.length > 0) parts.push(this.choices(model.choices));
+    parts.push(...model.sections.flatMap((s) => this.section(s, keys)));
+    if (model.choices.length > 0) parts.push(this.choices(model.choices, keys));
     if (model.buttons.length > 0) {
       const row = el('div', 'desk-actions');
-      for (const b of model.buttons)
-        row.append(button(b.label, 'desk-full', () => this.handlers.onAction(b.action)));
+      for (const b of model.buttons) {
+        const onClick = () => this.handlers.onAction(b.action);
+        row.append(button(b.label, 'desk-full', onClick, keys(`button:${b.action}`)));
+      }
       parts.push(row);
     }
     this.box.replaceChildren(...parts);
     if (!wasOpen) close.focus();
+    else if (focused !== null) this.refocus(focused);
+  }
+
+  /** The focus name of the card's control that has focus, or null when focus is elsewhere. */
+  private focusedKey(): string | null {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !this.box.contains(active)) return null;
+    return active.dataset.focus ?? null;
+  }
+
+  private refocus(key: string): void {
+    const all = Array.from(this.box.querySelectorAll<HTMLElement>('[data-focus]'));
+    // The same control, or the close button when it is gone (an approval was answered).
+    const target = all.find((e) => e.dataset.focus === key) ?? all[0];
+    target?.focus();
   }
 
   hide(): void {
@@ -90,7 +112,7 @@ export class ItemCard {
     if (back instanceof HTMLElement && back.isConnected && back !== document.body) back.focus();
   }
 
-  private section(s: CardSection): HTMLElement[] {
+  private section(s: CardSection, keys: FocusKeys): HTMLElement[] {
     const heading = el('h3', 'desk-sub', s.heading);
     if (s.rows.length === 0) return s.empty ? [heading, el('p', 'item-empty', s.empty)] : [];
     const list = el('ul', 'item-rows');
@@ -98,7 +120,7 @@ export class ItemCard {
       const li = el('li', 'item-row');
       const action = r.action;
       const main = action
-        ? button(r.text, 'item-link', () => this.handlers.onAction(action))
+        ? button(r.text, 'item-link', () => this.handlers.onAction(action), keys(`row:${action}`))
         : el('span', 'item-text', r.text);
       li.append(main);
       if (r.note) li.append(el('span', 'item-note', r.note));
@@ -107,11 +129,12 @@ export class ItemCard {
     return [heading, list];
   }
 
-  private choices(choices: readonly CardChoice[]): HTMLElement {
+  private choices(choices: readonly CardChoice[], keys: FocusKeys): HTMLElement {
     const wrap = el('div', 'item-choices');
     for (const c of choices) {
       const select = el('select', 'item-select');
       select.id = `item-choice-${c.id.replace(/[^a-z0-9-]/gi, '-')}`;
+      select.dataset.focus = keys(`choice:${c.id}`);
       for (const o of c.options) {
         const opt = el('option', '', o.label);
         opt.value = o.value;

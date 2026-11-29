@@ -5,7 +5,7 @@ import type { RoomState } from '../../../src/shared/state';
 import { menuItems, menuLabel, type Hotspot } from '../scene/hotspots';
 import type { Plant, PlantSpot, Season, Theme } from '../scene/office-look';
 import { loadHistory } from '../replay/history';
-import { daySummary } from './day-summary';
+import { daySummary, namedDay, type DaySummary } from './day-summary';
 import type { ItemCardModel } from './item-card';
 import { ItemCard } from './ItemCard';
 import {
@@ -57,8 +57,16 @@ export interface ItemsActions {
   readonly setPlant: (spot: PlantSpot, plant: Plant) => void;
 }
 
-const TODAY_TTL_MS = 60_000;
+export const TODAY_TTL_MS = 60_000;
 const LOADING = 'Loading…';
+const TODAY_KINDS = new Set<Hotspot['kind']>(['clock', 'door', 'coffee']);
+
+/** Whether this item's card shows today's history. */
+export const needsToday = (kind: Hotspot['kind']): boolean => TODAY_KINDS.has(kind);
+
+/** Whether today's history, fetched at `at` (or never), should be fetched again. */
+export const todayStale = (at: number | null, now: number): boolean =>
+  at === null || now - at > TODAY_TTL_MS;
 const PLANT_VALUES = new Set<string>(['default', 'fern', 'cactus', 'monstera']);
 
 /**
@@ -68,7 +76,9 @@ const PLANT_VALUES = new Set<string>(['default', 'fern', 'cactus', 'monstera']);
 export class OfficeItems {
   private readonly card: ItemCard;
   private current: Hotspot | null = null;
-  private today: { at: number; value: Today } | null = null;
+  /** Today as fetched: names are hidden only when a card is built, so the cache never leaks. */
+  private today: { at: number; value: DaySummary | string } | null = null;
+  private todayLoading = false;
   private employee: EmployeeInfo = LOADING;
   private seq = 0;
 
@@ -117,7 +127,10 @@ export class OfficeItems {
 
   /** Rebuild the open card from the latest data (unchanged cards are not redrawn). */
   refresh(): void {
-    if (this.current) this.card.show(this.model(this.current));
+    if (!this.current) return;
+    // An open clock, door or coffee card keeps up with the day, not just its first fetch.
+    if (needsToday(this.current.kind)) this.fetchToday();
+    this.card.show(this.model(this.current));
   }
 
   private model(spot: Hotspot): ItemCardModel {
@@ -156,7 +169,7 @@ export class OfficeItems {
       case 'bookshelf':
         return bookshelfCard({ now, history: v.noHistory, readOnly: v.readOnly });
       case 'trophies':
-        return trophyCard(v.progress());
+        return trophyCard(v.progress(), v.readOnly);
       case 'poster':
         return posterCard(v.posters(), v.readOnly);
       case 'plant': {
@@ -173,29 +186,37 @@ export class OfficeItems {
 
   private todayValue(): Today {
     if (this.view.noHistory) return this.view.noHistory;
-    return this.today?.value ?? LOADING;
+    const value = this.today?.value ?? LOADING;
+    // Privacy and Hide names are read now, not when the history was fetched.
+    return typeof value === 'string' ? value : namedDay(value, this.view.hideNames());
   }
 
   /** Fetches what a card needs from the server: today's history, the employee of the month. */
   private load(spot: Hotspot): void {
     if (this.view.noHistory) return;
     const seq = ++this.seq;
-    const needsToday = spot.kind === 'clock' || spot.kind === 'door' || spot.kind === 'coffee';
-    const stale = !this.today || Date.now() - this.today.at > TODAY_TTL_MS;
-    if (needsToday && stale) void this.loadToday(seq);
+    if (needsToday(spot.kind)) this.fetchToday();
     if (spot.kind === 'employee') void this.loadEmployee(seq);
   }
 
-  private async loadToday(seq: number): Promise<void> {
+  /** Fetches today's history when it is old, one request at a time. */
+  private fetchToday(): void {
+    if (this.view.noHistory || this.todayLoading) return;
+    if (!todayStale(this.today?.at ?? null, Date.now())) return;
+    this.todayLoading = true;
+    void this.loadToday().finally(() => {
+      this.todayLoading = false;
+      this.refresh();
+    });
+  }
+
+  private async loadToday(): Promise<void> {
     const now = Date.now();
-    let value: Today;
     try {
-      value = daySummary(await loadHistory(startOfDay(now), now), this.view.hideNames());
+      this.today = { at: now, value: daySummary(await loadHistory(startOfDay(now), now)) };
     } catch (err) {
-      value = (err as Error).message || 'Could not load today';
+      this.today = { at: now, value: (err as Error).message || 'Could not load today' };
     }
-    this.today = { at: now, value };
-    if (seq === this.seq) this.refresh();
   }
 
   private async loadEmployee(seq: number): Promise<void> {
@@ -213,12 +234,6 @@ export class OfficeItems {
       this.employee = 'Could not reach the office.';
     }
     if (seq === this.seq) this.refresh();
-  }
-
-  /** Hide names changed: today's names must be worked out again. */
-  forgetToday(): void {
-    this.today = null;
-    if (this.current) this.load(this.current);
   }
 
   private run(action: string): void {

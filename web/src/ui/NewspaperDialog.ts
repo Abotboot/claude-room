@@ -38,6 +38,11 @@ export class NewspaperDialog {
     private readonly hideNames: () => boolean = () => false,
   ) {}
 
+  /** True while the dialog is on screen (it owns the Esc key then). */
+  get isOpen(): boolean {
+    return this.root !== null;
+  }
+
   /** Whether this week's edition is still unread. */
   unread(now = Date.now()): boolean {
     return readEdition() !== lastWeek(now).edition;

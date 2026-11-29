@@ -12,7 +12,14 @@ interface CharView {
   seated: boolean;
   walking: boolean;
 }
-type Hook = { camera(): Cam; chars(): CharView[]; layers(): string[]; item(): string | null };
+type Hook = {
+  camera(): Cam;
+  chars(): CharView[];
+  layers(): string[];
+  item(): string | null;
+  selected(): string | null;
+  wall(): string | null;
+};
 const camera = (page: Page) =>
   page.evaluate(() => (window as unknown as { __claudeRoom: Hook }).__claudeRoom.camera());
 const chars = (page: Page) =>
@@ -21,6 +28,17 @@ const layers = (page: Page) =>
   page.evaluate(() => (window as unknown as { __claudeRoom: Hook }).__claudeRoom.layers());
 const openItem = (page: Page) =>
   page.evaluate(() => (window as unknown as { __claudeRoom: Hook }).__claudeRoom.item());
+const selected = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __claudeRoom: Hook }).__claudeRoom.selected());
+const wall = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __claudeRoom: Hook }).__claudeRoom.wall());
+
+/** Opens an item's card from the Office items menu. */
+async function openFromMenu(page: Page, name: string) {
+  await page.locator('#items-toggle').click();
+  await page.locator('#items-menu').getByRole('button', { name }).click();
+  await expect(page.locator('.item-view .desk-title')).toHaveText(name);
+}
 
 /** Clicks a point given in office (world) coordinates. */
 async function clickWorld(page: Page, x: number, y: number) {
@@ -54,11 +72,15 @@ test('office items open their cards: clock, whiteboard and a poster', async ({ p
   await page.keyboard.press('Escape');
   await expect(card).toBeHidden();
 
-  // The whiteboard: every agent's tasks in one card.
+  // The whiteboard: once a list is pinned up, clicking it picks its owner (as it always did)
+  // and the card with every agent's tasks opens from the Office items menu.
+  await expect.poll(() => wall(page), { timeout: 20_000 }).not.toBeNull();
+  const owner = await wall(page);
   await clickWorld(page, 300, 60);
-  await expect(card.locator('.desk-title')).toHaveText('Whiteboard');
-  // The demo agents write their task lists a few seconds in; the open card keeps up.
-  await expect(card).toContainText('To do', { timeout: 20_000 });
+  await expect.poll(() => selected(page)).toBe(owner);
+  expect(await openItem(page)).toBeNull();
+  await openFromMenu(page, 'Whiteboard');
+  await expect(card).toContainText('To do');
   await expect(card).toContainText('Put a list on the wall');
   await card.locator('.desk-close').click();
   await expect(card).toBeHidden();
@@ -114,4 +136,28 @@ test('characters still open the monitor and desks still zoom', async ({ page }) 
   await expect(desk).toContainText(/Desk \d/);
   await expect(page.locator('.item-view')).toBeHidden();
   await expect.poll(async () => (await camera(page)).scale).toBeGreaterThan(before.scale * 1.5);
+});
+
+test('a dialog opened from a card closes alone on Esc, and focus stays in the card', async ({
+  page,
+}) => {
+  const card = page.locator('.item-view');
+  await openFromMenu(page, 'Boss desk');
+  // A demo agent waits at the desk: its "waiting Ns" note rebuilds the card every second.
+  await expect(card).toContainText(/waiting( ·)? \d+s/, { timeout: 60_000 });
+  const before = await card.locator('.item-note').allTextContents();
+  await card.getByRole('button', { name: 'Read the newspaper' }).focus();
+  await expect
+    .poll(() => card.locator('.item-note').allTextContents(), { timeout: 15_000 })
+    .not.toEqual(before);
+  await expect(card.getByRole('button', { name: 'Read the newspaper' })).toBeFocused();
+
+  await card.getByRole('button', { name: 'Read the newspaper' }).click();
+  const paper = page.getByRole('dialog', { name: 'The Claude Room Times' });
+  await expect(paper).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(paper).toBeHidden();
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
 });

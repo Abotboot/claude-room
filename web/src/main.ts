@@ -121,6 +121,7 @@ async function boot(): Promise<void> {
 
   // The weekly newspaper on the boss desk (not on phones, which have no history, or the overlay).
   let openPaper: (weeksBack: number) => void = () => {};
+  let paperOpen = () => false;
   if (!view.overlay && !phone.phone) {
     const paper = new NewspaperDialog(
       () => prop.setUnread(false),
@@ -129,6 +130,7 @@ async function boot(): Promise<void> {
     const prop = new NewspaperProp(() => void paper.open());
     prop.setUnread(paper.unread());
     openPaper = (weeksBack) => void paper.open(weeksBack);
+    paperOpen = () => paper.isOpen;
     world.addChildAt(prop, world.getChildIndex(actors));
     setInterval(() => prop.setUnread(paper.unread()), 60 * 60_000);
   }
@@ -477,7 +479,6 @@ async function boot(): Promise<void> {
     hideNames = !hideNames;
     saveHideNames(hideNames);
     renderHideNames();
-    mounted?.items.forgetToday();
     monitor.refresh();
     showState(shownState);
     sidebar.setLog(viewLog(shownLog));
@@ -551,7 +552,8 @@ async function boot(): Promise<void> {
         posters: () => officeLook.postersOn,
         plant: (spot) => officeLook.plantAt(spot),
         picture: () => windowView(app, world, [bubbles, ...(mounted ? [mounted.layer] : [])]),
-        escBlocked: () => monitor.isOpen,
+        // Esc closes the dialog on top (monitor, newspaper, stats) before the card under it.
+        escBlocked: () => monitor.isOpen || paperOpen() || statsPanel.isOpen,
       },
       {
         opened: () => {
@@ -566,7 +568,9 @@ async function boot(): Promise<void> {
         setPlant: (spot, plant) => officeLook.setPlant(spot, plant),
       },
     );
-    world.addChildAt(mounted.layer, world.getChildIndex(whiteboard) + 1);
+    // Under the whiteboard: while a list is pinned up, clicking it still picks its owner and
+    // shows the Tasks panel; the Whiteboard card opens from its frame and the Items menu.
+    world.addChildAt(mounted.layer, world.getChildIndex(whiteboard));
     mounted.setLayers(sceneLayers);
     const items = mounted.items;
     window.setInterval(() => items.refresh(), 5_000);
@@ -619,6 +623,8 @@ async function boot(): Promise<void> {
         layers: () => [...sceneLayers],
         visitors: () => visitors.present(),
         item: () => mounted?.items.openId ?? null,
+        selected: () => selection.id,
+        wall: () => whiteboard.owner,
       },
     });
   }
