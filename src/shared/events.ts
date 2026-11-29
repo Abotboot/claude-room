@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { extractDetail, type ToolDetail } from './detail';
 import { effectFor, type RoomEffect, type ToolPhase } from './celebrations';
-import { baseName, describeTool, noteRecipient, truncate, type Activity } from './labels';
+import { describeTool, noteRecipient, truncate, type Activity } from './labels';
 import { safeModelId } from './models';
+import { projectOf } from './project';
 import { todoChangeFor, type TodoChange } from './todos';
 
 /** Loose schema: Claude Code adds fields over time, so we only require what we use. */
@@ -150,7 +151,7 @@ export function toRoomEvent(raw: unknown, now: number): RoomEvent | null {
     agentId: p.agent_id ?? null,
     agentType: p.agent_type ?? null,
     cwd,
-    project: cwd ? baseName(cwd) : 'unknown',
+    project: projectOf(cwd),
     activity,
     message: messageOf(kind, p, activity),
     todos: kind === 'tool_start' && p.tool_name ? todoChangeFor(p.tool_name, p.tool_input) : null,

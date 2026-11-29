@@ -45,11 +45,12 @@ import { DeskView } from './ui/DeskView';
 import { CompactWindow } from './ui/CompactWindow';
 import { GeneralSettings } from './ui/GeneralSettings';
 import { OfficeSettings } from './ui/OfficeSettings';
-import { HOLIDAYS, clutterFor } from './scene/office-look';
+import { HOLIDAYS, clutterFor, hasEmployeeFrame } from './scene/office-look';
 import { AchievementTracker } from './ui/AchievementTracker';
 import { emptyProgress } from '../../src/shared/achievements';
 import { createRooms } from './ui/room-feed';
 import { exposeTestHook } from './test-hook';
+import { mountWorlds } from './worlds/mountWorlds';
 import { bindSwitch } from './ui/switches';
 import { SettingsPanel } from './ui/settings';
 import { Sidebar } from './ui/sidebar';
@@ -178,12 +179,18 @@ async function boot(): Promise<void> {
   // Replay shows the past: idle breaks, desk clutter and rare moments follow the real clock,
   // so they pause while replaying.
   let inReplay = false;
+  // A drawn world with its own view draws its own weather: no Classic rain or window visitors.
+  let windowClassic = true;
+  // The world's extras animation (set once the worlds are mounted below).
+  let worldFx: { setEnabled(on: boolean): void } | null = null;
   const applyExtras = () => {
     director.fx.setEnabled(fxOn && !focus);
     director.setWander(!focus && !inReplay);
     director.fx.setLive(!inReplay);
-    rain.setEnabled(!focus);
+    rain.setEnabled(!focus && windowClassic);
     visitors.setEnabled(!focus);
+    visitors.setOutdoor(windowClassic);
+    worldFx?.setEnabled(!focus);
   };
   bindFxToggle((on) => {
     fxOn = on;
@@ -211,6 +218,28 @@ async function boot(): Promise<void> {
   const sidebar = new Sidebar(select, (target, decision) =>
     approver ? approver.decide(target, decision) : Promise.resolve('error'),
   );
+  // Office worlds: Classic (the painted office) or a world drawn from a recipe.
+  const worlds = mountWorlds({
+    office,
+    scene,
+    director,
+    sprites,
+    sidebar,
+    whiteboard,
+    github: github?.props ?? null,
+    overlay: view.overlay,
+    phone: phone.phone,
+    changed: (classic, window) => {
+      windowClassic = window;
+      applyExtras();
+      mounted?.setLayers(classic ? sceneLayers : []);
+      portrait?.setFramed(classic && hasEmployeeFrame(sceneLayers));
+      if (latest) rooms.show(latest);
+    },
+  });
+  windowClassic = worlds.classicWindow();
+  worldFx = worlds.fx;
+  applyExtras();
   let approvals: readonly PendingApproval[] = [];
   let cardApproval: string | null = null;
   // Set once privacy and replay exist below; until then nothing is hidden.
@@ -300,7 +329,8 @@ async function boot(): Promise<void> {
   let mounted: MountedItems | null = null;
   const officeLook = new OfficeSettings((theme, layers) => {
     sceneLayers = layers;
-    mounted?.setLayers(layers);
+    // Seasons, holidays, upgrades, posters and clutter are Classic-only kit layers.
+    mounted?.setLayers(worlds.classic() ? layers : []);
     void office.setScene(theme, layers);
   }, sprites.firstTheme);
   const holidayParam = params.get('holiday');
@@ -316,13 +346,14 @@ async function boot(): Promise<void> {
     view.overlay || phone.phone
       ? null
       : mountPortrait(scene, actors, sprites, (p) => director.projectLook(p));
-  if (portrait) officeLook.onFrame = (framed) => portrait.setFramed(framed);
+  if (portrait) officeLook.onFrame = (framed) => portrait.setFramed(framed && worlds.classic());
   let shownTheme: Theme = sprites.firstTheme;
   const setOfficeEmpty = bindThemeButtons((theme) => {
     shownTheme = theme;
     officeLook.setTheme(theme);
     visitors.setTheme(theme);
     portrait?.setTheme(theme);
+    github?.props.setTheme(theme);
   });
   bindMetersToggle((on) => director.setEnergyVisible(on));
   bindLookSettings((m) => mood.set(m));
@@ -372,6 +403,8 @@ async function boot(): Promise<void> {
     if (!s) return;
     const v = forShow(s);
     latest = v;
+    // Shirt colours are spread over every project in the office, whichever room is shown.
+    director.setProjects(Object.values(v.agents).map((a) => a.project));
     setOfficeEmpty(Object.keys(v.agents).length === 0);
     rooms.show(v);
     renderDesk();
@@ -537,7 +570,7 @@ async function boot(): Promise<void> {
     // Under the whiteboard: while a list is pinned up, clicking it still picks its owner and
     // shows the Tasks panel; the Whiteboard card opens from its frame and the Items menu.
     scene.addChildAt(mounted.layer, scene.getChildIndex(whiteboard));
-    mounted.setLayers(sceneLayers);
+    mounted.setLayers(worlds.classic() ? sceneLayers : []);
     const items = mounted.items;
     window.setInterval(() => items.refresh(), 5_000);
   }
@@ -638,6 +671,7 @@ async function boot(): Promise<void> {
   app.ticker.add((t) => {
     camera.update(t.deltaMS);
     office.update(t.deltaMS);
+    worlds.fx.update(t.deltaMS);
     rain.update(t.deltaMS);
     if (!view.overlay) visitors.update(t.deltaMS);
     whiteboard.update(t.deltaMS);

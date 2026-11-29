@@ -1,5 +1,67 @@
 # Office theme kit: what a whole new office needs
 
+There are two ways to make a new office:
+
+- **A drawn world** (below, "Drawn worlds"): one small recipe file, drawn by code as pixel art.
+  No art files at all. Three ship today: Space station, Cozy cabin and Cyberpunk loft. See
+  [worlds.md](worlds.md) for the recipe fields and how to make one with Claude Code.
+- **A painted office** like Classic: hand-made pictures and kit layers. The rest of this page is
+  the art brief for that.
+
+## Drawn worlds
+
+A drawn world is one TypeScript data file in `web/src/worlds/recipes/`, added to the list in
+`web/src/worlds/index.ts`. It is bundled at build time (never fetched or evaluated). The office
+draws it as crisp 2x pixel art at the same fixed positions as Classic (taken from `layout.ts`,
+`hotspots.ts`, `board.ts`, `github-spots.ts` and the window panes in `weather.ts`, see
+`web/src/worlds/places.ts`), so people, monitors, bubbles, item cards, the GitHub rack and
+approvals line up in every world.
+
+Every recipe field, an example recipe and a step-by-step guide to making a new world with
+Claude Code are in [worlds.md](worlds.md).
+
+`checkRecipe()` in `web/src/worlds/validate.ts` checks a recipe and never throws: each mistake
+becomes a plain note (for example `wall.pattern: "wallpaper" is not one of panels, planks, …;
+using panels.`) and that value falls back to its default, so a half-written world still draws.
+`tests/worlds-recipe.test.ts` and `tests/worlds-starters.test.ts` check every shipped recipe
+has no notes, draws at all four times of day and keeps every fixed position where Classic has
+it.
+
+### Drawn people
+
+A `people` part with anything besides `shirts` draws the world's own people
+(`web/src/worlds/draw-people.ts`). Each person is the painted Classic sheet re-drawn by code,
+so every animation, pose and hat lines up exactly as before:
+
+- `skins`, `hairColours`, `bottoms` (trousers), `accents`: lists of colours. Each agent picks
+  one of each by a stable hash of its id, so the same agent always looks the same.
+- `hairStyles`: any of `short`, `buzz`, `bun`, `long`, also picked per agent.
+- `pattern`: the shirt print, `plain`, `stripes`, `check` or `zip`. The shirt colour itself
+  stays the project colour (tinted live), so the character editor still works.
+- `gear`: `helmet` (a glass helmet, a see-through visor in the accent colour and a collar),
+  `winter` (a beanie with a bobble and a scarf in the accent colour), `neon` (a solid glowing
+  visor and glowing jacket trim) or `none`.
+- `helperTop`: the shirt colour of helpers (subagents).
+
+Missing fields come from `DEFAULT_FIGURES` in `defaults.ts`. A world with no `people` part, or
+one with only `shirts`, keeps the painted Classic people. Model hats are drawn on top as usual.
+Visitors and the courier are not drawn per world: they keep their painted Classic sprites in
+every world. Each look is drawn once into a texture (`web/src/worlds/people-sheets.ts`) and
+kept until the world changes; Classic always uses the painted sheets untouched.
+
+What drawn worlds leave out: seasons, holidays, upgrades, wall posters, the employee of the
+month and desk clutter are Classic-only kit layers, so they show in Classic only. The rug,
+plant and desk-item picks in settings also only change Classic. Page themes and office colour
+moods work on top of every world, and so do privacy mode, kiosk, the stream overlay, demo,
+replay and the phone view.
+
+The drawing code: `pixels.ts` (a tiny pixel toolkit: boxes, outlines, bevels, dithered
+gradients, pattern fills, glows), `draw-room.ts` (the order parts are drawn in, then the
+lighting pass and a 2x upscale), and one small file per group of parts. The same world and time
+of day always draw the same pixels (`tests/worlds-draw.test.ts`).
+
+## A painted office
+
 This is the art brief for a complete new office theme (a cabin, a space station, a cyberpunk
 loft, a beach hut). It describes the files the office already loads today, where they live,
 their sizes and where things must sit, so new art can drop in without code guessing. No new
@@ -125,7 +187,8 @@ The floor everywhere else must look walkable: people walk on a 15 px grid over i
 ## Sprites (shared, not per theme)
 
 People, hats, couriers and visitors live in `web/public/assets/sprites/` (32 × 48 frames,
-192 px wide sheets). They are shared by every theme. A theme does not need new sprites, but
+192 px wide sheets). They are shared by every painted theme (a drawn world can re-draw its
+people from them, see "Drawn people" above). A theme does not need new sprites, but
 its floor and furniture colours should keep them readable: avoid large areas of the shirt
 colours (`SHIRTS` in `web/src/scene/palette.ts`) right where people stand.
 

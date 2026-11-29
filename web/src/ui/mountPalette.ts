@@ -66,6 +66,7 @@ function readPage(deps: PaletteDeps): PaletteInput {
     lighting: c ? lightingChoices() : [],
     pageThemes: c ? selectChoices('look-page') : [],
     moods: c ? selectChoices('look-mood') : [],
+    worlds: c ? selectChoices('look-world') : [],
     privacy: c && usable('privacy-toggle') ? pressed('privacy-toggle') : null,
     replay: c && usable('replay-toggle') ? pressed('replay-toggle') : null,
     stats: c && usable('stats-toggle'),
@@ -103,6 +104,8 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
       return pickOption('look-page', a.value);
     case 'mood':
       return pickOption('look-mood', a.value);
+    case 'world':
+      return pickOption('look-world', a.value);
     case 'privacy':
     case 'replay':
       return $(`${a.kind}-toggle`)?.click();

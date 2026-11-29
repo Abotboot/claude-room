@@ -59,6 +59,19 @@ describe.each(impls)('%s event store', (_name, make) => {
     expect(store.toolCounts(6_000, 7_000)).toEqual({});
   });
 
+  it('counts old worktree events under their repo', () => {
+    const store = track(make(tmp()));
+    const cwd = '/Users/dev/Documents/claude-room/.claude/worktrees/agent-a21149894f5ad5950';
+    const tree = ev({ ...hooks.editStart, cwd }, 1_000);
+    store.append({ ...tree, project: 'agent-a21149894f5ad5950' });
+    store.append(ev({ ...hooks.editStart, cwd: '/Users/dev/Documents/claude-room' }, 2_000));
+    expect(store.toolCounts(0, 5_000)).toEqual({ 'claude-room': 2 });
+    expect(store.range(0, 5_000).events.map((e) => e.project)).toEqual([
+      'claude-room',
+      'claude-room',
+    ]);
+  });
+
   it('never keeps code or command detail on disk', () => {
     const dir = tmp();
     const store = track(make(dir));

@@ -57,7 +57,7 @@ export const BASE_ITEMS: readonly Hotspot[] = [
 ];
 
 /** The painted plants, used while no other plant is picked for that spot. */
-const PLANT_FALLBACK: Readonly<Record<PlantSpot, Rect>> = {
+export const PLANT_FALLBACK: Readonly<Record<PlantSpot, Rect>> = {
   'left-upper': r(22, 342, 48, 72),
   'left-lower': r(18, 650, 48, 74),
   right: r(998, 474, 50, 74),

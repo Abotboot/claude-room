@@ -1,12 +1,8 @@
 import { Container, Graphics } from 'pixi.js';
-import { isRaining, stepDrops, type Box, type Drop } from './weather';
+import { WINDOW_PANES, isRaining, stepDrops, type Box, type Drop } from './weather';
 import { prefersReducedMotion as reducedMotion } from '../ui/motion';
 
-/** The two glass panes of the office window (measured on the background art). */
-const PANES: readonly Box[] = [
-  { x: 670, y: 18, w: 102, h: 88 },
-  { x: 784, y: 18, w: 98, h: 88 },
-];
+const PANES = WINDOW_PANES;
 const DROPS_PER_PANE = 18;
 const DROP_LEN = 8;
 const CHECK_MS = 60_000;

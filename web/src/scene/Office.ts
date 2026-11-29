@@ -8,6 +8,8 @@ import type { Theme } from './office-look';
 
 export type { Theme };
 import type { MonitorMode } from './screen-mode';
+import type { World } from '../worlds/recipe';
+import { clearWorldCanvasCache, worldCanvas } from '../worlds/world-canvas';
 
 /** Painted office background plus the few things that move: monitors, LEDs, steam, desk fronts. */
 export class Office extends Container {
@@ -26,6 +28,10 @@ export class Office extends Container {
   private readonly images = new Map<string, Promise<HTMLImageElement | null>>();
   /** Each kit layer's painted box (from the kit manifest): only that part is drawn. */
   private bounds: Promise<Readonly<Record<string, readonly number[]>>> | null = null;
+  /** A drawn world, or null for the painted Classic office. */
+  private world: World | null = null;
+  /** The last scene asked for, so a world switch can redraw it. */
+  private lastScene: { theme: Theme; layers: readonly string[] } | null = null;
   /** Called with a desk index when someone clicks a desk (not a person on it). */
   onDesk: (desk: number) => void = () => {};
   /** Called when someone clicks the floor (anything that isn't a desk or a person). */
@@ -77,6 +83,11 @@ export class Office extends Container {
     this.setTheme(sprites.firstTheme);
   }
 
+  /** The time of day the room shows now (null before the first scene). */
+  sceneTheme(): Theme | null {
+    return this.lastScene?.theme ?? null;
+  }
+
   setTheme(theme: Theme): void {
     void this.setScene(theme, []);
   }
@@ -87,7 +98,9 @@ export class Office extends Container {
    * customised desk item still covers seated agents correctly.
    */
   async setScene(theme: Theme, layers: readonly string[]): Promise<void> {
+    this.lastScene = { theme, layers };
     const seq = ++this.composeSeq;
+    if (this.world) return this.showWorld(this.world, theme);
     let base: Texture;
     try {
       base = await this.sprites.office(theme);
@@ -122,6 +135,28 @@ export class Office extends Container {
       const h = Math.min(img.naturalHeight - y, (b[3] ?? 0) - y + 2);
       if (w > 0 && h > 0) ctx.drawImage(img, x, y, w, h, x, y, w, h);
     });
+    const tex = Texture.from(canvas);
+    tex.source.scaleMode = 'nearest';
+    this.show(tex, tex);
+  }
+
+  /**
+   * Switch worlds: a drawn world replaces the painted pictures and ignores the Classic-only kit
+   * layers (seasons, holidays, upgrades, posters, clutter); null brings the painted office back.
+   */
+  setWorld(world: World | null): void {
+    // Only the shown world's rooms are kept: another world's (or Classic) needs none of them.
+    if (world?.id !== this.world?.id) clearWorldCanvasCache();
+    this.world = world;
+    // Idle screens take the world's standby colour: draw every screen again.
+    this.screenKeys.fill('');
+    const scene = this.lastScene ?? { theme: this.sprites.firstTheme, layers: [] };
+    void this.setScene(scene.theme, scene.layers);
+  }
+
+  private showWorld(world: World, theme: Theme): void {
+    const canvas = worldCanvas(world, theme);
+    if (!canvas) return; // no 2D canvas here: keep the room as it is
     const tex = Texture.from(canvas);
     tex.source.scaleMode = 'nearest';
     this.show(tex, tex);
@@ -190,6 +225,11 @@ export class Office extends Container {
     this.drawFx();
   }
 
+  /** An idle screen's colour: the world's dim standby tint, or Classic's near black. */
+  private standby(): number {
+    return this.world?.monitors.standby ?? C.screenOff;
+  }
+
   private screenKey(deskIndex: number, mode: MonitorMode): string {
     const t = this.elapsed;
     if (mode === 'off') return 'off';
@@ -202,14 +242,14 @@ export class Office extends Container {
     const { w, h } = LAYOUT.desks[deskIndex]?.screen ?? { w: 60, h: 34 };
     g.clear()
       .rect(0, 0, w, h)
-      .fill(mode === 'off' ? C.screenOff : C.screenOn);
+      .fill(mode === 'off' ? this.standby() : C.screenOn);
     if (mode === 'off') {
       g.rect(w / 2 - 3, h / 2 - 3, 6, 6).fill(C.screenDot);
       return;
     }
     if (mode === 'away') {
       // Screensaver: a dark screen with one small dot drifting slowly, so it reads as "nobody here".
-      g.clear().rect(0, 0, w, h).fill(C.screenOff);
+      g.clear().rect(0, 0, w, h).fill(this.standby());
       const t = this.elapsed / 1000 + deskIndex * 3.7;
       const x = 4 + ((Math.sin(t * 0.7) + 1) / 2) * (w - 12);
       const y = 4 + ((Math.sin(t * 0.45 + 1.3) + 1) / 2) * (h - 12);

@@ -111,6 +111,7 @@ const full: PaletteInput = {
   ],
   pageThemes: [{ value: 'dark', label: 'Dark', current: false }],
   moods: [{ value: 'noir', label: 'Noir', current: true }],
+  worlds: [{ value: 'cabin', label: 'Snowy cabin', current: false }],
   privacy: false,
   replay: false,
   stats: true,
@@ -132,12 +133,17 @@ describe('paletteCommands', () => {
       'Lighting: Night',
       'Page theme: Dark',
       'Office colours: Noir',
+      'Office world: Snowy cabin',
       'Show keyboard shortcuts',
     ]);
     expect(new Set(cmds.map((x) => x.key)).size).toBe(cmds.length);
     expect(cmds[0]?.action).toEqual({ kind: 'monitor', id: 'a1' });
     expect(cmds.find((x) => x.label === 'Lighting: Auto')?.hint).toBe('Now on');
     expect(cmds.find((x) => x.label === 'Lighting: Night')?.hint).toBe('');
+    expect(cmds.find((x) => x.label === 'Office world: Snowy cabin')?.action).toEqual({
+      kind: 'world',
+      value: 'cabin',
+    });
   });
 
   it('names the switch the other way when privacy or replay is on', () => {
@@ -153,6 +159,7 @@ describe('paletteCommands', () => {
       lighting: [],
       pageThemes: [],
       moods: [],
+      worlds: [],
       privacy: null,
       replay: null,
       stats: false,

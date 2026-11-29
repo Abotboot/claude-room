@@ -1,10 +1,9 @@
 import { Container } from 'pixi.js';
 import { bubbleApproval, type PendingApproval } from '../../../src/shared/approvals';
 import type { BubbleChoice } from './Bubble';
-import { emptyConfig, resolveLook, type Look, type RoomConfig } from '../../../src/shared/config';
-import { hatFor } from '../../../src/shared/models';
+import type { Look, RoomConfig } from '../../../src/shared/config';
 import type { Note } from '../../../src/shared/notes';
-import type { Agent, RoomState } from '../../../src/shared/state';
+import type { RoomState } from '../../../src/shared/state';
 import { liftToAvoid, sameBoxes, type BubbleBox } from './bubbleLayout';
 import { Character } from './Character';
 import { Handoffs } from './errands';
@@ -12,9 +11,9 @@ import { childrenOf } from './links';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
 import type { Office } from './Office';
 import { FxDirector } from './FxDirector';
-import { SHIRTS, pickBy } from './palette';
 import { findPath } from './pathfinding';
-import type { SpriteSet } from './sprites';
+import type { PeopleSource, SpriteSet } from './sprites';
+import { Wardrobe } from './wardrobe';
 import { assignTargets, type Target } from './targets';
 import { TeamLayer } from './TeamLayer';
 import { screenMode } from './screen-mode';
@@ -44,7 +43,8 @@ export class Director {
   private state: RoomState | null = null;
   /** Who sits at each desk, worked out once per state instead of every frame. */
   private deskOwners: ReadonlyMap<number, string> = new Map();
-  private config: RoomConfig = emptyConfig();
+  /** Shirt colours, the editor's looks and a drawn world's people. */
+  private readonly wardrobe: Wardrobe;
   private approvals: readonly PendingApproval[] = [];
   /** Only the approval the queue card shows in full gets bubble buttons. */
   private cardApproval: string | null = null;
@@ -73,6 +73,7 @@ export class Director {
   ) {
     for (const front of office.deskFronts) actors.addChild(front);
     this.fx = new FxDirector(actors, sprites, this.grid);
+    this.wardrobe = new Wardrobe(sprites);
     bubbles.addChildAt(this.team, 0);
   }
 
@@ -104,13 +105,14 @@ export class Director {
           agent,
           target?.point ?? LAYOUT.door,
           this.sprites,
-          this.lookFor(agent),
+          this.wardrobe.lookFor(agent),
         );
         if (target) {
           this.committed.set(agent.id, target);
           char.pose = target.pose;
           char.seated = target.seated;
         }
+        this.wardrobe.dress(char);
         char.setEnergyVisible(this.energyVisible);
         const id = agent.id;
         char.on('pointertap', () => this.onPick(id));
@@ -125,7 +127,7 @@ export class Director {
         this.bubbles.addChild(char.bubble);
       }
       char.setInfo(agent);
-      char.setLook(this.lookFor(agent));
+      char.setLook(this.wardrobe.lookFor(agent));
       char.setGhost(guests.has(agent.id));
     }
     this.applyApprovals();
@@ -155,6 +157,7 @@ export class Director {
       char.destroy(DESTROY_DEEP);
     }
     this.chars.clear();
+    this.wardrobe.keep(new Set());
     // A courier on its way to an agent of the old room must not walk on into the new one.
     this.fx.clear();
     this.committed.clear();
@@ -162,33 +165,47 @@ export class Director {
     this.firstSync = true;
   }
 
+  /** The world's shirt colours (`spread` in drawn worlds, see shirts.ts): restyle everyone. */
+  setShirts(shirts: readonly number[], spread: boolean): void {
+    this.wardrobe.setShirts(shirts, spread);
+    this.setConfig(this.wardrobe.config);
+  }
+
+  /** Every project in the office (not only this room), so each view picks the same colours. */
+  setProjects(projects: Iterable<string>): void {
+    if (this.wardrobe.setProjects(projects)) this.setConfig(this.wardrobe.config);
+  }
+
+  /** The shirt colour a project wears by default. */
+  shirtFor(project: string): number {
+    return this.wardrobe.shirtFor(project);
+  }
+
+  /** The world's people (null: the painted ones): everyone in the room is redrawn in place. */
+  setPeople(people: PeopleSource | null): void {
+    this.wardrobe.setPeople(people);
+    for (const char of this.chars.values()) this.wardrobe.dress(char);
+  }
+
   /** Character editor settings changed: restyle everyone in place. */
   setConfig(config: RoomConfig): void {
-    this.config = config;
+    this.wardrobe.config = config;
     const agents = this.state?.agents ?? {};
     for (const [id, char] of this.chars) {
       const agent = agents[id];
-      if (agent) char.setLook(this.lookFor(agent));
+      if (agent) char.setLook(this.wardrobe.lookFor(agent));
     }
   }
 
   /** A project's colour and display name (character editor settings win over defaults). */
   roomLook(project: string): { color: number; name: string } {
-    const look = resolveLook(this.config, project, { shirt: pickBy(SHIRTS, project), hat: null });
+    const look = this.wardrobe.projectLook(project);
     return { color: look.shirt, name: look.name ?? project };
   }
 
   /** How a project's main worker looks, without the model hat (for portraits). */
   projectLook(project: string): Look {
-    return resolveLook(this.config, project, { shirt: pickBy(SHIRTS, project), hat: null });
-  }
-
-  private lookFor(agent: Agent): Look {
-    // The model hat is the default; the editor's hat override (incl. 'none') wins.
-    return resolveLook(this.config, agent.project, {
-      shirt: pickBy(SHIRTS, agent.project),
-      hat: agent.parentId === null ? hatFor(agent.model) : null,
-    });
+    return this.wardrobe.projectLook(project);
   }
 
   /** Review / Deny in the ask bubble of the agent whose approval the queue card shows. */
@@ -247,6 +264,7 @@ export class Director {
     }
     this.fx.update(dtMs, (id) => this.desired.get(id)?.point);
     const at = (id: string) => this.chars.get(id)?.point;
+    let left = false;
     for (const [id, char] of this.chars) {
       if (this.handoffs.drive(id, char, at, dtMs)) this.committed.delete(id);
       else this.steer(id, char);
@@ -256,12 +274,15 @@ export class Director {
         this.chars.delete(id);
         this.committed.delete(id);
         if (this.hovered === id) this.hovered = null;
+        left = true;
         continue;
       }
       const head = char.headPoint;
       char.bubble.placeAt(head.x, head.y, LAYOUT.width);
       char.bubble.alpha = char.alpha;
     }
+    // A drawn look nobody in the room wears any more is freed.
+    if (left) this.wardrobe.keep(new Set(this.chars.keys()));
     this.unstackBubbles();
     this.updateMonitors();
     this.team.update(dtMs);
