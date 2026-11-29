@@ -28,7 +28,7 @@ describe('checkRecipe', () => {
 
   it('resolves palette names to colours', () => {
     const { world } = checkRecipe(cabin);
-    expect(world.wall.base).toBe(0x8a5a36);
+    expect(world.wall.base).toBe(0xa8693c);
     expect(world.wall.pattern).toBe('logs');
     expect(world.window.outside).toBe('forest-snow');
     expect(world.extras).toEqual(['fireplace-glow', 'blinking-lights']);

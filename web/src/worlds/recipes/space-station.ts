@@ -37,24 +37,38 @@ export const spaceStation: WorldRecipe = {
     props: ['ration', 'pod', 'tool'],
   },
   chairs: { seat: '#4a5a7a', frame: '#232934' },
-  monitors: { frame: '#1e2430' },
+  // A steel edge parts the bezel from the desk; idle screens sit on a dim standby teal.
+  monitors: { frame: '#1e2430', edge: '#8a96aa', standby: '#13303a' },
   plants: { pot: '#d0d6e0', leaf: '#3a9a8a', kind: 'alien', glow: '#9bffd8' },
   lamps: { pole: '#2a303c', shade: '#bff4ff', glow: 'cyan' },
   shelves: { wood: '#7a869a', books: ['cyan', '#f0a040', '#e0e4ea', '#8a6bd8'] },
   // Dark glass with cyan writing.
   board: { frame: 'panel', surface: '#0e1a26', lines: '#2f5a6a', text: 'cyan' },
-  // Deep teal with a hazard-orange edge.
-  rug: { pattern: 'plain', base: '#1f4a4f', accent: '#e07a2a' },
+  // Riveted deck plates in two teals, with a muted hazard stripe round the edge.
+  rug: { pattern: 'deck', base: '#1f4a4f', accent: '#a08048' },
   door: { wood: 'panel', handle: 'cyan' },
   clock: { face: '#0e1a2a', rim: 'cyan' },
   machines: { body: '#6a7488', light: 'cyan' },
   sofa: { base: '#3a4a6a', cushion: '#5a6a8a' },
   extras: ['floating-screens', 'status-lights', 'hazard-trim'],
   lighting: {
-    morning: { ambient: '#c8d8ff', ambientStrength: 0.08, lampGlow: 0.3, windowLight: 0.15 },
+    // Sunrise over the planet: a warm wash, so morning is not the same as day.
+    morning: { ambient: '#ffc898', ambientStrength: 0.24, lampGlow: 0.3, windowLight: 0.15 },
     day: { ambient: '#ffffff', ambientStrength: 0, lampGlow: 0.2, windowLight: 0.12 },
-    evening: { ambient: '#9070c0', ambientStrength: 0.24, lampGlow: 0.6, windowLight: 0.08 },
-    night: { ambient: '#283060', ambientStrength: 0.42, lampGlow: 0.9, windowLight: 0 },
+    evening: {
+      ambient: '#9070c0',
+      ambientStrength: 0.18,
+      lampGlow: 0.6,
+      windowLight: 0.08,
+      shadow: 0.15,
+    },
+    night: {
+      ambient: '#283060',
+      ambientStrength: 0.22,
+      lampGlow: 0.9,
+      windowLight: 0,
+      shadow: 0.42,
+    },
   },
   people: {
     shirts: ['#e0e4ea', '#f0a040', '#5fd8f0', '#c45a5a', '#8a6bd8', '#5fbf7a'],

@@ -9,15 +9,16 @@ export const cozyCabin: WorldRecipe = {
   id: 'cozy-cabin',
   name: 'Cozy cabin',
   palette: {
-    log: '#8a5a36',
-    logDark: '#6a4128',
+    log: '#a8693c',
+    logDark: '#84522e',
     pine: '#3f7a4f',
     rust: '#b4553a',
     cream: '#f3e6cc',
   },
-  wall: { pattern: 'logs', base: 'log', accent: 'logDark', trim: '#4a2e1e' },
-  // A darker, cooler floor than the desks, so the desks and the people stand out from it.
-  floor: { pattern: 'wood', base: '#7a5236', accent: '#5e3e28' },
+  // Warm mid-tone logs over a clear, dark skirting board.
+  wall: { pattern: 'logs', base: 'log', accent: 'logDark', trim: '#2a1a10' },
+  // Grey walnut, darker and cooler than the logs and the desks, with soft plank seams.
+  floor: { pattern: 'wood', base: '#644f3f', accent: '#5f4b3c' },
   window: {
     outside: 'forest-snow',
     frame: 'cream',
@@ -34,7 +35,8 @@ export const cozyCabin: WorldRecipe = {
     front: '#9a6438',
     props: ['mug', 'candle', 'pinecone', 'book'],
   },
-  chairs: { seat: 'rust', frame: '#3a2a20' },
+  // Green leather: seated heads stand out from the chair backs.
+  chairs: { seat: '#2f6040', frame: '#1c2a20' },
   monitors: { frame: '#2e2a26' },
   plants: { pot: 'rust', leaf: 'pine' },
   lamps: { pole: '#3a2a20', shade: '#f2d49a', glow: '#ffc870' },
@@ -50,8 +52,8 @@ export const cozyCabin: WorldRecipe = {
   lighting: {
     morning: { ambient: '#ffc8a0', ambientStrength: 0.12, lampGlow: 0.3, windowLight: 0.25 },
     day: { ambient: '#ffffff', ambientStrength: 0, lampGlow: 0.15, windowLight: 0.3 },
-    evening: { ambient: '#ff9050', ambientStrength: 0.28, lampGlow: 0.7 },
-    night: { ambient: '#2a2650', ambientStrength: 0.4, lampGlow: 0.95 },
+    evening: { ambient: '#ff9050', ambientStrength: 0.2, lampGlow: 0.7, shadow: 0.15 },
+    night: { ambient: '#2a2650', ambientStrength: 0.22, lampGlow: 0.95, shadow: 0.42 },
   },
   people: {
     // Away from the wood tones, so nobody melts into the desks and floor.
