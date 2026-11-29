@@ -20,7 +20,13 @@ export class TasksPanel {
   private todos: readonly Todo[] = [];
 
   /** `resume`: the command to get back into this agent's session, or null (privacy, phone). */
-  render(agent: Agent | null, selected: boolean, resume: string | null = null): void {
+  /** `onTalk`: opens this agent's conversation, or null where that is not allowed (privacy). */
+  render(
+    agent: Agent | null,
+    selected: boolean,
+    resume: string | null = null,
+    onTalk: (() => void) | null = null,
+  ): void {
     const box = $('tasks');
     box.hidden = agent === null;
     if (!agent) {
@@ -29,15 +35,30 @@ export class TasksPanel {
       return;
     }
     const sameOwner = agent.id === this.ownerId;
-    if (sameOwner && agent.todos === this.todos && box.dataset.selected === String(selected))
+    const actions = `${resume ?? ''}|${onTalk !== null}`;
+    if (
+      sameOwner &&
+      agent.todos === this.todos &&
+      box.dataset.selected === String(selected) &&
+      box.dataset.actions === actions
+    )
       return;
+    box.dataset.actions = actions;
     const moved = new Set(sameOwner ? columnMoves(this.todos, agent.todos) : []);
     this.ownerId = agent.id;
     this.todos = agent.todos;
     box.dataset.selected = String(selected);
     const slot = $('tasks-resume');
-    if (resume) slot.replaceChildren(copyButton('Copy resume command', resume, 'tasks-resume-btn'));
-    else slot.replaceChildren();
+    const buttons: HTMLElement[] = [];
+    if (onTalk) {
+      const talk = el('button', 'tasks-resume-btn', 'Conversation');
+      (talk as HTMLButtonElement).type = 'button';
+      talk.title = 'What you asked and what it answered and ran, live';
+      talk.addEventListener('click', onTalk);
+      buttons.push(talk);
+    }
+    if (resume) buttons.push(copyButton('Copy resume command', resume, 'tasks-resume-btn'));
+    slot.replaceChildren(...buttons);
     $('tasks-who').textContent = agent.name;
     $('tasks-hint').textContent = selected
       ? 'Selected. Choose it again to clear.'
