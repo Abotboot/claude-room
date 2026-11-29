@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { WebSocketServer, type WebSocket } from 'ws';
+import { WebSocketServer } from 'ws';
 import { APPROVAL_WAIT_MS, auditLine, type PendingApproval } from '../shared/approvals';
 import { emptyConfig, type RoomConfig } from '../shared/config';
 import { toRoomEvent, transcriptRef, type RoomEvent } from '../shared/events';
@@ -37,6 +37,7 @@ import { forPhone, withoutApprovals } from './phone-feed';
 import { privateState } from '../shared/privacy';
 import { MONTH_MS, topProject } from '../shared/employee';
 import { serveStatic } from './static';
+import { createClientHub } from './ws-clients';
 import { createTranscriptTailer, type TranscriptTailer } from './transcript-tailer';
 import { createConversationReader } from './conversation-reader';
 import { createInbox } from './inbox';
@@ -108,6 +109,8 @@ export interface RoomServerOptions {
    * when the user turned the feature on, tests pass a fake one. Off when omitted.
    */
   github?: GithubOptions | null;
+  /** How often open websockets are checked and pinged (tests). */
+  heartbeatMs?: number;
 }
 
 export interface RoomServer {
@@ -144,7 +147,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   let log: LogEntry[] = [];
   const configFile = opts.configFile ?? null;
   let config = configFile ? loadConfig(configFile) : emptyConfig();
-  const clients = new Map<WebSocket, Feed>();
+  const clients = createClientHub<Feed>({ heartbeatMs: opts.heartbeatMs });
   const store = opts.store ?? null;
   let storeWarned = false;
 
@@ -200,14 +203,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     JSON.stringify(
       feed === 'phone' ? forPhone(msg) : feed === 'tool' ? withoutApprovals(msg) : msg,
     );
-  const broadcast = (msg: ServerMessage) => {
-    const data: Partial<Record<Feed, string>> = {};
-    for (const [c, feed] of clients) {
-      if (c.readyState !== c.OPEN) continue;
-      data[feed] ??= encode(msg, feed);
-      c.send(data[feed]);
-    }
-  };
+  const broadcast = (msg: ServerMessage) => clients.broadcast((feed) => encode(msg, feed));
 
   const github = createGithubFeed(opts.github ?? null, {
     cwds: () => agentCwds(state),
@@ -454,9 +450,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     const feed: Feed =
       viewer === 'phone' ? 'phone' : req.headers.origin === undefined ? 'tool' : 'page';
     wss.handleUpgrade(req, socket, head, (ws) => {
-      clients.set(ws, feed);
-      ws.on('close', () => {
-        clients.delete(ws);
+      clients.add(ws, feed, () => {
         if (feed === 'page') github.pageClosed();
       });
       ws.send(encode({ type: 'hello', state, log, config, approvals: broker.list() }, feed));
@@ -486,7 +480,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         broker.closeAll();
         messages?.inbox.closeAll();
         github.close();
-        for (const c of clients.keys()) c.terminate();
+        clients.close();
         wss.close();
         server.close(() => resolve());
       }),
