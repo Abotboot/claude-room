@@ -435,7 +435,11 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (viewer === 'local' && url.startsWith('/api/hook-hello'))
       return handleHookHello(approve, req, res);
     if (viewer === 'local' && url === '/api/bootstrap') return handleBootstrap(approve, req, res);
-    if (opts.webDir && serveStatic(opts.webDir, url, res)) return;
+    if (
+      opts.webDir &&
+      serveStatic(opts.webDir, url, res, acceptEncoding(req.headers['accept-encoding']))
+    )
+      return;
     send(res, 404, { error: 'not found' });
   });
 
@@ -487,4 +491,9 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         server.close(() => resolve());
       }),
   };
+}
+
+/** The Accept-Encoding header as one string (Node gives a string, or rarely a list). */
+function acceptEncoding(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value.join(',') : value;
 }
