@@ -3,8 +3,14 @@ import {
   PLANTS,
   PLANT_SPOTS,
   RUGS,
+  SEASONS,
+  hasEmployeeFrame,
+  holidayFor,
   officeLayers,
   seasonFor,
+  type Holiday,
+  type HolidayChoice,
+  type WallItem,
   upgradesFor,
   parseLook,
   type DeskItem,
@@ -27,10 +33,16 @@ const LOOK_KEY = 'claude-room.office';
 const SEASON_KEY = 'claude-room.season';
 /** Before seasons there was only a winter switch: on/off/auto. */
 const OLD_WINTER_KEY = 'claude-room.winter';
+const HOLIDAY_KEY = 'claude-room.holidays';
+const POSTERS_KEY = 'claude-room.posters';
+const EMPLOYEE_KEY = 'claude-room.employee';
+
+const isSeasonChoice = (v: string | null): v is SeasonChoice =>
+  v === 'auto' || v === 'off' || SEASONS.includes(v as never);
 
 function loadSeason(): SeasonChoice {
   const v = read(SEASON_KEY);
-  if (v === 'auto' || v === 'autumn' || v === 'winter' || v === 'off') return v;
+  if (isSeasonChoice(v)) return v;
   const old = read(OLD_WINTER_KEY);
   return old === 'on' ? 'winter' : old === 'off' ? 'off' : 'auto';
 }
@@ -100,6 +112,13 @@ function labelled(text: string, field: HTMLSelectElement): HTMLElement {
 export class OfficeSettings {
   private look: OfficeLook = parseLook(read(LOOK_KEY));
   private season: SeasonChoice = loadSeason();
+  private holidays: HolidayChoice = read(HOLIDAY_KEY) === 'off' ? 'off' : 'auto';
+  private posters = read(POSTERS_KEY) !== 'off';
+  private employee = read(EMPLOYEE_KEY) !== 'off';
+  /** `?holiday=halloween` etc.: shows that holiday now, for screenshots. */
+  forcedHoliday: Holiday | null = null;
+  /** Tells the scene whether the employee-of-the-month frame is on the wall. */
+  onFrame: (framed: boolean) => void = () => {};
   private progress: Progress = emptyProgress();
   private clutter: readonly string[] = [];
   private readonly events = new Map<string, number>();
@@ -168,6 +187,8 @@ export class OfficeSettings {
       upgrades: upgradesFor(this.progress),
       events: [...this.events.keys()].sort(),
       clutter: this.clutter,
+      wall: this.wall(),
+      holiday: this.forcedHoliday ?? holidayFor(this.holidays, new Date(now)),
     });
     const key = `${this.theme}|${layers.join(',')}`;
     if (key === this.shown) return;
@@ -179,9 +200,17 @@ export class OfficeSettings {
       if (document.hidden) return;
       this.shown = key;
       this.apply(theme, layers);
+      this.onFrame(hasEmployeeFrame(layers));
     };
     if (this.shown === '' || this.shown.split('|')[0] !== theme) run();
     else this.pending = window.setTimeout(run, REBUILD_DELAY_MS);
+  }
+
+  private wall(): WallItem[] {
+    return [
+      ...(this.employee ? (['employee-of-the-month'] as const) : []),
+      ...(this.posters ? (['poster-1', 'poster-2', 'poster-3'] as const) : []),
+    ];
   }
 
   private update(look: OfficeLook): void {
@@ -238,13 +267,30 @@ export class OfficeSettings {
   }
 
   private bindSeason(): void {
-    const select = document.getElementById('office-season') as HTMLSelectElement | null;
-    if (!select) return;
-    select.value = this.season;
-    select.addEventListener('change', () => {
-      const v = select.value;
-      this.season = v === 'autumn' || v === 'winter' || v === 'off' ? v : 'auto';
+    this.bind('office-season', this.season, (v) => {
+      this.season = isSeasonChoice(v) ? v : 'auto';
       write(SEASON_KEY, this.season);
+    });
+    this.bind('office-holidays', this.holidays, (v) => {
+      this.holidays = v === 'off' ? 'off' : 'auto';
+      write(HOLIDAY_KEY, this.holidays);
+    });
+    this.bind('office-posters', this.posters ? 'on' : 'off', (v) => {
+      this.posters = v !== 'off';
+      write(POSTERS_KEY, v);
+    });
+    this.bind('office-employee', this.employee ? 'on' : 'off', (v) => {
+      this.employee = v !== 'off';
+      write(EMPLOYEE_KEY, v);
+    });
+  }
+
+  private bind(id: string, value: string, onChange: (v: string) => void): void {
+    const select = document.getElementById(id) as HTMLSelectElement | null;
+    if (!select) return;
+    select.value = value;
+    select.addEventListener('change', () => {
+      onChange(select.value);
       this.render();
     });
   }

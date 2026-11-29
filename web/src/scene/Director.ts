@@ -166,6 +166,11 @@ export class Director {
     return { color: look.shirt, name: look.name ?? project };
   }
 
+  /** How a project's main worker looks, without the model hat (for portraits). */
+  projectLook(project: string): Look {
+    return resolveLook(this.config, project, { shirt: pickBy(SHIRTS, project), hat: null });
+  }
+
   private lookFor(agent: Agent): Look {
     // The model hat is the default; the editor's hat override (incl. 'none') wins.
     return resolveLook(this.config, agent.project, {

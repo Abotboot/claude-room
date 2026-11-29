@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VISITOR_RULES, visitorPresent } from '../web/src/scene/visitor-schedule';
+import { VISITOR_RULES, isScheduled, visitorPresent } from '../web/src/scene/visitor-schedule';
 
 const share = (
   kind: keyof typeof VISITOR_RULES,
@@ -30,6 +30,19 @@ describe('visitorPresent', () => {
     const s = share('cleaner', 'day');
     expect(s).toBeGreaterThan(0.001);
     expect(s).toBeLessThan(0.03);
+  });
+
+  it('the mail carrier comes by in daylight, a few times a day at most', () => {
+    expect(share('mail', 'night')).toBe(0);
+    const s = share('mail', 'day');
+    expect(s).toBeGreaterThan(0.002);
+    expect(s).toBeLessThan(0.03);
+  });
+
+  it('the plumber and the client only come when called', () => {
+    expect(isScheduled('plumber')).toBe(false);
+    expect(isScheduled('client')).toBe(false);
+    expect(isScheduled('mail')).toBe(true);
   });
 
   it('is the same for every tab at the same moment', () => {

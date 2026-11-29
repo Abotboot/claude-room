@@ -1,6 +1,7 @@
 import { Assets, Rectangle, Texture, type TextureSource } from 'pixi.js';
 import type { HatName } from '../../../src/shared/models';
 import type { Theme } from './office-look';
+import type { VisitorKind } from './visitor-schedule';
 
 /** Row order of every character sheet (see design: "one row per animation"). */
 export const ANIMS = {
@@ -38,7 +39,7 @@ export const COURIER_ANIMS = {
 } as const;
 export type CourierAnim = keyof typeof COURIER_ANIMS;
 
-/** Row order of the visitor sheets (cat, pigeon, window cleaner): 32×48 frames. */
+/** Row order of every visitor sheet: 32×48 frames, the last row is the visitor's own action. */
 export const VISITOR_ANIMS = {
   idle: { row: 0, frames: 4, fps: 4 },
   walk_down: { row: 1, frames: 6, fps: 10 },
@@ -59,7 +60,7 @@ export interface SpriteSet {
   readonly junior: Frames;
   readonly hats: Readonly<Record<HatName, Frames>>;
   readonly courier: CourierFrames;
-  readonly visitors: Readonly<Record<'cat' | 'pigeon' | 'cleaner', VisitorFrames>>;
+  readonly visitors: Readonly<Record<VisitorKind, VisitorFrames>>;
   readonly frameW: number;
   readonly frameH: number;
   readonly juniorH: number;
@@ -112,6 +113,9 @@ export async function loadSprites(): Promise<SpriteSet> {
     cat,
     pigeon,
     cleaner,
+    plumber,
+    mail,
+    client,
   ] = await Promise.all([
     load('sprites/agent-neutral.png'),
     load('sprites/agent-mask.png'),
@@ -127,6 +131,9 @@ export async function loadSprites(): Promise<SpriteSet> {
     load('sprites/visitor-cat.png'),
     load('sprites/visitor-pigeon.png'),
     load('sprites/visitor-window_cleaner.png'),
+    load('sprites/visitor-plumber.png'),
+    load('sprites/visitor-mail_carrier.png'),
+    load('sprites/visitor-client.png'),
   ]);
   const W = 32;
   const H = 48;
@@ -145,6 +152,9 @@ export async function loadSprites(): Promise<SpriteSet> {
       cat: sliceRows<VisitorAnim>(cat.source, VISITOR_ANIMS, W, H),
       pigeon: sliceRows<VisitorAnim>(pigeon.source, VISITOR_ANIMS, W, H),
       cleaner: sliceRows<VisitorAnim>(cleaner.source, VISITOR_ANIMS, W, H),
+      plumber: sliceRows<VisitorAnim>(plumber.source, VISITOR_ANIMS, W, H),
+      mail: sliceRows<VisitorAnim>(mail.source, VISITOR_ANIMS, W, H),
+      client: sliceRows<VisitorAnim>(client.source, VISITOR_ANIMS, W, H),
     },
     frameW: W,
     frameH: H,
