@@ -15,7 +15,26 @@ export const isSameOriginOrNone = (req: IncomingMessage) => {
 /** Sent on every response: never framed (clickjacking), never content-sniffed. */
 export const SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
   ['x-frame-options', 'DENY'],
-  ['content-security-policy', "frame-ancestors 'none'"],
+  // Only our own files run (no inline or injected scripts). Pixi loads images in blob: workers and draws to blob:/data: images;
+  // styles include element style attributes set from code. Nothing may be framed or posted away.
+  [
+    'content-security-policy',
+    [
+      "default-src 'self'",
+      // No eval: the page loads Pixi's no-eval build (pixi.js/unsafe-eval).
+      "script-src 'self'",
+      "worker-src 'self' blob:",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "font-src 'self'",
+      "connect-src 'self'",
+      "media-src 'self' blob:",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-ancestors 'none'",
+    ].join('; '),
+  ],
   ['x-content-type-options', 'nosniff'],
   ['referrer-policy', 'no-referrer'],
 ];

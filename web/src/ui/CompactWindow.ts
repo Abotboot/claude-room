@@ -37,6 +37,7 @@ export class CompactWindow {
   private win: Window | null = null;
   private state: RoomState | null = null;
   private timer = 0;
+  private shownKey = '';
 
   constructor(
     private readonly button: HTMLButtonElement,
@@ -81,6 +82,7 @@ export class CompactWindow {
 
   private closed(): void {
     window.clearInterval(this.timer);
+    this.shownKey = '';
     this.win = null;
     this.button.setAttribute('aria-pressed', 'false');
   }
@@ -89,6 +91,18 @@ export class CompactWindow {
     const doc = this.win?.document;
     if (!doc || !this.state) return;
     const s = compactSummary(this.state, this.privacy(), Date.now());
+    // Waiting times tick every second: update them in place, and rebuild only when the queue
+    // itself changes, so a button is never swapped out under the cursor.
+    const key = JSON.stringify({ ...s, queue: s.queue.map((q) => ({ ...q, waited: '' })) });
+    if (key === this.shownKey) {
+      const waits = doc.querySelectorAll('.compact-wait');
+      s.queue.forEach((q, i) => {
+        const w = waits[i];
+        if (w && w.textContent !== q.waited) w.textContent = q.waited;
+      });
+      return;
+    }
+    this.shownKey = key;
     const head = el(doc, 'div', 'compact-head');
     head.append(
       el(doc, 'span', 'chip', `${s.working} working`),

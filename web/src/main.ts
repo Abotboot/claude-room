@@ -1,4 +1,6 @@
 import { Application, Container } from 'pixi.js';
+// Pixi's no-eval build: the page's content security policy forbids eval and new Function.
+import 'pixi.js/unsafe-eval';
 import { SoundBoard } from './audio/SoundBoard';
 import type { PendingApproval } from '../../src/shared/approvals';
 import type { RoomConfig } from '../../src/shared/config';
@@ -34,6 +36,7 @@ import { bindFxToggle } from './ui/fxToggle';
 import { phoneView } from './ui/phone';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Toasts } from './ui/Toasts';
+import { anonymizeLog, anonymizeState } from '../../src/shared/anonymize';
 import { RoomDecor } from './scene/RoomDecor';
 import { Rain } from './scene/Rain';
 import { Visitors } from './scene/Visitors';
@@ -278,6 +281,7 @@ async function boot(): Promise<void> {
     showTasks();
   });
   const costToday = new CostToday();
+  window.addEventListener('pagehide', () => costToday.flush());
   let costTodayUsd: number | null = null;
   new StatsPanel(
     document.getElementById('stats-toggle') as HTMLElement,
@@ -292,11 +296,22 @@ async function boot(): Promise<void> {
   let liveLog: readonly LogEntry[] = [];
   let shownState: RoomState | null = null;
   let shownLog: readonly LogEntry[] = [];
-  const viewLog = (entries: readonly LogEntry[]) => (privacy ? privateLog(entries) : entries);
+  // "Hide project names" (in settings) goes one step further than privacy mode.
+  let hideNames = loadHideNames();
+  const named = () => (privacy || phone.forcePrivacy) && hideNames;
+  /** What may be shown of a live state: privacy-filtered, and with names hidden if asked. */
+  const forShow = (s: RoomState): RoomState => {
+    const v = privacy ? privateState(s) : s;
+    return named() ? anonymizeState(v) : v;
+  };
+  const viewLog = (entries: readonly LogEntry[]) => {
+    const v = privacy ? privateLog(entries) : entries;
+    return named() ? anonymizeLog(v) : v;
+  };
   const showState = (s: RoomState | null) => {
     shownState = s;
     if (!s) return;
-    const v = privacy ? privateState(s) : s;
+    const v = forShow(s);
     latest = v;
     setOfficeEmpty(Object.keys(v.agents).length === 0);
     rooms.show(v);
@@ -344,6 +359,20 @@ async function boot(): Promise<void> {
     sidebar.setLog(viewLog(shownLog));
     refreshApprovals();
   }, phone.forcePrivacy);
+  const hideSwitch = document.getElementById('settings-hide-names');
+  const renderHideNames = () => {
+    hideSwitch?.setAttribute('aria-pressed', String(hideNames));
+    if (hideSwitch) hideSwitch.textContent = hideNames ? 'On' : 'Off';
+  };
+  renderHideNames();
+  hideSwitch?.addEventListener('click', () => {
+    hideNames = !hideNames;
+    saveHideNames(hideNames);
+    renderHideNames();
+    monitor.refresh();
+    showState(shownState);
+    sidebar.setLog(viewLog(shownLog));
+  });
   const replay = new ReplayMode({
     showState: (s, at) => {
       if (!inReplay) {
@@ -393,10 +422,10 @@ async function boot(): Promise<void> {
       sidebar.setCostToday(costTodayUsd);
       general.setCost(costTodayUsd);
       sound?.onState(s);
-      notifier.setState(s);
+      notifier.setState(named() ? anonymizeState(s) : s);
       // A kiosk is a wall display: never show permission questions there.
-      toasts.update(s, privacy || phone.forcePrivacy || view.kiosk);
-      compact.update(s);
+      toasts.update(forShow(s), privacy || phone.forcePrivacy || view.kiosk);
+      compact.update(forShow(s));
       settings.setState(s);
       if (!replay.active) showState(s);
     },
@@ -494,6 +523,22 @@ function createRooms(
     if (last) show(last);
   });
   return { show };
+}
+
+const HIDE_NAMES_KEY = 'claude-room.hide-names';
+function loadHideNames(): boolean {
+  try {
+    return localStorage.getItem(HIDE_NAMES_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function saveHideNames(on: boolean): void {
+  try {
+    localStorage.setItem(HIDE_NAMES_KEY, on ? '1' : '0');
+  } catch {
+    // Not remembered in a private window.
+  }
 }
 
 const FOCUS_KEY = 'claude-room.focus';

@@ -880,6 +880,10 @@ body.overlay .stage {
 }
 .hat-cap {
   background-image: url('/assets/sprites/hat-cap.png');
+  /* Side view (walk-left frame): from the front the cap is just a flat blob. */
+  width: 46px;
+  height: 22px;
+  background-position: -4px -196px;
 }
 .hat-headband {
   background-image: url('/assets/sprites/hat-headband.png');
