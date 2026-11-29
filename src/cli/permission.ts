@@ -10,10 +10,8 @@
  * .claude/settings.json can set `env` for hooks: CLAUDE_ROOM_HOME or CLAUDE_ROOM_PORT from an
  * untrusted repo must never point the hook at a secret or a listener the repo controls.
  */
-import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { approvalDetail, sanitizeTool } from '../shared/approval-detail';
 import { auditLine } from '../shared/audit-line';
 import { APPROVAL_WAIT_MS, hookDecisionOutput, type Decision } from '../shared/hook-output';
@@ -21,23 +19,19 @@ import { appendAudit } from '../server/audit';
 import {
   bodyDigest,
   CHALLENGE_HEADER,
-  helloProof,
   hookProof,
   newChallenge,
-  parseServerInfo,
   PROOF_HEADER,
   proofMatches,
   serverProof,
   type ServerInfo,
 } from '../server/hook-auth';
+import { hello, isAlive, readServerInfo, readStdin, roomDir } from './hook-client';
 import { inputDigest } from '../server/tool-key';
 import { permissionBody } from './shrink';
 
-/** How long the server gets to prove itself before the hook gives up. */
-const HELLO_TIMEOUT_MS = 2_000;
 /** A little longer than the server's wait, so the server always answers first. */
 const REQUEST_TIMEOUT_MS = APPROVAL_WAIT_MS + 2_000;
-const STDIN_TIMEOUT_MS = 2_000;
 const MAX_RESPONSE = 1_024;
 /** Questions to the user, not permissions: always answered in the terminal. */
 const NOT_ROUTED = new Set(['AskUserQuestion', 'ExitPlanMode']);
@@ -54,89 +48,6 @@ interface Answer {
   readonly decision: Decision | null;
   /** The server could not be reached at all, so nothing else will log this request. */
   readonly serverDown: boolean;
-}
-
-/** The room dir is where this script was installed; never taken from the environment. */
-const roomDir = (): string => dirname(fileURLToPath(import.meta.url));
-
-function readServerInfo(): ServerInfo | null {
-  try {
-    return parseServerInfo(readFileSync(join(roomDir(), 'server.json'), 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
-/** False only when the pid surely does not exist (ESRCH): server.json is stale. */
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== 'ESRCH';
-  }
-}
-
-type Hello = 'ok' | 'down' | 'impostor';
-
-/**
- * Step 1: the server proves it knows the secret before we send a single byte of the command.
- * Whatever squats on the port (after a crash, say) learns nothing.
- */
-function hello(info: ServerInfo): Promise<Hello> {
-  const challenge = newChallenge();
-  return new Promise((done) => {
-    let reached = false;
-    const req = request(
-      {
-        host: '127.0.0.1',
-        port: info.port,
-        method: 'GET',
-        path: `/api/hook-hello?c=${challenge}`,
-        headers: { host: `127.0.0.1:${info.port}` },
-        timeout: HELLO_TIMEOUT_MS,
-      },
-      (res) => {
-        let text = '';
-        res.setEncoding('utf8');
-        res.on('data', (c: string) => {
-          text += c;
-          if (text.length > MAX_RESPONSE) res.destroy();
-        });
-        res.on('end', () => {
-          try {
-            const { proof } = JSON.parse(text) as { proof?: unknown };
-            const ok =
-              res.statusCode === 200 && proofMatches(proof, helloProof(info.secret, challenge));
-            done(ok ? 'ok' : 'impostor');
-          } catch {
-            done('impostor');
-          }
-        });
-        res.on('error', () => done('impostor'));
-        res.on('close', () => done('impostor'));
-      },
-    );
-    req.on('socket', (socket) => socket.on('connect', () => (reached = true)));
-    req.on('timeout', () => req.destroy());
-    req.on('error', () => done(reached ? 'impostor' : 'down'));
-    req.end();
-  });
-}
-
-function readStdin(): Promise<string> {
-  return new Promise((resolve) => {
-    let data = '';
-    const done = () => resolve(data);
-    const timer = setTimeout(done, STDIN_TIMEOUT_MS);
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (c) => (data += c));
-    process.stdin.on('end', () => {
-      clearTimeout(timer);
-      done();
-    });
-    process.stdin.on('error', done);
-  });
 }
 
 /**

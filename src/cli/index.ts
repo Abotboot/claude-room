@@ -4,6 +4,7 @@ import {
   doctor,
   install,
   setApproveFromScreen,
+  setMessages,
   start,
   uninstall,
   type Flags,
@@ -31,6 +32,10 @@ Options:
 Approve from the screen (off by default):
   npx claude-room install --approve-from-screen      Allow / Deny buttons on the boss desk
   npx claude-room install --no-approve-from-screen   Turn them off again
+
+Messages from the screen (off by default):
+  npx claude-room install --messages-from-screen     Write to an agent from its conversation
+  npx claude-room install --no-messages-from-screen  Turn it off again
 `;
 
 function parse(argv: string[]): { command: string; flags: Flags } {
@@ -53,6 +58,11 @@ function parse(argv: string[]): { command: string; flags: Flags } {
         : argv.includes('--approve-from-screen')
           ? true
           : null,
+      messages: argv.includes('--no-messages-from-screen')
+        ? false
+        : argv.includes('--messages-from-screen')
+          ? true
+          : null,
     },
   };
 }
@@ -66,8 +76,18 @@ async function main(): Promise<void> {
     case 'start':
       return start(flags, pkg.version);
     case 'install':
-      if (flags.approve === false) return void (await setApproveFromScreen(flags, false));
-      if ((await install(flags)) && flags.approve) await setApproveFromScreen(flags, true);
+      if (flags.approve === false) await setApproveFromScreen(flags, false);
+      if (flags.messages === false) await setMessages(flags, false);
+      // Only turning something off: leave the rest of the setup alone.
+      if (
+        (flags.approve === false || flags.messages === false) &&
+        !flags.approve &&
+        !flags.messages
+      )
+        return;
+      if (!(await install(flags))) return;
+      if (flags.approve) await setApproveFromScreen(flags, true);
+      if (flags.messages) await setMessages(flags, true);
       return;
     case 'uninstall':
       return uninstall(flags);

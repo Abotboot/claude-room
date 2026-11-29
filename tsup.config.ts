@@ -11,8 +11,12 @@ export default defineConfig([
     banner: { js: '#!/usr/bin/env node' },
   },
   {
-    // Standalone hooks: zero dependencies, copied to ~/.claude-room/ (emit.mjs, permission.mjs)
-    entry: { emit: 'src/cli/emit.ts', permission: 'src/cli/permission.ts' },
+    // Standalone hooks: zero dependencies, copied to ~/.claude-room/ (emit.mjs, permission.mjs, message.mjs)
+    entry: {
+      emit: 'src/cli/emit.ts',
+      permission: 'src/cli/permission.ts',
+      message: 'src/cli/message.ts',
+    },
     format: ['esm'],
     platform: 'node',
     target: 'node18',

@@ -9,6 +9,8 @@ import { privateLog, privateState } from '../../src/shared/privacy';
 import type { RoomState } from '../../src/shared/state';
 import { MonitorModal } from './monitor/MonitorModal';
 import { createApprover } from './net/approver';
+import { createMessenger } from './net/messenger';
+import { createPageToken } from './net/page-token';
 import { putConfig } from './net/config';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
@@ -221,7 +223,10 @@ async function boot(): Promise<void> {
   });
   office.setBackdrop(!view.overlay);
   // Phones are read-only: they never get an approver (the server refuses them anyway).
-  const approver = phone.phone ? null : createApprover((url, init) => fetch(url, init));
+  const pageFetch = (url: string, init?: RequestInit) => fetch(url, init);
+  // One page token for both: Allow / Deny clicks and messages to agents (this computer only).
+  const pageToken = createPageToken(pageFetch);
+  const approver = phone.phone ? null : createApprover(pageFetch, pageToken);
   const sidebar = new Sidebar(select, (target, decision) =>
     approver ? approver.decide(target, decision) : Promise.resolve('error'),
   );
@@ -262,7 +267,7 @@ async function boot(): Promise<void> {
   const talk =
     view.overlay || view.kiosk || phone.phone || params.has('demo')
       ? null
-      : new ConversationPanel(document.body);
+      : new ConversationPanel(document.body, createMessenger(pageFetch, pageToken));
   const talkFor = (id: string): (() => void) | null => {
     if (!talk || privacy || phone.forcePrivacy) return null;
     return () => {

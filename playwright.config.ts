@@ -1,13 +1,22 @@
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
+import { buildCommand, messageHookEntry } from './src/cli/hooks-config';
 
 const PORT = 4799;
 // Isolated homes: the e2e server must never read or touch the real ~/.claude settings.
 // Workers inherit it, so specs can read the server's files (the approvals audit log).
 process.env.CLAUDE_ROOM_E2E_HOME ??= mkdtempSync(join(tmpdir(), 'claude-room-e2e-'));
 const home = process.env.CLAUDE_ROOM_E2E_HOME;
+// Messages from the screen are on here (as `install --messages-from-screen` leaves it), in the
+// temp settings only. The server copies message.mjs next to its server.json at start.
+const settings = join(home, '.claude', 'settings.json');
+if (!existsSync(settings)) {
+  mkdirSync(join(home, '.claude', 'projects'), { recursive: true });
+  const command = buildCommand(join(home, '.claude-room', 'message.mjs'));
+  writeFileSync(settings, JSON.stringify({ hooks: { Stop: [messageHookEntry(command)] } }));
+}
 
 export default defineConfig({
   testDir: 'e2e',

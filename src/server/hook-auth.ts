@@ -89,3 +89,15 @@ export function parseServerInfo(text: string): ServerInfo | null {
     return null;
   }
 }
+
+/**
+ * A message handed to the message hook: bound to the challenge of that poll, the message id,
+ * the session it is for and the exact text, so nothing in between can swap or redirect it.
+ */
+export const inboxProof = (
+  secret: string,
+  challenge: string,
+  id: string,
+  session: string,
+  textSha: string,
+): string => mac(secret, `inbox|${challenge}|${id}|${session}|${textSha}`);

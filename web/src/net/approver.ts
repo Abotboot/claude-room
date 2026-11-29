@@ -1,4 +1,5 @@
 import type { Decision } from '../../../src/shared/hook-output';
+import { createPageToken, type FetchFn } from './page-token';
 
 export type DecideResult = 'ok' | 'gone' | 'error';
 
@@ -12,28 +13,15 @@ export interface Approver {
   decide(target: ApprovalTarget, decision: Decision): Promise<DecideResult>;
 }
 
-type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
-
 /**
  * Sends Allow / Deny clicks to the local server. The per-launch token comes only from the
  * same-origin bootstrap and lives in memory (never in storage or the URL).
  */
-export function createApprover(fetchFn: FetchFn): Approver {
-  let token: string | null = null;
-
-  const loadToken = async (): Promise<string | null> => {
-    if (token) return token;
-    const res = await fetchFn('/api/bootstrap', { credentials: 'same-origin', cache: 'no-store' });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { token?: unknown };
-    token = typeof body.token === 'string' ? body.token : null;
-    return token;
-  };
-
+export function createApprover(fetchFn: FetchFn, tokens = createPageToken(fetchFn)): Approver {
   return {
     async decide({ id, nonce }, decision) {
       try {
-        const t = await loadToken();
+        const t = await tokens.get();
         if (!t) return 'error';
         const res = await fetchFn('/api/decision', {
           method: 'POST',
@@ -43,7 +31,7 @@ export function createApprover(fetchFn: FetchFn): Approver {
         });
         if (res.status === 204) return 'ok';
         if (res.status === 404) return 'gone';
-        if (res.status === 403) token = null;
+        if (res.status === 403) tokens.reset();
         return 'error';
       } catch {
         return 'error';
