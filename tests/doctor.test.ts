@@ -60,11 +60,19 @@ describe('doctor checks', () => {
       { messages: { ...healthy.messages, on: true }, serverInfo: { port: 4777, alive: true } },
       { github: { on: false, broken: true, ghFound: false } },
       { github: { on: true, broken: false, ghFound: false } },
+      { loginItem: 'node-missing' },
     ];
     for (const patch of broken) {
       const c = only(patch);
       expect(c.fix.length).toBeGreaterThan(10);
     }
+  });
+
+  it('says nothing about a working login item', () => {
+    expect(fails(run({ loginItem: 'on' }))).toEqual([]);
+    expect(only({ loginItem: 'node-missing' }).fix).toBe(
+      'Run: npx claude-room install --start-at-login',
+    );
   });
 
   it('names the exact commands', () => {

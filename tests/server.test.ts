@@ -76,6 +76,8 @@ describe('server', () => {
     server = await startServer({ port: 0, background: true });
     const res = await http(server.port, 'GET', '/health');
     expect(JSON.parse(res.body)).toMatchObject({ ok: true, background: true });
+    // Told to this computer so `claude-room stop` can check its server.json is for this office.
+    expect(JSON.parse(res.body).pid).toBe(process.pid);
   });
 
   it('accepts hook events and updates state', async () => {

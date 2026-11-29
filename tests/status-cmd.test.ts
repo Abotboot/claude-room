@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { build } from 'tsup';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startServer, type RoomServer } from '../src/server/server';
+import { plistText } from '../src/cli/login-plist';
 import { printStatus, status, stop } from '../src/cli/status-cmd';
 
 /**
@@ -95,7 +96,7 @@ async function waitForHealth(port: number, ms: number): Promise<void> {
 describe('status', () => {
   it('reports "not running" for a closed port', async () => {
     const port = await freePort();
-    const s = await status(port, { agentsDir: agents });
+    const s = await status(port, { agentsDir: agents, platform: 'darwin' });
     expect(s.running).toBe(false);
     const text = s.lines.join('\n');
     expect(text).toContain('not running');
@@ -113,8 +114,11 @@ describe('status', () => {
       JSON.stringify({ secret: 'a'.repeat(64), port: server.port, pid: process.pid }),
     );
     mkdirSync(agents);
-    writeFileSync(join(agents, 'com.claude-room.office.plist'), '<plist/>');
-    const s = await status(server.port, { agentsDir: agents });
+    writeFileSync(
+      join(agents, 'com.claude-room.office.plist'),
+      plistText(process.execPath, '/o.mjs', server.port, '/log'),
+    );
+    const s = await status(server.port, { agentsDir: agents, platform: 'darwin' });
     expect(s.running).toBe(true);
     const text = s.lines.join('\n');
     expect(text).toContain('running, in the background');
@@ -127,6 +131,31 @@ describe('status', () => {
     server = await startServer({ port: 0 });
     await printStatus(server.port, { agentsDir: agents });
     expect(logs.join('\n')).toContain('running, started from a terminal');
+  });
+});
+
+describe('status and the login item', () => {
+  it('says when the Node.js the login item runs is gone, and how to fix it', async () => {
+    mkdirSync(agents);
+    writeFileSync(
+      join(agents, 'com.claude-room.office.plist'),
+      plistText(join(home, 'gone', 'node'), '/o.mjs', 4777, '/log'),
+    );
+    const s = await status(await freePort(), { agentsDir: agents, platform: 'darwin' });
+    const text = s.lines.join('\n');
+    expect(text).toContain('the Node.js it runs is gone');
+    expect(text).toContain('npx claude-room install --start-at-login');
+  });
+
+  it('leaves the start at login line out on Linux', async () => {
+    const s = await status(await freePort(), { agentsDir: agents, platform: 'linux' });
+    expect(s.lines.join('\n')).not.toContain('Starts at login');
+  });
+
+  it('never shows the real login item for a throwaway office', async () => {
+    // No agentsDir and CLAUDE_ROOM_HOME is a temp dir: the real LaunchAgents folder is not read.
+    const s = await status(await freePort(), { platform: 'darwin' });
+    expect(s.lines.join('\n')).toContain('Starts at login (macOS): off');
   });
 });
 
@@ -150,6 +179,20 @@ describe('stop', () => {
   it('returns false and says so when nothing is running', async () => {
     expect(await stop(await freePort())).toBe(false);
     expect(logs.join('\n')).toContain('Claude Room is not running.');
+  });
+
+  it('never signals a pid left behind by a crash', async () => {
+    server = await startServer({ port: 0, background: true });
+    const kill = vi.spyOn(process, 'kill');
+    mkdirSync(join(home, '.claude-room'), { recursive: true });
+    // server.json from an office that crashed: same port, but another pid than the live one.
+    writeFileSync(
+      join(home, '.claude-room', 'server.json'),
+      JSON.stringify({ secret: 'a'.repeat(64), port: server.port, pid: process.pid + 1 }),
+    );
+    expect(await stop(server.port)).toBe(false);
+    expect(kill).not.toHaveBeenCalled();
+    expect(logs.join('\n')).toContain('not from this setup');
   });
 
   it('does not stop an office it cannot find in server.json', async () => {

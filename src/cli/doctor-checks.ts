@@ -55,6 +55,8 @@ export interface DoctorFacts {
   readonly server: 'office' | 'other' | 'nothing';
   /** server.json, when an opt-in hook needs it and the office runs. */
   readonly serverInfo: { readonly port: number; readonly alive: boolean } | null;
+  /** The macOS login item; 'node-missing' when the Node.js it runs is gone. */
+  readonly loginItem?: 'off' | 'on' | 'node-missing';
 }
 
 const ok = (text: string, fix = ''): Check => ({ status: 'ok', text, fix });
@@ -212,6 +214,17 @@ function githubChecks(f: DoctorFacts): Check[] {
   ];
 }
 
+/** Only a broken login item is worth a line: launchd fails at login and says nothing. */
+function loginItemChecks(f: DoctorFacts): Check[] {
+  if (f.loginItem !== 'node-missing') return [];
+  return [
+    fail(
+      'Start at login (macOS): the Node.js it runs is gone, so the office will not start at login',
+      'Run: npx claude-room install --start-at-login',
+    ),
+  ];
+}
+
 export function doctorChecks(f: DoctorFacts): Check[] {
   return [
     nodeCheck(f.node),
@@ -222,5 +235,6 @@ export function doctorChecks(f: DoctorFacts): Check[] {
     ...approveChecks(f),
     ...messageChecks(f),
     ...githubChecks(f),
+    ...loginItemChecks(f),
   ];
 }

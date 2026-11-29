@@ -438,6 +438,11 @@ npx claude-room status                       # is the office running, and how
 npx claude-room stop                         # stop the background office
 ```
 
+Start at login runs the Node.js you used to turn it on. If you remove or upgrade that Node.js
+(for example with nvm or Homebrew), the office cannot start at login. `status` and `doctor` say
+so: run `npx claude-room install --start-at-login` again to fix it. Turning start at login off
+also stops an office it started; the command tells you when it did.
+
 ## Screenshots
 
 |                                                                                                                                                |                                                                                                                               |

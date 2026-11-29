@@ -442,6 +442,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         name: 'claude-room',
         version: opts.version ?? 'dev',
         background: opts.background === true,
+        // Lets `claude-room stop` check that its server.json is for this very office.
+        ...(viewer === 'local' ? { pid: process.pid } : {}),
       });
     }
     if (url === '/api/state')

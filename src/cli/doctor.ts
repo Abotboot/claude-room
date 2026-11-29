@@ -25,6 +25,7 @@ import {
   projectSettingsPath,
   serverInfoPath,
 } from './paths';
+import { loginItemState } from './login-item';
 import { pluginEnabled } from './plugin';
 import { portStatus } from './probe';
 import { readSettings } from './settings-file';
@@ -116,6 +117,7 @@ export async function gatherFacts(port: number, hookPortEnv?: string): Promise<D
     },
     server: await portStatus(port),
     serverInfo: readServerInfoFile(),
+    loginItem: loginItemState(),
   };
 }
 

@@ -154,7 +154,10 @@ describe('server with --lan: auth gate for phones', () => {
     expect((await local('POST', '/event', JSON.stringify(hooks.sessionStart))).status).toBe(401);
     const cookie = await login();
     expect((await http('GET', '/', { cookie })).body).toContain('room');
-    expect((await http('GET', '/health', { cookie })).status).toBe(200);
+    const health = await http('GET', '/health', { cookie });
+    expect(health.status).toBe(200);
+    // The process id is for this computer only.
+    expect(JSON.parse(health.body).pid).toBeUndefined();
   });
 
   it('keeps phones read-only: no hook posts, config edits, history or approvals', async () => {
