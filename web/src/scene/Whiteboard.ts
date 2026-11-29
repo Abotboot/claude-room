@@ -13,14 +13,12 @@ import {
 } from './board';
 import type { Point } from './layout';
 import { C } from './palette';
+import { prefersReducedMotion as reducedMotion } from '../ui/motion';
 
 const FONT = "'Pixelify Sans', monospace";
 /** Card slide speed when it changes column. */
 const SLIDE_PX_PER_MS = 0.12;
 const FLASH_MS = 700;
-
-const reducedMotion = (): boolean =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const label = (text: string, size: number): Text =>
   new Text({ text, resolution: 4, style: { fontFamily: FONT, fontSize: size, fill: C.inkSoft } });

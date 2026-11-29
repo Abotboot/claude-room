@@ -1,5 +1,6 @@
 import { Graphics } from 'pixi.js';
 import { LAYOUT } from './layout';
+import { prefersReducedMotion } from '../ui/motion';
 
 /** Darkness levels over time for one flicker: [alpha, ms]. */
 const STEPS: readonly (readonly [number, number])[] = [
@@ -24,6 +25,8 @@ export class Flicker extends Graphics {
   }
 
   start(): void {
+    // A full-room flash several times a second: never when the system asks for less motion.
+    if (prefersReducedMotion()) return;
     this.step = 0;
     this.t = 0;
   }

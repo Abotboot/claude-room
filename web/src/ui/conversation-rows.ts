@@ -95,6 +95,7 @@ function body(
   const toggle = el('button', 'conv-more', open ? 'Show less' : 'Show all') as HTMLButtonElement;
   toggle.type = 'button';
   toggle.setAttribute('aria-expanded', String(open));
+  toggle.dataset.focus = `more:${key}`;
   toggle.addEventListener('click', () => opts.onToggle(key));
   return [...parts, toggle];
 }
@@ -131,6 +132,7 @@ export function sentRow(
   if (m.status === 'waiting') {
     const b = el('button', 'conv-withdraw', 'Withdraw') as HTMLButtonElement;
     b.type = 'button';
+    b.dataset.focus = `withdraw:${m.id}`;
     b.addEventListener('click', () => onCancel(m.id));
     row.append(b);
   }

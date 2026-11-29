@@ -3,6 +3,7 @@ import type { DeskCard } from './desk-card';
 
 import { copyButton } from './copy';
 import { safeGithubUrl } from '../../../src/shared/github';
+import { rebuildKeepingFocus } from './keep-focus';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag);
@@ -27,6 +28,7 @@ function prLine(pr: DeskCard['pr']): HTMLElement[] {
   a.href = href;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
+  a.dataset.focus = 'pr';
   p.append(a);
   return [p];
 }
@@ -39,6 +41,8 @@ export class DeskView {
   private readonly box: HTMLElement;
   /** What is on screen now: an unchanged card is not rebuilt, so its buttons stay clickable. */
   private shownKey = '';
+  /** Where keyboard focus was when the desk opened: it goes back there on zoom out. */
+  private returnFocus: Element | null = null;
 
   constructor(
     host: HTMLElement,
@@ -63,9 +67,11 @@ export class DeskView {
     if (this.open && key === this.shownKey) return;
     this.shownKey = key;
     const wasOpen = this.open;
+    if (!wasOpen) this.returnFocus = document.activeElement;
     this.box.hidden = false;
     const close = el('button', 'desk-close', '×');
     close.type = 'button';
+    close.dataset.focus = 'close';
     close.setAttribute('aria-label', 'Zoom out');
     close.addEventListener('click', () => this.onClose());
     const head = el('header', 'desk-head');
@@ -96,6 +102,7 @@ export class DeskView {
       const id = card.agentId;
       const full = el('button', 'desk-full', 'Open the monitor');
       full.type = 'button';
+      full.dataset.focus = 'monitor';
       full.addEventListener('click', () => this.onMonitor(id));
       const row = el('div', 'desk-actions');
       row.append(full);
@@ -103,10 +110,15 @@ export class DeskView {
       if (talk) {
         const b = el('button', 'desk-full', 'Conversation');
         (b as HTMLButtonElement).type = 'button';
+        b.dataset.focus = 'talk';
         b.addEventListener('click', () => talk(id));
         row.append(b);
       }
-      if (card.resume) row.append(copyButton('Copy resume command', card.resume, 'desk-full'));
+      if (card.resume) {
+        const copy = copyButton('Copy resume command', card.resume, 'desk-full');
+        copy.dataset.focus = 'copy';
+        row.append(copy);
+      }
       parts.push(row);
     }
     if (card.todos.length > 0) {
@@ -129,13 +141,18 @@ export class DeskView {
       }
       parts.push(list);
     }
-    this.box.replaceChildren(...parts);
+    // Live updates rebuild the card: a focused button keeps focus.
+    rebuildKeepingFocus(this.box, () => this.box.replaceChildren(...parts));
     if (!wasOpen) close.focus();
   }
 
   hide(): void {
+    const hadFocus = this.box.contains(document.activeElement);
     this.shownKey = '';
     this.box.hidden = true;
     this.box.replaceChildren();
+    const back = this.returnFocus;
+    this.returnFocus = null;
+    if (hadFocus && back instanceof HTMLElement && back.isConnected) back.focus();
   }
 }

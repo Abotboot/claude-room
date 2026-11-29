@@ -3,6 +3,7 @@ import type { InboxView } from '../../../src/shared/inbox';
 import type { Messenger } from '../net/messenger';
 import { el, entryRow, matches, sentRow, type RowOptions } from './conversation-rows';
 import { MessageComposer } from './MessageComposer';
+import { rebuildKeepingFocus } from './keep-focus';
 
 /** How often an open conversation asks for new lines (a poll with no news costs one stat). */
 const POLL_MS = 2_000;
@@ -57,6 +58,13 @@ export class ConversationPanel {
   private query = '';
   /** Long rows opened with "Show all" (kept across polls). */
   private opened = new Set<string>();
+  /** Says "3 new steps" to screen readers (the list itself is not read out again). */
+  private readonly news: HTMLElement;
+  private readonly closeButton: HTMLElement;
+  /** Rows shown last time, to tell how many are new. */
+  private shownRows = 0;
+  /** Where keyboard focus was when the panel opened: it goes back there on close. */
+  private returnFocus: Element | null = null;
 
   /** `messenger`: null where sending is not allowed (the box never shows). */
   constructor(host: HTMLElement, messenger: Messenger | null = null) {
@@ -70,6 +78,7 @@ export class ConversationPanel {
     close.setAttribute('aria-label', 'Close the conversation');
     (close as HTMLButtonElement).type = 'button';
     close.addEventListener('click', () => this.close());
+    this.closeButton = close;
     head.append(this.title, close);
     this.note = el('p', 'conv-note');
     this.search = el('input', 'conv-search') as HTMLInputElement;
@@ -85,12 +94,15 @@ export class ConversationPanel {
     const find = el('div', 'conv-find');
     find.append(this.search, this.found);
     this.list = el('ol', 'conv-list');
-    this.list.setAttribute('aria-live', 'polite');
+    // Not a live region: every update rebuilds it, and a screen reader would read it all again.
+    this.news = el('span', 'sr-only');
+    this.news.setAttribute('role', 'status');
     this.composer = messenger ? new MessageComposer(messenger, () => void this.poll()) : null;
     this.box.append(
       head,
       this.note,
       find,
+      this.news,
       this.list,
       ...(this.composer ? [this.composer.root] : []),
     );
@@ -129,7 +141,11 @@ export class ConversationPanel {
       ? 'The main agent of this session. Helpers work inside it.'
       : NOTE_READ_ONLY;
     this.list.replaceChildren(el('li', 'conv-empty', 'Loading…'));
+    this.shownRows = 0;
+    this.news.textContent = '';
+    if (!this.isOpen) this.returnFocus = document.activeElement;
     this.box.hidden = false;
+    this.closeButton.focus();
     window.clearInterval(this.timer);
     this.timer = window.setInterval(() => void this.poll(), POLL_MS);
     void this.poll();
@@ -137,10 +153,14 @@ export class ConversationPanel {
 
   close(): void {
     window.clearInterval(this.timer);
+    const hadFocus = this.box.contains(document.activeElement);
     this.box.hidden = true;
     this.session = null;
     this.composer?.reset(null);
     this.list.replaceChildren();
+    const back = this.returnFocus;
+    this.returnFocus = null;
+    if (hadFocus && back instanceof HTMLElement && back.isConnected) back.focus();
   }
 
   private async poll(): Promise<void> {
@@ -242,11 +262,22 @@ export class ConversationPanel {
     const n = rows.length;
     this.found.textContent = q ? (n === 1 ? '1 match' : `${n} matches`) : '';
     const blank = q ? (n === 0 ? 'No matches.' : null) : this.entries.length === 0 ? empty : null;
-    this.list.replaceChildren(
-      ...(blank ? [el('li', 'conv-empty', blank)] : []),
-      ...rows.map((r) => r.row()),
+    rebuildKeepingFocus(this.list, () =>
+      this.list.replaceChildren(
+        ...(blank ? [el('li', 'conv-empty', blank)] : []),
+        ...rows.map((r) => r.row()),
+      ),
     );
+    if (!q) this.announce(n);
     // Follow along like a terminal, unless you scrolled up to read or are searching.
     if (atBottom && !q) this.box.scrollTop = this.box.scrollHeight;
+  }
+
+  /** Tells screen readers how many steps arrived since the last look (the first load is quiet). */
+  private announce(rows: number): void {
+    const added = rows - this.shownRows;
+    if (this.shownRows > 0 && added > 0)
+      this.news.textContent = added === 1 ? '1 new step' : `${added} new steps`;
+    this.shownRows = rows;
   }
 }

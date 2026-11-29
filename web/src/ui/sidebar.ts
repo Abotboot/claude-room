@@ -18,6 +18,8 @@ import { SHIRTS, pickBy } from '../scene/palette';
 import { ALL_ROOMS, type RoomView } from '../scene/rooms';
 import { wantFor } from '../scene/targets';
 import { metaText } from './sidebar-meta';
+import { rebuildKeepingFocus } from './keep-focus';
+import { scrollBehavior } from './motion';
 
 const LOG_LIMIT = 200;
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -176,40 +178,45 @@ export class Sidebar {
   private roomKey = '';
 
   private renderRoom(agents: readonly Agent[], state: RoomState): void {
-    $('room').replaceChildren(
-      ...agents.map((a) => {
-        const li = el('li', '');
-        const dot = el('i', `dot ${DOT[a.status]}`);
-        const text = el('div', '');
-        text.append(
-          el('span', 'name', this.nameOf(a)),
-          el('span', 'where', whereText(a, state.bossQueue)),
-        );
-        const meta = metaText(a);
-        if (meta) {
-          const m = el('span', 'meta', meta);
-          m.title = PRICE_NOTE;
-          text.append(m);
-        }
-        if (a.thought) {
-          const t = el('span', 'thought', `“${a.thought}”`);
-          t.title = a.thought;
-          text.append(t);
-        }
-        li.append(dot, text);
-        li.tabIndex = 0;
-        li.setAttribute('role', 'button');
-        li.setAttribute('aria-pressed', String(a.id === this.selected));
-        li.title = "Show this agent's tasks";
-        li.addEventListener('click', () => this.onPick(a.id));
-        li.addEventListener('keydown', (ev) => {
-          if (ev.key !== 'Enter' && ev.key !== ' ') return;
-          ev.preventDefault();
-          this.onPick(a.id);
-        });
-        return li;
-      }),
+    const list = $('room');
+    // Choosing a row (or any status change) rebuilds the list: the focused row keeps focus.
+    rebuildKeepingFocus(list, () =>
+      list.replaceChildren(...agents.map((a) => this.roomRow(a, state))),
     );
+  }
+
+  private roomRow(a: Agent, state: RoomState): HTMLElement {
+    const li = el('li', '');
+    const dot = el('i', `dot ${DOT[a.status]}`);
+    const text = el('div', '');
+    text.append(
+      el('span', 'name', this.nameOf(a)),
+      el('span', 'where', whereText(a, state.bossQueue)),
+    );
+    const meta = metaText(a);
+    if (meta) {
+      const m = el('span', 'meta', meta);
+      m.title = PRICE_NOTE;
+      text.append(m);
+    }
+    if (a.thought) {
+      const t = el('span', 'thought', `“${a.thought}”`);
+      t.title = a.thought;
+      text.append(t);
+    }
+    li.append(dot, text);
+    li.tabIndex = 0;
+    li.dataset.focus = `agent:${a.id}`;
+    li.setAttribute('role', 'button');
+    li.setAttribute('aria-pressed', String(a.id === this.selected));
+    li.title = "Show this agent's tasks";
+    li.addEventListener('click', () => this.onPick(a.id));
+    li.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      this.onPick(a.id);
+    });
+    return li;
   }
 
   /** "$X.XX today" chip in the header (estimated, see PRICE_NOTE). */
@@ -344,7 +351,7 @@ export class Sidebar {
   /** Bring the boss to the card (the bubble's Review button). */
   review(): void {
     const card = $('queue-box');
-    card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    card.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
     card.classList.remove('flash');
     void card.offsetWidth;
     card.classList.add('flash');

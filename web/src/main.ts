@@ -83,6 +83,7 @@ import {
   saveStuckAlerts,
 } from './ui/local-prefs';
 import { mountGithub } from './ui/mountGithub';
+import { prefersReducedMotion, scrollBehavior } from './ui/motion';
 
 const LOG_KEEP = 200;
 
@@ -318,6 +319,7 @@ async function boot(): Promise<void> {
       owner !== null && owner.id === selection.id,
       resume,
       owner ? talkFor(owner.id) : null,
+      owner && !view.overlay ? () => zoomDesk(owner.deskIndex) : null,
     );
   };
   // Clicking the wall whiteboard picks its owner and brings the Tasks panel into view.
@@ -325,7 +327,7 @@ async function boot(): Promise<void> {
     selection.set(ownerId);
     const panel = document.getElementById('tasks');
     if (!panel || panel.hidden) return;
-    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    panel.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
     panel.classList.remove('flash');
     void panel.offsetWidth; // restart the animation
     panel.classList.add('flash');
@@ -706,7 +708,8 @@ async function boot(): Promise<void> {
     const target = cameraTarget();
     cameraMoving = target !== camera;
     if (cameraMoving) {
-      camera = stepCamera(camera, target, t.deltaMS);
+      // Less motion: the zoom jumps to the desk instead of gliding.
+      camera = prefersReducedMotion() ? target : stepCamera(camera, target, t.deltaMS);
       applyCamera(camera);
     }
     office.update(t.deltaMS);
