@@ -5,62 +5,82 @@ import type { FloorPattern, Rgb, WallPattern, World } from './recipe';
 
 type Paint = (x: number, y: number) => Rgb;
 
-function wallPaint(kind: WallPattern, base: Rgb, accent: Rgb): Paint {
-  switch (kind) {
-    case 'panels':
-      return (x, y) => {
-        const px = x % 28;
-        if (px === 0) return shade(accent, 0.25);
-        if (px === 1 || y % 50 === 8) return highlight(base, 0.12);
-        // Rivets in each panel's corners: a lit dot over a shadow dot.
-        if ((px === 6 || px === 21) && (y % 50 === 14 || y % 50 === 43))
-          return highlight(base, 0.35);
-        if ((px === 7 || px === 22) && (y % 50 === 15 || y % 50 === 44)) return shade(accent, 0.3);
-        if (px >= 4 && px <= 23 && y % 50 > 12 && y % 50 < 46)
-          return px === 4 || px === 23 ? accent : base;
-        return mix(base, accent, 0.5);
-      };
-    case 'planks':
-      return (x, y) =>
-        x % 9 === 0
-          ? shade(accent, 0.3)
-          : (x * 7 + Math.floor(y / 23) * 5) % 31 === 0
-            ? accent
-            : x % 18 < 9
-              ? base
-              : mix(base, accent, 0.35);
-    case 'logs':
-      return (x, y) => {
-        const ly = y % 10;
-        const row = Math.floor(y / 10);
-        const c = row % 2 ? base : mix(base, accent, 0.3);
-        if (ly === 0) return shade(accent, 0.45);
-        if ((x * 5 + row * 41) % 97 < 2 && ly > 3 && ly < 7) return shade(c, 0.35); // a knot
-        if (ly <= 2) return highlight(c, 0.15);
-        return ly >= 8 ? shade(c, 0.22) : (x + row * 3) % 13 === 0 ? mix(c, accent, 0.5) : c;
-      };
-    case 'brick':
-      return (x, y) => {
-        const row = Math.floor(y / 5);
-        const bx = (x + (row % 2) * 6) % 12;
-        if (y % 5 === 4 || bx === 11) return accent;
-        return (row * 13 + Math.floor((x + (row % 2) * 6) / 12) * 7) % 5 === 0
-          ? shade(base, 0.12)
-          : bx === 0
-            ? highlight(base, 0.08)
-            : base;
-      };
-    case 'neon-grid':
-      return (x, y) =>
-        x % 16 === 0 || y % 16 === 0
-          ? accent
-          : (x % 16 === 1 || y % 16 === 1) && bayer(x, y) > 0.5
-            ? mix(base, accent, 0.3)
-            : base;
-    case 'plain':
-      return (x, y) => (y < 12 && bayer(x, y) * 12 > y ? shade(base, 0.08) : base);
-  }
+type PaintFor = (base: Rgb, accent: Rgb) => Paint;
+
+function panels(base: Rgb, accent: Rgb): Paint {
+  return (x, y) => {
+    const px = x % 28;
+    if (px === 0) return shade(accent, 0.25);
+    if (px === 1 || y % 50 === 8) return highlight(base, 0.12);
+    // Rivets in each panel's corners: a lit dot over a shadow dot.
+    if ((px === 6 || px === 21) && (y % 50 === 14 || y % 50 === 43)) return highlight(base, 0.35);
+    if ((px === 7 || px === 22) && (y % 50 === 15 || y % 50 === 44)) return shade(accent, 0.3);
+    if (px >= 4 && px <= 23 && y % 50 > 12 && y % 50 < 46)
+      return px === 4 || px === 23 ? accent : base;
+    return mix(base, accent, 0.5);
+  };
 }
+
+function planks(base: Rgb, accent: Rgb): Paint {
+  return (x, y) =>
+    x % 9 === 0
+      ? shade(accent, 0.3)
+      : (x * 7 + Math.floor(y / 23) * 5) % 31 === 0
+        ? accent
+        : x % 18 < 9
+          ? base
+          : mix(base, accent, 0.35);
+}
+
+function logs(base: Rgb, accent: Rgb): Paint {
+  return (x, y) => {
+    const ly = y % 10;
+    const row = Math.floor(y / 10);
+    const c = row % 2 ? base : mix(base, accent, 0.3);
+    if (ly === 0) return shade(accent, 0.45);
+    if ((x * 5 + row * 41) % 97 < 2 && ly > 3 && ly < 7) return shade(c, 0.35); // a knot
+    if (ly <= 2) return highlight(c, 0.15);
+    return ly >= 8 ? shade(c, 0.22) : (x + row * 3) % 13 === 0 ? mix(c, accent, 0.5) : c;
+  };
+}
+
+function brick(base: Rgb, accent: Rgb): Paint {
+  return (x, y) => {
+    const row = Math.floor(y / 5);
+    const bx = (x + (row % 2) * 6) % 12;
+    if (y % 5 === 4 || bx === 11) return accent;
+    return (row * 13 + Math.floor((x + (row % 2) * 6) / 12) * 7) % 5 === 0
+      ? shade(base, 0.12)
+      : bx === 0
+        ? highlight(base, 0.08)
+        : base;
+  };
+}
+
+function neonGrid(base: Rgb, accent: Rgb): Paint {
+  return (x, y) =>
+    x % 16 === 0 || y % 16 === 0
+      ? accent
+      : (x % 16 === 1 || y % 16 === 1) && bayer(x, y) > 0.5
+        ? mix(base, accent, 0.3)
+        : base;
+}
+
+const plain: PaintFor = (base) => (x, y) =>
+  y < 12 && bayer(x, y) * 12 > y ? shade(base, 0.08) : base;
+
+/** Each wall pattern's painter. */
+const WALL_PAINT: Readonly<Record<WallPattern, PaintFor>> = {
+  panels,
+  planks,
+  logs,
+  brick,
+  'neon-grid': neonGrid,
+  plain,
+};
+
+const wallPaint = (kind: WallPattern, base: Rgb, accent: Rgb): Paint =>
+  WALL_PAINT[kind](base, accent);
 
 function floorPaint(kind: FloorPattern, base: Rgb, accent: Rgb): Paint {
   switch (kind) {
