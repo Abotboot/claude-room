@@ -8,7 +8,7 @@ import {
   isPrivacyMode,
   noticeFor,
   planNotices,
-  redactSecrets,
+  noticeText,
   type NotifyContext,
 } from '../web/src/ui/notify';
 import { freshWatch } from '../src/shared/stuck';
@@ -173,7 +173,7 @@ describe('noticeFor', () => {
   });
 });
 
-describe('redactSecrets', () => {
+describe('noticeText', () => {
   it.each([
     ['token=ghp_abcdefghijklmnopqrstuvwxyz0123', 'ghp_'],
     ['use sk-ant-api03-abcdefghijklmnop now', 'abcdefghijklmnop'],
@@ -181,12 +181,12 @@ describe('redactSecrets', () => {
     ['Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig', 'eyJhbGci'],
     ['hash 0123456789abcdef0123456789abcdef01234567', '0123456789abcdef'],
   ])('hides %s', (input, leaked) => {
-    expect(redactSecrets(input)).not.toContain(leaked);
-    expect(redactSecrets(input)).toContain('•••');
+    expect(noticeText(input)).not.toContain(leaked);
+    expect(noticeText(input)).toContain('***');
   });
 
   it('keeps ordinary text and collapses whitespace', () => {
-    expect(redactSecrets('Edit   src/app.ts\nnow?')).toBe('Edit src/app.ts now?');
+    expect(noticeText('Edit   src/app.ts\nnow?')).toBe('Edit src/app.ts now?');
   });
 });
 

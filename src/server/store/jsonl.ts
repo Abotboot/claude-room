@@ -1,12 +1,6 @@
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { ensurePrivateDir, replacePrivateFile } from '../audit';
 import type { RoomEvent } from '../../shared/events';
 import { parseStoredEvent, withoutDetail } from '../../shared/stored-event';
 import { DEFAULT_RANGE_LIMIT, type EventRange, type EventStore } from './types';
@@ -16,7 +10,7 @@ import { DEFAULT_RANGE_LIMIT, type EventRange, type EventStore } from './types';
  * append-only. Reads scan the file; lines that fail validation are skipped.
  */
 export function openJsonlStore(file: string): EventStore {
-  mkdirSync(dirname(file), { recursive: true });
+  ensurePrivateDir(dirname(file));
 
   const readAll = (): RoomEvent[] => {
     if (!existsSync(file)) return [];
@@ -56,9 +50,7 @@ export function openJsonlStore(file: string): EventStore {
       const all = readAll();
       const keep = all.filter((e) => e.at >= olderThan);
       if (keep.length === all.length) return 0;
-      const tmp = `${file}.tmp`;
-      writeFileSync(tmp, keep.map((e) => `${JSON.stringify(e)}\n`).join(''), { mode: 0o600 });
-      renameSync(tmp, file);
+      replacePrivateFile(file, keep.map((e) => `${JSON.stringify(e)}\n`).join(''));
       return all.length - keep.length;
     },
     close() {

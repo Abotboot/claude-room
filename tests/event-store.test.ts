@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -31,6 +31,12 @@ const impls: Array<[string, (dir: string) => EventStore]> = [
 if (sqlite) impls.push(['sqlite', (dir) => openSqliteStore(sqlite, join(dir, 'events.db'))]);
 
 describe.each(impls)('%s event store', (_name, make) => {
+  it.skipIf(process.platform === 'win32')('keeps its folder private to this user', () => {
+    const dir = join(tmp(), 'room');
+    track(make(dir)).append(ev(hooks.sessionStart, 1));
+    expect(statSync(dir).mode & 0o777).toBe(0o700);
+  });
+
   it('appends and reads a time range in order', () => {
     const store = track(make(tmp()));
     const a = ev(hooks.sessionStart, 1_000);

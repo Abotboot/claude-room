@@ -3,9 +3,9 @@
  * (CLAUDE_ROOM_HOME/github.json), never in Claude's settings, and only this command changes it:
  * the page and the network cannot turn it on.
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { replacePrivateFile } from '../server/audit';
 import { githubSettingPath } from './paths';
 import { bold, confirm, dim, green, orange } from './ui';
 
@@ -22,10 +22,7 @@ export function githubOn(file = githubSettingPath()): boolean {
 }
 
 function save(on: boolean, file = githubSettingPath()): void {
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = `${file}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify({ version: 1, enabled: on })}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
+  replacePrivateFile(file, `${JSON.stringify({ version: 1, enabled: on })}\n`);
 }
 
 /** What turning it on means, said before asking. */

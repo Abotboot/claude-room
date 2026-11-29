@@ -1,10 +1,10 @@
+import { redactSecrets } from '../../../src/shared/redact';
 import type { Agent, RoomState } from '../../../src/shared/state';
 
 /** Pure rules for the "someone waits for the boss" browser notification and favicon badge. */
 
 export const WAIT_NOTIFY_MS = 30_000;
 export const MAX_BODY = 140;
-const MASK = '•••';
 
 export type PermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
 
@@ -27,28 +27,8 @@ export interface NoticePlan {
   readonly seen: ReadonlySet<string>;
 }
 
-const SECRET_PATTERNS: readonly RegExp[] = [
-  // KEY=value, token: value, password=value (keeps the name, hides the value).
-  /\b([A-Za-z_]*(?:key|token|secret|password|passwd|pwd|auth)[A-Za-z_]*)(\s*[=:]\s*)\S+/gi,
-  /\bBearer\s+\S+/gi,
-  /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{8,}/g,
-  /\b(?:ghp|gho|ghu|ghs|ghr|github_pat|xox[abpr]|glpat|AKIA)[A-Za-z0-9_-]{8,}/g,
-  /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9._-]+/g,
-  /\b[A-Fa-f0-9]{32,}\b/g,
-  /\b[A-Za-z0-9+/_-]{40,}={0,2}/g,
-];
-
-/** Hide anything that looks like a credential and flatten whitespace. */
-export function redactSecrets(text: string): string {
-  const masked = SECRET_PATTERNS.reduce(
-    (acc, re) =>
-      acc.replace(re, (_m: string, name?: string, sep?: string) =>
-        typeof name === 'string' && typeof sep === 'string' ? `${name}${sep}${MASK}` : MASK,
-      ),
-    text,
-  );
-  return masked.replace(/\s+/g, ' ').trim();
-}
+/** The question on one line with secrets masked (the same rules as everywhere else). */
+export const noticeText = (text: string): string => redactSecrets(text).replace(/\s+/g, ' ').trim();
 
 const cap = (text: string, max: number): string =>
   text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
@@ -57,7 +37,7 @@ export const waitKey = (a: Agent): string => `${a.id}:${a.waitingSince ?? ''}`;
 
 /** Notification text for one waiting agent. Privacy mode never shows the question. */
 export function noticeFor(a: Agent, privacy: boolean): Notice {
-  const question = privacy ? '' : redactSecrets(a.question ?? '');
+  const question = privacy ? '' : noticeText(a.question ?? '');
   const body = question
     ? `${a.name} needs you: ${question}`
     : `${a.name} needs you at the boss queue`;

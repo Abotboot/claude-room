@@ -1,4 +1,13 @@
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  lstatSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -33,4 +42,27 @@ describe('settings file', () => {
     expect(writeSettingsWithBackup(f, { a: 1 }, 1)).toBeNull();
     expect(readFileSync(f, 'utf8')).toBe('{\n  "a": 1\n}\n');
   });
+
+  it('keeps a symlinked settings file a symlink and updates the file it points to', () => {
+    const dir = tmp();
+    const real = join(dir, 'dotfiles-settings.json');
+    const link = join(dir, 'settings.json');
+    writeFileSync(real, '{"a":1}');
+    symlinkSync(real, link);
+    writeSettingsWithBackup(link, { a: 2 }, 7);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(JSON.parse(readFileSync(real, 'utf8'))).toEqual({ a: 2 });
+    expect(readFileSync(`${link}.bak-7`, 'utf8')).toBe('{"a":1}');
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps the permissions of a private settings file',
+    () => {
+      const f = join(tmp(), 'settings.json');
+      writeFileSync(f, '{}');
+      chmodSync(f, 0o600);
+      writeSettingsWithBackup(f, { env: { X: '1' } }, 1);
+      expect(statSync(f).mode & 0o777).toBe(0o600);
+    },
+  );
 });

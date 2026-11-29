@@ -1,8 +1,9 @@
-import { mkdirSync } from 'node:fs';
+import { chmodSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import type * as Sqlite from 'node:sqlite';
 import { parseStoredEvent, withoutDetail } from '../../shared/stored-event';
+import { ensurePrivateDir } from '../audit';
 import { DEFAULT_RANGE_LIMIT, type EventRange, type EventStore } from './types';
 
 export type SqliteModule = typeof Sqlite;
@@ -30,8 +31,10 @@ const SCHEMA = `
 `;
 
 export function openSqliteStore(sqlite: SqliteModule, file: string): EventStore {
-  mkdirSync(dirname(file), { recursive: true });
+  ensurePrivateDir(dirname(file));
   const db = new sqlite.DatabaseSync(file);
+  // The history holds what agents did: readable by this user only.
+  chmodSync(file, 0o600);
   db.exec('PRAGMA journal_mode = WAL;');
   // WAL + NORMAL is the usual pairing: safe after a crash, without a disk sync per event.
   db.exec('PRAGMA synchronous = NORMAL;');

@@ -26,7 +26,14 @@ import { handleConfigPut } from './config-api';
 import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
 import { newToken } from './guards';
-import { isHookPost, isSameOriginOrNone, readJson, SECURITY_HEADERS, send } from './http';
+import {
+  isCrossSiteRead,
+  isHookPost,
+  isSameOriginOrNone,
+  readJson,
+  SECURITY_HEADERS,
+  send,
+} from './http';
 import { agentCwds, createGithubFeed, type GithubOptions } from './github/feed';
 import type { GithubView } from '../shared/github';
 import { createChallengeGuard } from './hook-auth';
@@ -66,6 +73,8 @@ const typedPrompt = (raw: unknown): boolean => {
 /** Who a websocket feeds: the page itself, a local tool without an Origin, or a phone. */
 type Feed = 'page' | 'tool' | Viewer;
 const LOG_LIMIT = 200;
+/** Largest frame a client may send (clients only ever receive). The ws default is 100 MB. */
+const WS_MAX_PAYLOAD = 1_024;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
 export interface RoomServerOptions {
@@ -400,6 +409,9 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         return void handleMessageCancel(messages, req, res).catch(fail);
     }
     if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
+    // The office's data is for its own page and local tools, never another site's page.
+    if (url.startsWith('/api/') && isCrossSiteRead(req))
+      return send(res, 403, { error: 'forbidden origin' });
     if (url === '/health') {
       return send(res, 200, { ok: true, name: 'claude-room', version: opts.version ?? 'dev' });
     }
@@ -439,7 +451,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     send(res, 404, { error: 'not found' });
   });
 
-  const wss = new WebSocketServer({ noServer: true });
+  // The page never sends anything on its feed: a tiny cap closes any socket that tries.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: WS_MAX_PAYLOAD });
   server.on('upgrade', (req, socket, head) => {
     const viewer = req.url?.startsWith('/ws') ? access.upgrade(req) : null;
     if (!viewer) {

@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, rmSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { startServer, DEFAULT_PORT } from '../server/server';
@@ -6,6 +6,7 @@ import { newAccessToken } from '../server/lan-gate';
 import { openEventStore, RETENTION_MS } from '../server/store/open';
 import type { EventStore } from '../server/store/types';
 import { newServerSecret } from '../server/hook-auth';
+import { ensurePrivateDir } from '../server/audit';
 import { approvalWaitMs } from './approval-wait';
 import { publishServerInfo, removeServerInfo } from './server-info';
 import { lanBanner, listenHost, phoneUrl, pickLanAddress } from './lan';
@@ -73,7 +74,8 @@ function ensureScript(name: string, dest: string): string {
   // dist/cli.js → dist/<name> when published; src/cli → dist/<name> when running from source.
   const src = [here(`./${name}`), here(`../../dist/${name}`)].find((p) => existsSync(p));
   if (!src) throw new Error(`Bundled hook script ${name} is missing. Run "pnpm build".`);
-  mkdirSync(roomDir(), { recursive: true });
+  // The room dir holds the hook secret and logs too: always this user's only.
+  ensurePrivateDir(roomDir());
   copyFileSync(src, dest);
   return dest;
 }

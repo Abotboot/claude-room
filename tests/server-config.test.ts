@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -56,8 +64,24 @@ describe('config store', () => {
     const file = join(home(), 'nested', 'config.json');
     saveConfig(file, { version: 1, projects: { app: { hat: 'none' } } });
     expect(loadConfig(file)).toEqual({ version: 1, projects: { app: { hat: 'none' } } });
-    expect(existsSync(`${file}.tmp`)).toBe(false);
+    expect(readdirSync(join(file, '..')).filter((n) => n.includes('.tmp'))).toEqual([]);
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'saves privately and never writes through a planted symlink',
+    () => {
+      const dir = home();
+      const file = join(dir, 'config.json');
+      const victim = join(dir, 'victim.txt');
+      writeFileSync(victim, 'keep me');
+      symlinkSync(victim, `${file}.tmp-${process.pid}`);
+      expect(() => saveConfig(file, { version: 1, projects: {} })).toThrow(/symlink/);
+      expect(readFileSync(victim, 'utf8')).toBe('keep me');
+      expect(existsSync(file)).toBe(false);
+      saveConfig(join(dir, 'other.json'), { version: 1, projects: {} });
+      expect(statSync(join(dir, 'other.json')).mode & 0o777).toBe(0o600);
+    },
+  );
 });
 
 describe('config API', () => {
