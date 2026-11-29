@@ -128,6 +128,7 @@ export class Visitors {
   private sinceCheck = Number.POSITIVE_INFINITY;
   /** Called visitors (plumber, client) and until when they stay. */
   private readonly calls = new Map<VisitorKind, number>();
+  private readonly holds = new Set<VisitorKind>();
 
   constructor(
     private readonly actors: Container,
@@ -153,6 +154,11 @@ export class Visitors {
     this.sinceCheck = Number.POSITIVE_INFINITY;
   }
 
+  /** Who is here now (for tests). */
+  present(): VisitorKind[] {
+    return [...this.here.keys()].sort();
+  }
+
   /** Asks someone over for a while (the plumber for a stuck agent, the client for a party). */
   call(kind: VisitorKind, ms: number): void {
     const until = Date.now() + ms;
@@ -161,9 +167,24 @@ export class Visitors {
     if (!this.here.has(kind)) this.sinceCheck = CHECK_MS;
   }
 
+  /**
+   * Keeps someone here for as long as `on` holds (the plumber while an agent is stuck), and
+   * at least `minMs` once they came, so a short blip does not send them straight back out.
+   */
+  hold(kind: VisitorKind, on: boolean, minMs = 30_000): void {
+    if (on === this.holds.has(kind)) return;
+    if (on) {
+      this.holds.add(kind);
+      this.call(kind, minMs);
+    } else {
+      this.holds.delete(kind);
+      this.sinceCheck = CHECK_MS;
+    }
+  }
+
   private wanted(kind: VisitorKind, now: number): boolean {
     if (!this.enabled) return false;
-    if (this.always) return true;
+    if (this.always || this.holds.has(kind)) return true;
     if ((this.calls.get(kind) ?? 0) > now) return true;
     return isScheduled(kind) && visitorPresent(kind, now, this.theme);
   }

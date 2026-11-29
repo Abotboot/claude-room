@@ -116,12 +116,16 @@ function toolsOf(content: unknown): Pick<TranscriptLineInfo, 'todos' | 'taskOps'
 const THOUGHT_MAX = 140;
 
 /** The message's last text block: one line, secrets masked, cut short. */
+/** Characters of a message looked at for the thought (well past the cut, so redaction holds). */
+const THOUGHT_SCAN = 1_000;
+
 function thoughtOf(content: unknown): string | null {
   if (!Array.isArray(content)) return null;
   let last: string | null = null;
   for (const block of content)
     if (isObj(block) && block.type === 'text' && str(block.text)) last = block.text as string;
-  return last === null ? null : truncate(last, THOUGHT_MAX) || null;
+  // Messages can be many KB; only the start is shown, so redact and trim just that part.
+  return last === null ? null : truncate(last.slice(0, THOUGHT_SCAN), THOUGHT_MAX) || null;
 }
 
 function safeJson(line: string): unknown {

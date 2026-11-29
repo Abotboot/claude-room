@@ -57,6 +57,13 @@ describe('newspaper', () => {
     expect(p.stories.join(' ')).toMatch(/busiest day was Tuesday/);
   });
 
+  it('privacy mode prints no project name', () => {
+    const events = [ev(hooks.sessionStart, t(24, 9)), ...done('git commit -m x', t(24, 10))];
+    const text = newspaper(events, week, 0, { hideNames: true }).stories.join(' ');
+    expect(text).not.toContain('shop');
+    expect(text).toContain('Employee of the week: a busy worker');
+  });
+
   it('a red week says so', () => {
     const fail = (at: number) => ev({ ...hooks.bashFail, tool_input: { command: 'npm test' } }, at);
     const p = newspaper(

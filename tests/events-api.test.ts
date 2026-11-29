@@ -64,6 +64,32 @@ const http = (port: number, method: string, path: string, body?: string) =>
 const post = (port: number, payload: unknown) =>
   http(port, 'POST', '/event', JSON.stringify(payload));
 
+describe('GET /api/employee', () => {
+  it('names the project with the most tool calls in the last 30 days', async () => {
+    let clock = 40 * 24 * 60 * 60_000;
+    store = openJsonlStore(join(mkdtempSync(join(tmpdir(), 'cr-api-')), 'e.jsonl'));
+    server = await startServer({ port: 0, store, now: () => clock, tickMs: 60_000 });
+    for (const p of [
+      hooks.sessionStart,
+      hooks.editStart,
+      withSession(hooks.sessionStart, 'sess-2', '/home/dev/api'),
+      withSession(hooks.bashStart, 'sess-2', '/home/dev/api'),
+      withSession(hooks.bashStart, 'sess-2', '/home/dev/api'),
+    ]) {
+      clock += 700;
+      expect((await post(server.port, p)).status).toBe(204);
+    }
+    const res = await http(server.port, 'GET', '/api/employee');
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ project: 'api' });
+  });
+
+  it('is unavailable without a store', async () => {
+    server = await startServer({ port: 0 });
+    expect((await http(server.port, 'GET', '/api/employee')).status).toBe(503);
+  });
+});
+
 describe('GET /api/events', () => {
   it('is unavailable without a store', async () => {
     server = await startServer({ port: 0 });
@@ -122,6 +148,7 @@ describe('GET /api/events', () => {
         throw new Error('disk full');
       },
       range: () => ({ events: [], truncated: false }),
+      toolCounts: () => ({}),
       prune: () => 0,
       close: () => undefined,
     };

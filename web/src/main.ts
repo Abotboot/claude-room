@@ -62,8 +62,6 @@ import { Selection, taskAgent, wallAgent } from './ui/selection';
 import { bindSoundControls } from './ui/soundControls';
 import { TasksPanel } from './ui/tasks';
 import { EmployeePortrait } from './scene/EmployeePortrait';
-import { MONTH_MS, employeeOfTheMonth } from '../../src/shared/employee';
-import { loadHistory } from './replay/history';
 import { bindThemeButtons } from './ui/theme';
 import { parseViewMode } from './ui/viewMode';
 
@@ -117,7 +115,10 @@ async function boot(): Promise<void> {
 
   // The weekly newspaper on the boss desk (not on phones, which have no history, or the overlay).
   if (!view.overlay && !phone.phone) {
-    const paper = new NewspaperDialog(() => prop.setUnread(false));
+    const paper = new NewspaperDialog(
+      () => prop.setUnread(false),
+      () => privacy || phone.forcePrivacy || view.kiosk,
+    );
     const prop = new NewspaperProp(() => void paper.open());
     prop.setUnread(paper.unread());
     world.addChildAt(prop, world.getChildIndex(actors));
@@ -277,7 +278,11 @@ async function boot(): Promise<void> {
     sidebar.setSelected(id);
     showTasks();
   });
-  const officeLook = new OfficeSettings((theme, layers) => void office.setScene(theme, layers));
+  let sceneLayers: readonly string[] = [];
+  const officeLook = new OfficeSettings((theme, layers) => {
+    sceneLayers = layers;
+    void office.setScene(theme, layers);
+  });
   const holidayParam = params.get('holiday');
   officeLook.forcedHoliday = HOLIDAYS.find((h) => h === holidayParam) ?? null;
   achievements?.onChange((p) => officeLook.setProgress(p));
@@ -294,9 +299,12 @@ async function boot(): Promise<void> {
     world.addChildAt(portrait, world.getChildIndex(actors));
     officeLook.onFrame = (framed) => portrait.setFramed(framed);
     const pickEmployee = async () => {
-      const now = Date.now();
+      if (document.hidden) return;
       try {
-        employee = employeeOfTheMonth(await loadHistory(now - MONTH_MS, now), now);
+        const res = await fetch('/api/employee');
+        const body: unknown = res.ok ? await res.json() : null;
+        const project = (body as { project?: unknown } | null)?.project;
+        employee = typeof project === 'string' ? project : null;
       } catch {
         employee = null; // history is off: the frame stays empty
       }
@@ -485,8 +493,11 @@ async function boot(): Promise<void> {
       compact.update(forShow(s));
       settings.setState(s);
       if (!replay.active) showState(s);
-      // A stuck agent gets the plumber over (stays a minute after the last stuck update).
-      if (Object.values(s.agents).some((a) => a.stuck)) visitors.call('plumber', 60_000);
+      // The plumber comes while any agent is stuck and leaves once nobody is.
+      visitors.hold(
+        'plumber',
+        Object.values(s.agents).some((a) => a.stuck !== null),
+      );
     },
     onLog: (entries) => {
       liveLog = [...liveLog, ...entries].slice(-LOG_KEEP);
@@ -513,6 +524,8 @@ async function boot(): Promise<void> {
         frames: () => frames,
         planes: () => director.planesInFlight,
         camera: () => ({ ...camera }),
+        layers: () => [...sceneLayers],
+        visitors: () => visitors.present(),
       },
     });
   }

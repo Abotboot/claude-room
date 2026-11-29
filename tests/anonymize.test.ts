@@ -36,6 +36,16 @@ describe('anonymizeState', () => {
     expect(out.agents.b?.name).toBe(`${code} #2`);
   });
 
+  it('drops the thought, which is free text that can name the project', () => {
+    const withThought = {
+      ...s,
+      agents: Object.fromEntries(
+        Object.entries(s.agents).map(([id, a]) => [id, { ...a, thought: 'acme-portal is done' }]),
+      ),
+    };
+    expect(JSON.stringify(anonymizeState(withThought))).not.toContain('acme');
+  });
+
   it('keeps subagent type names (they are not project names) and the source untouched', () => {
     const before = JSON.stringify(s);
     const out = anonymizeState(s);

@@ -41,6 +41,11 @@ export function openSqliteStore(sqlite: SqliteModule, file: string): EventStore 
     'SELECT data FROM events WHERE at >= ? AND at <= ? ORDER BY at, id LIMIT ?',
   );
   const remove = db.prepare('DELETE FROM events WHERE at < ?');
+  const counts = db.prepare(
+    `SELECT json_extract(data, '$.project') AS project, COUNT(*) AS n FROM events
+     WHERE at >= ? AND at <= ? AND json_extract(data, '$.kind') = 'tool_start'
+     GROUP BY project`,
+  );
 
   return {
     kind: 'sqlite',
@@ -58,6 +63,12 @@ export function openSqliteStore(sqlite: SqliteModule, file: string): EventStore 
         }
       });
       return { events, truncated: rows.length > limit };
+    },
+    toolCounts(from, to) {
+      const rows = counts.all(from, to) as Array<{ project: unknown; n: unknown }>;
+      return Object.fromEntries(
+        rows.flatMap((r) => (typeof r.project === 'string' ? [[r.project, Number(r.n)]] : [])),
+      );
     },
     prune(olderThan) {
       return Number(remove.run(olderThan).changes);

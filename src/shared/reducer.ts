@@ -4,7 +4,7 @@ import type { Activity } from './labels';
 import type { Agent, RoomState } from './state';
 import type { AgentMeta } from './transcript-meta';
 import { applyTodoChange, newlyDone, todosFromMeta } from './todos';
-import { freshWatch, observe, stuckOf } from './stuck';
+import { freshWatch, observe, pauseWatch, resumeWatch, stuckOf, type Watch } from './stuck';
 
 export const DEFAULT_DESKS = 6;
 /** How long a leaving agent stays so the client can animate the exit. */
@@ -158,6 +158,13 @@ function leaveWithChildren(state: RoomState, sessionId: string, at: number): Roo
   return { ...state, agents, bossQueue };
 }
 
+/** Waiting for your answer pauses the stuck clock; answering starts it again. */
+function askingWatch(w: Watch, before: Agent['status'], after: Agent['status'], at: number): Watch {
+  if (after === 'asking' && before !== 'asking') return pauseWatch(w, at);
+  if (before === 'asking' && after !== 'asking') return resumeWatch(w, at);
+  return w;
+}
+
 export function reduce(state: RoomState, e: RoomEvent): RoomState {
   if (e.kind === 'unknown') return state;
   const id = agentKey(e);
@@ -173,7 +180,7 @@ export function reduce(state: RoomState, e: RoomEvent): RoomState {
   const effect = e.effect ? { ...e.effect, at: e.at } : agent.effect;
   const moved: Agent = { ...agent, ...patch, effect, updatedAt: e.at };
   const todoDone = newlyDone(agent.todos, moved.todos) > 0;
-  const watch = observe(agent.watch, e, todoDone);
+  const watch = askingWatch(observe(agent.watch, e, todoDone), agent.status, moved.status, e.at);
   const next: Agent = { ...moved, watch, stuck: stuckOf(watch, moved.status, e.at) };
   const placed = withAgent(state, next);
   return next.status === 'asking' ? joinQueue(placed, id) : leaveQueue(placed, id);
@@ -214,7 +221,12 @@ export function resolveAsk(
   const agent = state.agents[id];
   if (!agent || agent.status !== 'asking') return state;
   const activity = decision === 'allow' ? agent.activity : THINKING;
-  const next: Agent = { ...agent, ...back({ status: 'working', activity }), updatedAt: at };
+  const next: Agent = {
+    ...agent,
+    ...back({ status: 'working', activity }),
+    watch: resumeWatch(agent.watch, at),
+    updatedAt: at,
+  };
   return leaveQueue(withAgent(state, next), id);
 }
 
@@ -229,7 +241,7 @@ export function tick(state: RoomState, now: number): RoomState {
       continue;
     }
     if (quiet > STALE_MS && a.status !== 'idle' && a.status !== 'asking') {
-      agents[id] = { ...a, status: 'idle', activity: null };
+      agents[id] = { ...a, status: 'idle', activity: null, stuck: null };
       changed = true;
       continue;
     }

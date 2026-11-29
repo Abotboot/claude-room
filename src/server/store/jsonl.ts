@@ -45,6 +45,13 @@ export function openJsonlStore(file: string): EventStore {
         .sort((a, b) => a.at - b.at);
       return { events: hits.slice(0, limit), truncated: hits.length > limit };
     },
+    toolCounts(from, to) {
+      const out: Record<string, number> = {};
+      for (const e of readAll())
+        if (e.kind === 'tool_start' && e.at >= from && e.at <= to)
+          out[e.project] = (out[e.project] ?? 0) + 1;
+      return out;
+    },
     prune(olderThan) {
       const all = readAll();
       const keep = all.filter((e) => e.at >= olderThan);
