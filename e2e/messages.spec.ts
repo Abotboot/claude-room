@@ -75,11 +75,14 @@ test('write to an agent from its conversation; the message hook wakes it with th
   try {
     // Walking in from the door to a desk takes a few seconds.
     await expect
-      .poll(async () => (await chars(page)).some((c) => c.seated && !c.walking), {
-        timeout: 30_000,
-      })
+      .poll(
+        async () => (await chars(page)).some((c) => c.id === session && c.seated && !c.walking),
+        {
+          timeout: 30_000,
+        },
+      )
       .toBe(true);
-    const me = (await chars(page)).find((c) => c.seated && !c.walking);
+    const me = (await chars(page)).find((c) => c.id === session && c.seated && !c.walking);
     if (!me) throw new Error('nobody seated');
     // Clicking the person opens the monitor; its Conversation button opens the drawer.
     await clickWorld(page, me.x, me.y - 14);
