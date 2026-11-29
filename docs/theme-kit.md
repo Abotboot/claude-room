@@ -3,7 +3,8 @@
 There are two ways to make a new office:
 
 - **A drawn world** (below, "Drawn worlds"): one small recipe file, drawn by code as pixel art.
-  No art files at all. Three ship today: Snowy cabin, Space station and Neon loft.
+  No art files at all. Three ship today: Space station, Cozy cabin and Cyberpunk loft. See
+  [worlds.md](worlds.md) for the recipe fields and how to make one with Claude Code.
 - **A painted office** like Classic: hand-made pictures and kit layers. The rest of this page is
   the art brief for that.
 
@@ -16,50 +17,15 @@ draws it as crisp 2x pixel art at the same fixed positions as Classic (taken fro
 `web/src/worlds/places.ts`), so people, monitors, bubbles, item cards, the GitHub rack and
 approvals line up in every world.
 
-```ts
-import type { WorldRecipe } from '../recipe';
-
-export const greenhouse: WorldRecipe = {
-  id: 'greenhouse', // lowercase letters, digits and dashes: used in ?world= and storage
-  name: 'Greenhouse', // shown in the settings picker
-  palette: { glass: '#cfe8e0', moss: '#4f8a4a' }, // named colours parts can use
-  wall: { pattern: 'panels', base: 'glass', accent: '#9cc4b8', trim: '#3a5a4a' },
-  floor: { pattern: 'tiles', base: '#c8b89a', accent: '#a8987a' },
-  window: { outside: 'forest-snow', frame: '#f3ead8' },
-  plants: { pot: '#b4553a', leaf: 'moss' },
-  extras: ['steam'],
-  lighting: { night: { ambient: '#20304a', ambientStrength: 0.5, lampGlow: 0.9 } },
-};
-```
-
-Every part is optional; anything missing uses the default (`web/src/worlds/defaults.ts`).
-Colours are `"#rrggbb"` or a palette name.
-
-| Part       | Settings                                                                                                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wall`     | `pattern` (`panels`, `planks`, `logs`, `brick`, `neon-grid`, `plain`), `base`, `accent`, `trim` (skirting)                                                                            |
-| `floor`    | `pattern` (`tiles`, `wood`, `carpet`, `grid`, `metal`), `base`, `accent`                                                                                                              |
-| `window`   | `outside` (`city`, `stars-planet`, `forest-snow`, `rain-neon`), `frame`, `sky` per time of day: `[top, bottom]`                                                                       |
-| `desks`    | `top`, `front`                                                                                                                                                                        |
-| `chairs`   | `seat`, `frame`                                                                                                                                                                       |
-| `monitors` | `frame` (the screens themselves are drawn live)                                                                                                                                       |
-| `plants`   | `pot`, `leaf`                                                                                                                                                                         |
-| `lamps`    | `pole`, `shade`, `glow`                                                                                                                                                               |
-| `shelves`  | `wood`, `books` (a list of colours)                                                                                                                                                   |
-| `board`    | `frame` (the notes are drawn live)                                                                                                                                                    |
-| `rug`      | `pattern` (`plain`, `stripes`, `diamonds`), `base`, `accent`                                                                                                                          |
-| `door`     | `wood`, `handle`                                                                                                                                                                      |
-| `clock`    | `face`, `rim`                                                                                                                                                                         |
-| `machines` | `body`, `light` (coffee machine, server rack, terminal, radiator)                                                                                                                     |
-| `sofa`     | `base`, `cushion`                                                                                                                                                                     |
-| `extras`   | any of `blinking-lights`, `steam`, `floating-screens`, `fireplace-glow` (drawn and animated by code)                                                                                  |
-| `lighting` | per `morning`, `day`, `evening`, `night`: `ambient` colour, `ambientStrength`, `lampGlow`, `windowLight` (0 to 1)                                                                     |
-| `people`   | `shirts` (one per project; the character editor still wins), and drawn people: `skins`, `hairColours`, `hairStyles`, `bottoms`, `pattern`, `gear`, `accents`, `helperTop` (see below) |
+Every recipe field, an example recipe and a step-by-step guide to making a new world with
+Claude Code are in [worlds.md](worlds.md).
 
 `checkRecipe()` in `web/src/worlds/validate.ts` checks a recipe and never throws: each mistake
 becomes a plain note (for example `wall.pattern: "wallpaper" is not one of panels, planks, …;
 using panels.`) and that value falls back to its default, so a half-written world still draws.
-`tests/worlds-recipe.test.ts` checks every shipped recipe has no notes.
+`tests/worlds-recipe.test.ts` and `tests/worlds-starters.test.ts` check every shipped recipe
+has no notes, draws at all four times of day and keeps every fixed position where Classic has
+it.
 
 ### Drawn people
 

@@ -221,7 +221,7 @@ check the setup with `npx claude-room doctor`.
 The bottom bar keeps the everyday buttons (sound, privacy, replay, bell, items, stats,
 recording, mini window). Everything else is in one **Settings** panel (the gear), in sections:
 
-- **Look:** office world, lighting, page theme, office colours, season and holiday decorations, and the decor
+- **Look:** office world (see [Worlds](#worlds)), lighting, page theme, office colours, season and holiday decorations, and the decor
   (rug, plants, desk items, posters, employee of the month).
 - **Sound:** sound on or off, volume and the lo-fi loop.
 - **Privacy:** privacy mode and hiding project names.
@@ -249,16 +249,9 @@ reduced motion turned on in your system settings, it never rains.
 **Mini** (Chrome and Edge) opens a small always-on-top window with only the boss queue and the
 counters, for when the office tab is hidden behind other windows.
 
-### Page themes, office colours and worlds
+### Page themes and office colours
 
 The **Look** part of the settings panel has these choices, remembered in this browser:
-
-- **Office world** swaps the whole room: **Classic** (the painted office, the default),
-  **Snowy cabin**, **Space station** or **Neon loft**. The drawn worlds put every desk, monitor
-  and item in the same place, so people, bubbles, item cards and approvals work the same. Their
-  people are drawn to match: their own skin, hair and clothes per agent, and the world's gear
-  (space helmets, winter beanies and scarves, neon visors). Seasons, holidays, posters and
-  upgrades show in Classic only. Add `?world=cabin` to the address to try one without saving it.
 
 - **Page theme** colours the sidebar, cards, the conversation drawer, settings and the bottom
   bar: **Cream** (the original look, the default), **Dark** or **High contrast** (black, white
@@ -269,12 +262,41 @@ The **Look** part of the settings panel has these choices, remembered in this br
   holidays, so they all still change as usual. Speech bubbles keep their own colours, and
   people stay easy to read in every mood.
 
-Want a new office world? A drawn world is one small recipe file (colours, patterns, the view
-out of the window, lighting per time of day): see "Drawn worlds" in
-[docs/theme-kit.md](docs/theme-kit.md), which also lists every layer and position a painted
-office needs.
+The office itself can also be a whole other place: see [Worlds](#worlds).
 
 <p align="center"><img src="docs/screenshots/theme-dark.png" alt="The Dark page theme with the Neon night office colours, the settings panel open on Look" width="720"></p>
+
+### Worlds
+
+**Settings → Look → Office world** swaps the whole room. **Classic** (the painted office) is the
+default; three more are drawn by code as pixel art:
+
+- **Space station**: riveted steel walls, a grid floor, hovering console desks, glowing alien
+  plants and a status panel of blinking lights. A planet turns in the big window through the
+  day. Everyone wears a space helmet.
+- **Cozy cabin**: log walls, a plank floor and a rug, a crackling fireplace, warm lamps and
+  string lights. The sun rises over snowy pines in the morning and snow falls at night. Plaid
+  shirts, beanies and scarves.
+- **Cyberpunk loft**: dark brick with neon signs, cables and holo screens. Rain on a wet neon
+  skyline. Neon-trimmed jackets and visors.
+
+Each world looks different in the morning, day, evening and night (lamps, screens and neon glow
+after dark). Every desk, monitor, door and item stays where Classic has it, so people, bubbles,
+item cards and approvals work the same; privacy mode, kiosk, the stream overlay, demo, replay
+and the phone view work in every world, and page themes and office colours sit on top. Seasons,
+holidays, posters and upgrades show in Classic only. Add `?world=cozy-cabin` to the address to
+try one without saving it (`?demo&world=space-station` works too).
+
+|                                                                                                                                                                 |                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/world-space-station-night.png" alt="The space station at night: hover desks glow and a dark planet hangs in the window" width="420"> | <img src="docs/screenshots/world-cyberpunk-loft-night.png" alt="The cyberpunk loft at night: neon signs, holo screens and rain on a neon city" width="420"> |
+| Space station, night                                                                                                                                            | Cyberpunk loft, night                                                                                                                                       |
+| <img src="docs/screenshots/world-cozy-cabin-morning.png" alt="The cozy cabin in the morning: sunrise over snowy pines and a lit fireplace" width="420">         | <img src="docs/screenshots/world-cozy-cabin-night.png" alt="The cozy cabin at night: warm lamps, the fire and snow falling outside" width="420">            |
+| Cozy cabin, morning                                                                                                                                             | Cozy cabin, night                                                                                                                                           |
+
+Want your own? A world is one small recipe file, and Claude Code can write it for you: ask
+something like "make a beach hut world" and follow [docs/worlds.md](docs/worlds.md) (the recipe
+fields, an example, and how to preview it with `?world=`).
 
 ### Command palette and shortcuts
 
