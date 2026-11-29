@@ -14,6 +14,15 @@ export function wallAgent(state: RoomState, selectedId: string | null): Agent | 
   return picked && picked.todos.length > 0 ? picked : boardAgent(state);
 }
 
+/**
+ * The desk an agent sits at in this room's state, or null when it has none (lounge agents have
+ * -1 when every desk is taken). Read at click time: switching rooms renumbers desks.
+ */
+export function deskOf(state: RoomState | null, id: string, deskCount: number): number | null {
+  const desk = state?.agents[id]?.deskIndex;
+  return desk !== undefined && desk >= 0 && desk < deskCount ? desk : null;
+}
+
 type Listener = (id: string | null) => void;
 
 /** Tiny UI state: which character the user clicked. */
