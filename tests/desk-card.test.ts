@@ -52,6 +52,26 @@ describe('deskCard', () => {
     );
   });
 
+  it("shows the pull request of the agent's branch, never in privacy mode", () => {
+    const pr = {
+      repo: 'octo/shop',
+      number: 12,
+      title: 'Auth',
+      branch: 'feat/auth',
+      url: 'https://github.com/octo/shop/pull/12',
+      draft: false,
+      mine: true,
+      checks: 'success' as const,
+    };
+    const asked: string[] = [];
+    const prFor = (cwd: string) => (asked.push(cwd), pr);
+    const card = deskCard(state, desk, log, false, Date.now(), prFor);
+    expect(card.pr).toEqual({ text: 'Pull request #12: checks passed', url: pr.url });
+    expect(asked).toEqual([state.agents['sess-1']?.cwd]);
+    expect(deskCard(state, desk, log, true, Date.now(), prFor).pr).toBeNull();
+    expect(deskCard(state, desk, log, false).pr).toBeNull();
+  });
+
   it('describes a free desk', () => {
     const card = deskCard(state, (desk + 1) % 6, log, false);
     expect(card.agentId).toBeNull();

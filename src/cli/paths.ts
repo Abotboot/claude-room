@@ -9,6 +9,8 @@ export const permissionHookPath = () => join(roomDir(), 'permission.mjs');
 export const messageHookPath = () => join(roomDir(), 'message.mjs');
 export const messageLogPath = () => join(roomDir(), 'messages.log');
 export const auditLogPath = () => join(roomDir(), 'approvals.log');
+/** Opt-in GitHub in the office: on or off, set only by `install --github`. */
+export const githubSettingPath = () => join(roomDir(), 'github.json');
 /** Per-launch secret shared with the permission hook (approve from the screen). */
 export const serverInfoPath = () => join(roomDir(), 'server.json');
 export const claudeDir = () => process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude');

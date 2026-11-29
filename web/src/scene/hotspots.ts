@@ -4,6 +4,7 @@
  * from fixed boxes measured on the base background for things painted into it. Pure.
  */
 import { deskRect } from './camera';
+import { RACK_HOTSPOT, TRAY_HOTSPOT } from './github-spots';
 import type { Point, Rect } from './layout';
 import { PLANT_SPOTS, type PlantSpot } from './office-look';
 
@@ -19,7 +20,9 @@ export type ItemKind =
   | 'couch'
   | 'coffee'
   | 'poster'
-  | 'plant';
+  | 'plant'
+  | 'github-rack'
+  | 'mail-tray';
 
 export interface Hotspot {
   /** Unique per item in the room (poster-2, plant-right …). */
@@ -48,6 +51,9 @@ export const BASE_ITEMS: readonly Hotspot[] = [
   { id: 'boss-desk', name: 'Boss desk', kind: 'boss-desk', rect: r(420, 126, 242, 150) },
   // Starts right of desk 6's click area, so the two never overlap.
   { id: 'couch', name: 'Couch', kind: 'couch', rect: r(862, 688, 194, 88) },
+  // GitHub in the office: always there, dim until the feature is turned on.
+  { id: 'github-rack', name: 'GitHub rack', kind: 'github-rack', rect: RACK_HOTSPOT },
+  { id: 'mail-tray', name: 'Mail tray', kind: 'mail-tray', rect: TRAY_HOTSPOT },
 ];
 
 /** The painted plants, used while no other plant is picked for that spot. */

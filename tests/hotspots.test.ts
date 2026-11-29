@@ -38,6 +38,8 @@ describe('officeHotspots', () => {
       'coffee',
       'boss-desk',
       'couch',
+      'github-rack',
+      'mail-tray',
       'plant-left-upper',
       'plant-left-lower',
       'plant-right',

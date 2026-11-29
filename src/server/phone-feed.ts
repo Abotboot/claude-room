@@ -1,9 +1,10 @@
+import { githubOff } from '../shared/github';
 import { privateLog, privateState } from '../shared/privacy';
 import type { ServerMessage } from './server';
 
 /**
  * Phones on the Wi-Fi always get the privacy view: no file names, commands or questions,
- * and never the pending approvals (phones are read-only and cannot approve).
+ * never the pending approvals (phones are read-only and cannot approve) and never GitHub.
  */
 export function forPhone(msg: ServerMessage): ServerMessage {
   switch (msg.type) {
@@ -20,14 +21,17 @@ export function forPhone(msg: ServerMessage): ServerMessage {
       return { ...msg, state: privateState(msg.state) };
     case 'event':
       return { ...msg, entry: privateLog([msg.entry])[0] ?? msg.entry };
+    case 'github':
+      return { ...msg, github: githubOff() };
     default:
       return msg;
   }
 }
 
-/** Local tools without an Origin get the room, but never the pending approvals. */
+/** Local tools without an Origin get the room, but never the pending approvals or GitHub. */
 export function withoutApprovals(msg: ServerMessage): ServerMessage {
   if (msg.type === 'hello') return { ...msg, approvals: [] };
+  if (msg.type === 'github') return { ...msg, github: githubOff() };
   if (msg.type === 'approvals') return { ...msg, items: [] };
   return msg;
 }

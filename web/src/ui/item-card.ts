@@ -10,6 +10,8 @@ export interface CardRow {
   readonly note?: string;
   /** Makes the row a button that runs this action (e.g. "select:<agent id>"). */
   readonly action?: string;
+  /** Makes the row a link that opens in a new tab: https://github.com/ only. */
+  readonly href?: string;
 }
 
 export interface CardSection {

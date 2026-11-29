@@ -26,6 +26,7 @@ const flags = (patch: Partial<Flags> = {}): Flags => ({
   lan: false,
   messages: null,
   approve: null,
+  github: null,
   ...patch,
 });
 let home = '';

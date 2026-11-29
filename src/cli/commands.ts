@@ -41,6 +41,9 @@ import {
   setMessagesFromScreen,
 } from './messages-cmd';
 import { bold, confirm, dim, green, openBrowser, orange, red } from './ui';
+import { githubOn } from './github-cmd';
+import { createGhSource } from '../server/github/source';
+import { execRunner } from '../server/github/runner';
 
 /** How often a running server drops events older than RETENTION_MS. */
 const PRUNE_EVERY_MS = 60 * 60_000;
@@ -56,6 +59,8 @@ export interface Flags {
   approve: boolean | null;
   /** --messages-from-screen turns it on, --no-messages-from-screen off; null leaves it alone. */
   messages: boolean | null;
+  /** --github turns GitHub in the office on, --no-github off; null leaves it alone. */
+  github: boolean | null;
 }
 
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
@@ -268,6 +273,8 @@ export async function start(f: Flags, version: string): Promise<void> {
       hookSecret,
       // The hook copy is refreshed at every start, like the emitter, so it never runs old code.
       messages: messagesOn() && refreshMessageHook() ? { logFile: messageLogPath() } : null,
+      // Opt-in, off by default: the only network calls besides your browser to localhost.
+      github: githubOn() ? { source: createGhSource({ run: execRunner, fetch }) } : null,
     });
     publishHookSecret(server.port, hookSecret);
     console.log(`\n  ${bold('Claude Room')} is open at ${green(url)}`);
@@ -378,6 +385,11 @@ export async function doctor(f: Flags): Promise<void> {
   console.log(
     `${dim('·')} Messages from the screen: ${messages ? orange('on') : 'off'}` +
       (messages ? dim(` (log: ${messageLogPath()})`) : ''),
+  );
+  const github = githubOn();
+  console.log(
+    `${dim('·')} GitHub in the office: ${github ? orange('on') : 'off'}` +
+      (github ? dim(' (uses your gh login, asks api.github.com every 3 min)') : ''),
   );
   ok(await health(f.port), `Server reachable on port ${f.port}`, 'Run: npx claude-room');
   console.log(dim(`\nEvents watched: ${HOOK_EVENTS.join(', ')}`));

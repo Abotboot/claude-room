@@ -9,6 +9,7 @@ import {
   uninstall,
   type Flags,
 } from './commands';
+import { setGithub } from './github-cmd';
 import { red } from './ui';
 
 const HELP = `
@@ -36,6 +37,10 @@ Approve from the screen (off by default):
 Messages from the screen (off by default):
   npx claude-room install --messages-from-screen     Write to an agent from its conversation
   npx claude-room install --no-messages-from-screen  Turn it off again
+
+GitHub in the office (off by default, uses your gh login):
+  npx claude-room install --github                   CI lights and your pull requests
+  npx claude-room install --no-github                Turn it off again
 `;
 
 function parse(argv: string[]): { command: string; flags: Flags } {
@@ -63,6 +68,7 @@ function parse(argv: string[]): { command: string; flags: Flags } {
         : argv.includes('--messages-from-screen')
           ? true
           : null,
+      github: argv.includes('--no-github') ? false : argv.includes('--github') ? true : null,
     },
   };
 }
@@ -78,16 +84,19 @@ async function main(): Promise<void> {
     case 'install':
       if (flags.approve === false) await setApproveFromScreen(flags, false);
       if (flags.messages === false) await setMessages(flags, false);
+      if (flags.github === false) await setGithub(flags, false);
       // Only turning something off: leave the rest of the setup alone.
       if (
-        (flags.approve === false || flags.messages === false) &&
+        (flags.approve === false || flags.messages === false || flags.github === false) &&
         !flags.approve &&
-        !flags.messages
+        !flags.messages &&
+        !flags.github
       )
         return;
       if (!(await install(flags))) return;
       if (flags.approve) await setApproveFromScreen(flags, true);
       if (flags.messages) await setMessages(flags, true);
+      if (flags.github) await setGithub(flags, true);
       return;
     case 'uninstall':
       return uninstall(flags);

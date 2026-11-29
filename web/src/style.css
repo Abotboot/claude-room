@@ -1197,6 +1197,11 @@ body.overlay .desk-view {
   font-size: 12px;
 }
 
+.desk-pr {
+  margin: -4px 0 8px;
+  font-size: 12px;
+}
+
 .desk-thought {
   margin: -4px 0 8px;
   color: var(--card-muted);
