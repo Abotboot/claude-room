@@ -1,5 +1,6 @@
 /** Idle moments: an agent idle at its desk for a while takes a short break somewhere. Pure. */
 import type { Agent } from '../../../src/shared/state';
+import { quirkOf } from '../../../src/shared/personality';
 import type { SpotKind } from './layout';
 import type { Pose } from './targets';
 
@@ -26,7 +27,7 @@ function hash(text: string): number {
  * slot gets its own pick, so the room never loops in step; about half the time is desk time.
  */
 export function idleWander(
-  agent: Pick<Agent, 'id' | 'status' | 'updatedAt' | 'parentId'>,
+  agent: Pick<Agent, 'id' | 'status' | 'updatedAt' | 'parentId'> & { project?: string },
   now: number,
   enabled: boolean,
 ): { place: SpotKind; pose: Pose } | null {
@@ -35,5 +36,9 @@ export function idleWander(
   if (idle < IDLE_WANDER_MS) return null;
   const slot = Math.floor((idle - IDLE_WANDER_MS) / WANDER_SLOT_MS);
   const roll = hash(`${agent.id}:${slot}`) % 8;
-  return roll < 4 ? null : (BREAKS[roll - 4] ?? null);
+  if (roll < 4) return null;
+  // Half the breaks go to the worker's favourite spot (its quirk); the rest stay varied.
+  const favourite = BREAKS.find((b) => b.place === quirkOf(agent.project ?? agent.id).favourite);
+  if (roll < 6 && favourite) return favourite;
+  return BREAKS[hash(`${agent.id}:${slot}:spot`) % BREAKS.length] ?? null;
 }

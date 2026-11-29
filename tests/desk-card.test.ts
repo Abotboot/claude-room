@@ -87,3 +87,15 @@ describe('deskCard resume command', () => {
     expect(deskCard(state, desk, log, true).resume).toBeNull();
   });
 });
+
+describe('deskCard personality', () => {
+  it("shows the worker's quirk and mood", async () => {
+    const { quirkOf } = await import('../src/shared/personality');
+    const { state, log } = run([hooks.sessionStart, hooks.prompt]);
+    const desk = state.agents['sess-1']?.deskIndex ?? 0;
+    const noon = new Date(2026, 10, 29, 12).getTime();
+    expect(deskCard(state, desk, log, false, noon).personality).toBe(
+      `${quirkOf('shop').label} · focused`,
+    );
+  });
+});

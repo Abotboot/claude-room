@@ -39,3 +39,16 @@ describe('idleWander', () => {
     );
   });
 });
+
+describe('quirks', () => {
+  it('a worker takes most of its breaks at its favourite spot', async () => {
+    const { quirkOf } = await import('../src/shared/personality');
+    const project = 'shop-api';
+    const fav = quirkOf(project).favourite;
+    const picks = Array.from({ length: 400 }, (_, i) =>
+      idleWander({ ...agent(), project }, IDLE_WANDER_MS + i * WANDER_SLOT_MS, true),
+    ).filter((w) => w !== null);
+    const share = picks.filter((w) => w?.place === fav).length / picks.length;
+    expect(share).toBeGreaterThan(0.5);
+  });
+});

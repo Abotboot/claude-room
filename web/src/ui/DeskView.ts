@@ -56,6 +56,7 @@ export class DeskView {
     const titles = el('div', '');
     titles.append(el('h2', 'desk-title', `${card.title} · ${card.who}`));
     if (card.meta) titles.append(el('div', 'desk-meta', card.meta));
+    if (card.personality) titles.append(el('div', 'desk-meta', card.personality));
     head.append(titles, close);
 
     const doing = el('p', 'desk-doing', card.doing);
