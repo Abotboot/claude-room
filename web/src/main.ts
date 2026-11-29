@@ -49,6 +49,7 @@ import { LAYOUT, walkableGrid } from './scene/layout';
 import { konamiStep } from './scene/rare';
 import { cameraFor, deskRect, stepCamera, type Camera } from './scene/camera';
 import { countNodes } from './scene/scene-size';
+import { collectStaleTextKeys } from './scene/text-gc';
 import { deskCard } from './ui/desk-card';
 import { DeskView } from './ui/DeskView';
 import { CompactWindow } from './ui/CompactWindow';
@@ -109,6 +110,7 @@ async function boot(): Promise<void> {
     }),
   ]);
   host.appendChild(app.canvas);
+  collectStaleTextKeys(app.renderer);
 
   const world = new Container();
   const office = new Office(sprites);

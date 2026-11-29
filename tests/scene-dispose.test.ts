@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Container, Graphics } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import { DESTROY_DEEP } from '../web/src/scene/dispose';
+import { collectStaleTextKeys } from '../web/src/scene/text-gc';
 
 const SRC = join(__dirname, '..', 'web', 'src');
 const files = (dir: string): string[] =>
@@ -25,5 +26,24 @@ describe('throwing scene objects away', () => {
       /destroy\(\{\s*children:\s*true\s*\}\)/.test(readFileSync(f, 'utf8')),
     );
     expect(shallow).toEqual([]);
+  });
+});
+
+describe('stale text keys', () => {
+  it('hands Pixi the text table to clean, when there is one', () => {
+    const calls: Array<[unknown, string, string]> = [];
+    const gc = { addCollection: (c: unknown, k: string, t: string) => void calls.push([c, k, t]) };
+    const canvasText = { _activeTextures: {} };
+    expect(collectStaleTextKeys({ gc, canvasText })).toBe(true);
+    expect(calls).toEqual([[canvasText, '_activeTextures', 'hash']]);
+    expect(collectStaleTextKeys({ gc, canvasText: {} })).toBe(false);
+    expect(collectStaleTextKeys({ canvasText })).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('matches the Pixi version in use', async () => {
+    const { AbstractTextSystem } = await import('pixi.js');
+    const system = new (AbstractTextSystem as unknown as new (r: unknown) => object)({});
+    expect('_activeTextures' in system).toBe(true);
   });
 });
