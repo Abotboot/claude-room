@@ -28,6 +28,9 @@ const flags = (patch: Partial<Flags> = {}): Flags => ({
   messages: null,
   approve: null,
   github: null,
+  // Autostart has its own tests (autostart-cmd.test.ts); keep these about the hooks.
+  autostart: false,
+  startAtLogin: null,
   ...patch,
 });
 let home = '';

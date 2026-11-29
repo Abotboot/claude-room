@@ -43,6 +43,7 @@ import {
 } from './messages-cmd';
 import { bold, confirm, dim, green, openBrowser, orange } from './ui';
 import { githubOn } from './github-cmd';
+import { askAutostart, autostartOn, ensureApp, removeAutostart } from './autostart-cmd';
 import { createGhSource } from '../server/github/source';
 import { execRunner } from '../server/github/runner';
 
@@ -62,6 +63,10 @@ export interface Flags {
   messages: boolean | null;
   /** --github turns GitHub in the office on, --no-github off; null leaves it alone. */
   github: boolean | null;
+  /** --autostart / --no-autostart: the office starts with a session; null asks once. */
+  autostart: boolean | null;
+  /** --start-at-login / --no-start-at-login (macOS); null leaves it alone. */
+  startAtLogin: boolean | null;
 }
 
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
@@ -89,7 +94,20 @@ export const ensureMessageHook = (): string => ensureScript('message.mjs', messa
 export const setMessages = (f: Flags, on: boolean): Promise<boolean> =>
   setMessagesFromScreen({ file: settingsPath(f), yes: f.yes, ensureScript: ensureMessageHook }, on);
 
+/** Adds the hooks, then asks once whether the office should start by itself. */
 export async function install(f: Flags): Promise<boolean> {
+  if (!(await installHooks(f))) return false;
+  if (f.autostart === false) return true;
+  try {
+    await askAutostart({ yes: f.yes, autostart: f.autostart });
+  } catch (err) {
+    // The hooks are in; the office just cannot start by itself until this is fixed.
+    console.log(orange(`The office cannot start by itself: ${(err as Error).message}`));
+  }
+  return true;
+}
+
+async function installHooks(f: Flags): Promise<boolean> {
   const file = settingsPath(f);
   const command = buildCommand(ensureEmitter());
   const { settings } = readSettings(file);
@@ -204,7 +222,14 @@ function removeApproveScriptIfUnused(): void {
   if (!stillUsed) rmSync(permissionHookPath(), { force: true });
 }
 
-export async function uninstall(f: Flags): Promise<void> {
+export interface UninstallOptions {
+  /** Takes the macOS login item away; set by the start-at-login code. */
+  removeLoginItem?: () => void;
+}
+
+export async function uninstall(f: Flags, opts: UninstallOptions = {}): Promise<void> {
+  // Autostart belongs to this user, not to one project: only a global uninstall removes it.
+  if (!f.project) removeAutostart(opts.removeLoginItem ?? (() => {}));
   const file = settingsPath(f);
   const { exists, settings } = readSettings(file);
   const { settings: next, removed } = removeHooks(
@@ -253,6 +278,7 @@ async function ensureInstalled(f: Flags): Promise<void> {
 export async function start(f: Flags, version: string, opts: StartOptions = {}): Promise<void> {
   const background = opts.background === true;
   if (!background) await ensureInstalled(f);
+  if (!background && autostartOn()) refreshApp(version);
 
   const url = `http://localhost:${f.port}`;
   // 0.0.0.0 can bind next to an office already on 127.0.0.1:port, so ask first.
@@ -312,6 +338,15 @@ export async function start(f: Flags, version: string, opts: StartOptions = {}):
       );
     }
     throw err;
+  }
+}
+
+/** Keeps the app copy the hook starts in step with this version; the office runs anyway. */
+function refreshApp(version: string): void {
+  try {
+    ensureApp(version);
+  } catch (err) {
+    console.log(dim(`  The office cannot start by itself: ${(err as Error).message}`));
   }
 }
 

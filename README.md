@@ -422,6 +422,22 @@ and run `gh auth login` first. If `gh` is missing or not logged in, or GitHub re
 
 <p align="center"><img src="docs/screenshots/github.png" alt="The GitHub rack card: your pull requests with their checks and one waiting for your review" width="720"></p>
 
+### The office starts by itself (opt-in)
+
+`install` asks once: "Start the office by itself when Claude Code starts?". Say yes, and when a
+session starts while the office is not running, the hook starts it in the background. No
+terminal window and no browser tab. A private copy of the office is kept in
+`~/.claude-room/app/`, so it keeps working after the npx cache is cleaned.
+
+```bash
+npx claude-room install --autostart          # turn on without asking
+npx claude-room install --no-autostart       # turn off
+npx claude-room install --start-at-login     # also start it when you log in (macOS)
+npx claude-room install --no-start-at-login  # turn start at login off
+npx claude-room status                       # is the office running, and how
+npx claude-room stop                         # stop the background office
+```
+
 ## Screenshots
 
 |                                                                                                                                                |                                                                                                                               |
@@ -625,7 +641,7 @@ Regenerate them, and the ones in Features, with `pnpm build && pnpm screenshots`
 ## Uninstall
 
 ```bash
-npx claude-room uninstall          # removes only Claude Room's hooks (backup made first)
+npx claude-room uninstall          # removes Claude Room's hooks (backup made first) and autostart
 npx claude-room uninstall --project  # if you installed with --project
 rm -rf ~/.claude-room              # optional: event history, settings, hook script
 ```

@@ -43,6 +43,8 @@ describe('parseArgs', () => {
         approve: null,
         messages: null,
         github: null,
+        autostart: null,
+        startAtLogin: null,
       },
     });
   });

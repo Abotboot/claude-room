@@ -7,9 +7,11 @@ import {
   setMessages,
   start,
   uninstall,
+  type Flags,
 } from './commands';
 import { parseArgs } from './args';
 import { setGithub } from './github-cmd';
+import { setAutostart } from './autostart-cmd';
 import { red } from './ui';
 
 const HELP = `
@@ -41,7 +43,21 @@ Messages from the screen (off by default):
 GitHub in the office (off by default, uses your gh login):
   npx claude-room install --github                   CI lights and your pull requests
   npx claude-room install --no-github                Turn it off again
+
+Office starts by itself (install asks once):
+  npx claude-room install --autostart                Start the office when Claude Code starts
+  npx claude-room install --no-autostart             Only when you run npx claude-room
+  npx claude-room install --start-at-login           Also start it when you log in (macOS)
+  npx claude-room install --no-start-at-login        Turn start at login off again
+  npx claude-room status                             Is the office running, and how
+  npx claude-room stop                               Stop the background office
 `;
+
+/** Only turning something off: leave the rest of the setup alone. */
+function onlyTurningOff(f: Flags): boolean {
+  const toggles = [f.approve, f.messages, f.github, f.autostart];
+  return toggles.includes(false) && !toggles.includes(true);
+}
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
@@ -55,14 +71,8 @@ async function main(): Promise<void> {
       if (flags.approve === false) await setApproveFromScreen(flags, false);
       if (flags.messages === false) await setMessages(flags, false);
       if (flags.github === false) await setGithub(flags, false);
-      // Only turning something off: leave the rest of the setup alone.
-      if (
-        (flags.approve === false || flags.messages === false || flags.github === false) &&
-        !flags.approve &&
-        !flags.messages &&
-        !flags.github
-      )
-        return;
+      if (flags.autostart === false) await setAutostart(flags, false);
+      if (onlyTurningOff(flags)) return;
       if (!(await install(flags))) return;
       if (flags.approve) await setApproveFromScreen(flags, true);
       if (flags.messages) await setMessages(flags, true);

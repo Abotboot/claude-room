@@ -72,7 +72,7 @@
   - `removeApp(): void`
 - Produces: `Flags.autostart: boolean | null` and `Flags.startAtLogin: boolean | null`, parsed from `--autostart`/`--no-autostart` and `--start-at-login`/`--no-start-at-login`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `autostart is off when the file is missing, broken or has enabled:false`
   - `setAutostart(true) saves {"version":1,"enabled":true} with 0600 and makes the app copy`
   - `setAutostart(false) saves enabled:false and keeps the app copy only if start at login is on`
@@ -80,13 +80,13 @@
   - `skips the copy when version.txt matches`: compare mtime before and after.
   - `install asks once`: with `yes:false` and no TTY, an undecided setting stays undecided. With `yes:true` and undecided, it becomes on. When already decided, nothing is asked.
   - `uninstall removes app/, autostart.json and the login item`. Use the login-item stub from Task 4 via injection, or assert that `removeLoginItem` was called.
-- [ ] **Step 2: Run** `pnpm exec vitest run tests/autostart-cmd.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement**, mirroring `github-cmd.ts` (zod schema, `replacePrivateFile`, explain-then-`confirm`). Behaviour:
+- [x] **Step 2: Run** `pnpm exec vitest run tests/autostart-cmd.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement**, mirroring `github-cmd.ts` (zod schema, `replacePrivateFile`, explain-then-`confirm`). Behaviour:
   - `install` asks the Global Constraints question only when `!autostartDecided()` and `flags.autostart === null`.
   - `start` (not background) calls `ensureApp(version)` when `autostartOn()`.
   - In `index.ts`, `--no-autostart` joins the "only turning something off" branch, and `HELP` gains an "Office starts by itself" block listing the four flags and `status`/`stop`.
-- [ ] **Step 4: Run** `pnpm exec vitest run tests/autostart-cmd.test.ts tests/commands.test.ts`. Expected: PASS.
-- [ ] **Step 5: Commit** with `feat: install asks to start the office by itself and keeps a private copy`.
+- [x] **Step 4: Run** `pnpm exec vitest run tests/autostart-cmd.test.ts tests/commands.test.ts`. Expected: PASS.
+- [x] **Step 5: Commit** with `feat: install asks to start the office by itself and keeps a private copy`.
 
 ### Task 3: The hook starts the office
 

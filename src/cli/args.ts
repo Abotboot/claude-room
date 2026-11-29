@@ -39,6 +39,8 @@ export function parseArgs(
       approve: toggle(argv, 'approve-from-screen'),
       messages: toggle(argv, 'messages-from-screen'),
       github: toggle(argv, 'github'),
+      autostart: toggle(argv, 'autostart'),
+      startAtLogin: toggle(argv, 'start-at-login'),
     },
   };
 }

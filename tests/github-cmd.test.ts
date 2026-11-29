@@ -66,6 +66,8 @@ describe('install --github', () => {
       approve: null,
       messages: null,
       github: null,
+      autostart: null,
+      startAtLogin: null,
     };
     await doctor(flags);
     expect(logs.join('\n')).toMatch(/GitHub in the office: off/);

@@ -19,3 +19,13 @@ export const projectsDir = () => join(claudeDir(), 'projects');
 export const globalSettingsPath = () => join(claudeDir(), 'settings.json');
 export const projectSettingsPath = (cwd = process.cwd()) =>
   join(cwd, '.claude', 'settings.local.json');
+/** The office starts by itself: on or off, set by `install` (autostart.json). */
+export const autostartSettingPath = () => join(roomDir(), 'autostart.json');
+/** A private copy of the office that survives npx cache cleanups (started by the hook). */
+export const appDir = () => join(roomDir(), 'app');
+/** Output of the office when it runs in the background. */
+export const officeLogPath = () => join(roomDir(), 'office.log');
+/** Held for a moment while one hook starts the office, so two sessions start only one. */
+export const autostartLockPath = () => join(roomDir(), 'autostart.lock');
+/** The day (YYYY-MM-DD) of the last "Claude Room is running" notification. */
+export const notifiedPath = () => join(roomDir(), 'notified');

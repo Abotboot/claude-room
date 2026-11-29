@@ -132,6 +132,8 @@ describe('doctor facts', () => {
     approve: null,
     messages: null,
     github: null,
+    autostart: false,
+    startAtLogin: null,
   };
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), 'claude-room-doctor-'));
