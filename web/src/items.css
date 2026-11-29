@@ -5,7 +5,7 @@
 }
 .seg button[aria-expanded='true'] {
   background: var(--accent);
-  color: var(--ink);
+  color: var(--on-accent);
 }
 .items-menu {
   position: absolute;
@@ -14,9 +14,9 @@
   min-width: 210px;
   max-height: 60vh;
   overflow: auto;
-  background: var(--cream);
-  border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
+  background: var(--card);
+  border: 2px solid var(--edge);
+  box-shadow: 4px 4px 0 var(--edge);
   padding: 4px;
   z-index: 8;
 }
@@ -32,12 +32,13 @@
   display: block;
   width: 100%;
   text-align: left;
-  color: var(--ink);
+  color: var(--card-ink);
   padding: 5px 8px;
 }
 .seg .items-entry:hover,
 .seg .items-entry:focus-visible {
   background: var(--accent);
+  color: var(--on-accent);
   outline: none;
 }
 
@@ -49,10 +50,10 @@
   width: 348px;
   max-height: calc(100% - 76px);
   overflow: auto;
-  background: var(--cream);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
+  background: var(--card);
+  color: var(--card-ink);
+  border: 2px solid var(--edge);
+  box-shadow: 4px 4px 0 var(--edge);
   padding: 12px 14px;
   font-family: var(--mono);
   font-size: 12px;
@@ -66,7 +67,7 @@
   width: 100%;
   height: auto;
   margin-top: 10px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--edge);
   image-rendering: pixelated;
 }
 .item-rows {
@@ -86,7 +87,7 @@
   overflow-wrap: anywhere;
 }
 .item-note {
-  color: #7a5a44;
+  color: var(--card-muted);
   text-align: right;
   flex-shrink: 0;
   max-width: 55%;
@@ -110,7 +111,7 @@
 }
 .item-empty {
   margin: 0;
-  color: #7a5a44;
+  color: var(--card-muted);
 }
 .item-choices {
   display: grid;
@@ -126,9 +127,9 @@
 .item-select {
   font: 12px var(--mono);
   padding: 3px 4px;
-  color: var(--ink);
-  background: #fff;
-  border: 2px solid var(--ink);
+  color: var(--card-ink);
+  background: var(--field);
+  border: 2px solid var(--field-line);
 }
 
 @media (max-width: 900px) {

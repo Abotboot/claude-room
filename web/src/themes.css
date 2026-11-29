@@ -1,0 +1,119 @@
+/*
+ * Page themes: every colour the page chrome uses (sidebar, drawer, cards, settings, bottom bar)
+ * is a token here. Cream is today's look and the default; <html data-page-theme="dark|contrast">
+ * swaps the tokens. tests/page-theme.test.ts reads this file and checks that text in every theme
+ * meets WCAG AA, so keep the values plain hex (or rgba for shadows and rules).
+ */
+:root,
+:root[data-page-theme='cream'] {
+  /* The sidebar and the page behind the office. */
+  --bg: #1c1715;
+  --line: #2e2620;
+  --panel: #241d1a;
+  --text: #ede3d1;
+  --muted: #a8977f;
+  /* Paper and ink that stay the same in Cream and Dark (sticky notes, the CRT, Allow / Deny). */
+  --ink: #2a1d1a;
+  --cream: #fbf3e2;
+  --accent: #d97757;
+  /* Accent text on a card (links, notes, who said it). */
+  --accent-dark: #a8452a;
+  --on-accent: #2a1d1a;
+  --ok: #7fcb64;
+  --warn: #d9a441;
+  --bad: #e5534b;
+  /* Cards: settings, the conversation drawer, desk and item cards, toasts, stats. */
+  --card: #fbf3e2;
+  --card-ink: #2a1d1a;
+  --card-muted: #6b5a4a;
+  --card-sunk: #efe2c8;
+  --card-line: #c9b8a4;
+  --card-rule: rgba(42, 29, 26, 0.35);
+  --card-ok: #3f7a3a;
+  --card-bad: #a8452a;
+  --field: #ffffff;
+  /* Borders of text boxes and pickers. */
+  --field-line: #2a1d1a;
+  --paper: #fffaf0;
+  --bubble-you: #f3dcc6;
+  --bubble-sent: #e4ecd8;
+  --heat-0: #e8d9bc;
+  --heat-1: #f0c4a8;
+  --heat-2: #e8a27f;
+  /* Pixel borders, drop shadows and focus rings. */
+  --edge: #2a1d1a;
+  --shadow: rgba(42, 29, 26, 0.45);
+  --focus: #fbf3e2;
+  /* The bottom bar of buttons over the office. */
+  --bar: rgba(28, 23, 21, 0.88);
+  --alert-row: #241c19;
+  color-scheme: dark;
+}
+
+:root[data-page-theme='dark'] {
+  --bg: #141110;
+  --line: #2e2620;
+  --panel: #1f1a17;
+  --text: #ede3d1;
+  --muted: #b0a08a;
+  --on-accent: #1c1210;
+  --accent-dark: #f0a07f;
+  --card: #262019;
+  --card-ink: #efe4d2;
+  --card-muted: #b8a68f;
+  --card-sunk: #332a24;
+  --card-line: #4a3d34;
+  --card-rule: rgba(239, 228, 210, 0.22);
+  --card-ok: #8fd27a;
+  --card-bad: #ff8a78;
+  --field: #1a1513;
+  --field-line: #8a7462;
+  --paper: #1f1a17;
+  --bubble-you: #3d2a22;
+  --bubble-sent: #26321f;
+  --heat-0: #3a302a;
+  --heat-1: #6b3f2c;
+  --heat-2: #a3593b;
+  --edge: #0a0807;
+  --shadow: rgba(0, 0, 0, 0.6);
+  --focus: #fbf3e2;
+  --bar: rgba(16, 13, 12, 0.92);
+  --alert-row: #2a1c17;
+}
+
+:root[data-page-theme='contrast'] {
+  --bg: #000000;
+  --line: #ffffff;
+  --panel: #000000;
+  --text: #ffffff;
+  --muted: #e6e6e6;
+  --ink: #000000;
+  --cream: #ffffff;
+  --accent: #ffd23f;
+  --accent-dark: #ffd23f;
+  --on-accent: #000000;
+  --ok: #5cff7a;
+  --warn: #ffd23f;
+  --bad: #ff8f8f;
+  --card: #000000;
+  --card-ink: #ffffff;
+  --card-muted: #e6e6e6;
+  --card-sunk: #1a1a1a;
+  --card-line: #ffffff;
+  --card-rule: #ffffff;
+  --card-ok: #7dff8a;
+  --card-bad: #ff8f8f;
+  --field: #000000;
+  --field-line: #ffffff;
+  --paper: #000000;
+  --bubble-you: #1a1a1a;
+  --bubble-sent: #0a1f0a;
+  --heat-0: #1a1a1a;
+  --heat-1: #665200;
+  --heat-2: #b38f00;
+  --edge: #ffffff;
+  --shadow: rgba(255, 255, 255, 0.5);
+  --focus: #ffd23f;
+  --bar: #000000;
+  --alert-row: #1a1400;
+}

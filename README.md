@@ -215,6 +215,22 @@ reduced motion turned on in your system settings, it never rains.
 **Mini** (Chrome and Edge) opens a small always-on-top window with only the boss queue and the
 counters, for when the office tab is hidden behind other windows.
 
+### Page themes and office colours
+
+The **Look** part of the settings panel has two choices, remembered in this browser:
+
+- **Page theme** colours the sidebar, cards, the conversation drawer, settings and the bottom
+  bar: **Cream** (the original look, the default), **Dark** or **High contrast** (black, white
+  and yellow). If your system asks for more contrast, High contrast is picked until you choose
+  another. Every theme keeps text at WCAG AA contrast or better.
+- **Office colours** tint the office itself: **Natural** (no tint), **Warm**, **Cool**,
+  **Sepia**, **Mono** or **Neon night**. The tint sits on top of the time of day, seasons and
+  holidays, so they all still change as usual. Speech bubbles keep their own colours, and
+  people stay easy to read in every mood.
+
+Want to draw a whole new office (a cabin, a space station)? [docs/theme-kit.md](docs/theme-kit.md)
+lists every layer, file name, size and position the art needs.
+
 ### Privacy, kiosk and stream overlay
 
 - **Privacy mode** (press `P` or the **Privacy** button) hides file names, commands and

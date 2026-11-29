@@ -42,9 +42,9 @@
 }
 .note {
   --strip: var(--warn);
-  background: var(--cream);
-  color: var(--ink);
-  border: 2px solid var(--ink);
+  background: var(--card);
+  color: var(--card-ink);
+  border: 2px solid var(--edge);
   border-top: 5px solid var(--strip);
   box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
   padding: 4px 6px 5px;
@@ -57,9 +57,9 @@
 }
 .note-done {
   --strip: var(--ok);
-  color: #7a5a44;
+  color: var(--card-muted);
   text-decoration: line-through;
-  text-decoration-color: rgba(42, 29, 26, 0.4);
+  text-decoration-color: var(--card-rule);
 }
 .note.moved {
   animation: note-move 450ms steps(6, end);
@@ -82,7 +82,7 @@
   color: var(--accent);
 }
 .room li:focus-visible {
-  outline: 2px solid var(--cream);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
