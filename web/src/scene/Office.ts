@@ -9,7 +9,7 @@ import type { Theme } from './office-look';
 export type { Theme };
 import type { MonitorMode } from './screen-mode';
 import type { World } from '../worlds/recipe';
-import { worldCanvas } from '../worlds/world-canvas';
+import { clearWorldCanvasCache, worldCanvas } from '../worlds/world-canvas';
 
 /** Painted office background plus the few things that move: monitors, LEDs, steam, desk fronts. */
 export class Office extends Container {
@@ -145,6 +145,8 @@ export class Office extends Container {
    * layers (seasons, holidays, upgrades, posters, clutter); null brings the painted office back.
    */
   setWorld(world: World | null): void {
+    // Only the shown world's rooms are kept: another world's (or Classic) needs none of them.
+    if (world?.id !== this.world?.id) clearWorldCanvasCache();
     this.world = world;
     // Idle screens take the world's standby colour: draw every screen again.
     this.screenKeys.fill('');
