@@ -180,8 +180,10 @@ describe('doctor facts', () => {
   it('finds commands on PATH without running them', () => {
     const bin = join(home, 'bin');
     mkdirSync(bin);
-    writeFileSync(join(bin, 'gh'), '#!/bin/sh\nexit 1\n');
-    chmodSync(join(bin, 'gh'), 0o755);
+    // Windows finds commands by extension (gh.cmd); elsewhere by the executable bit.
+    const file = process.platform === 'win32' ? 'gh.cmd' : 'gh';
+    writeFileSync(join(bin, file), '#!/bin/sh\nexit 1\n');
+    chmodSync(join(bin, file), 0o755);
     expect(onPath('gh', bin)).toBe(true);
     expect(onPath('gh', join(home, 'nowhere'))).toBe(false);
     expect(onPath('gh', '')).toBe(false);
