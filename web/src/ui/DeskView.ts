@@ -57,13 +57,14 @@ export class DeskView {
     head.append(titles, close);
 
     const doing = el('p', 'desk-doing', card.doing);
+    const stuck = card.stuck ? el('p', 'desk-stuck', card.stuck) : null;
     const screen = el('div', 'desk-screen');
     screen.append(el('div', 'desk-screen-title', card.screen.title));
     const pre = el('pre', 'desk-code');
     for (const line of card.screen.lines.slice(0, 14))
       pre.append(el('div', `ln ln-${line.op}`, line.text));
     screen.append(pre);
-    const parts: HTMLElement[] = [head, doing, screen];
+    const parts: HTMLElement[] = [head, doing, ...(stuck ? [stuck] : []), screen];
     if (card.agentId) {
       const id = card.agentId;
       const full = el('button', 'desk-full', 'Open the monitor');

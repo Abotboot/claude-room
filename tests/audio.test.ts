@@ -17,6 +17,7 @@ import {
   serializePrefs,
 } from '../web/src/audio/prefs';
 import type { Agent, AgentStatus, RoomState } from '../src/shared/state';
+import { freshWatch } from '../src/shared/stuck';
 
 const agent = (id: string, status: AgentStatus): Agent => ({
   id,
@@ -38,6 +39,8 @@ const agent = (id: string, status: AgentStatus): Agent => ({
   usage: null,
   todos: [],
   effect: null,
+  watch: freshWatch(0),
+  stuck: null,
 });
 
 const room = (agents: Agent[], bossQueue: string[] = []): RoomState => ({

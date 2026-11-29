@@ -3,7 +3,8 @@ import type { RoomEvent } from './events';
 import type { Activity } from './labels';
 import type { Agent, RoomState } from './state';
 import type { AgentMeta } from './transcript-meta';
-import { applyTodoChange, todosFromMeta } from './todos';
+import { applyTodoChange, newlyDone, todosFromMeta } from './todos';
+import { freshWatch, observe, stuckOf } from './stuck';
 
 export const DEFAULT_DESKS = 6;
 /** How long a leaving agent stays so the client can animate the exit. */
@@ -69,6 +70,8 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     waitingSince: null,
     toolCount: 0,
     detail: null,
+    watch: freshWatch(e.at),
+    stuck: null,
     model: isSub ? null : e.model,
     usage: null,
     todos: [],
@@ -167,7 +170,10 @@ export function reduce(state: RoomState, e: RoomEvent): RoomState {
   if (!patch) return state;
 
   const effect = e.effect ? { ...e.effect, at: e.at } : agent.effect;
-  const next: Agent = { ...agent, ...patch, effect, updatedAt: e.at };
+  const moved: Agent = { ...agent, ...patch, effect, updatedAt: e.at };
+  const todoDone = newlyDone(agent.todos, moved.todos) > 0;
+  const watch = observe(agent.watch, e, todoDone);
+  const next: Agent = { ...moved, watch, stuck: stuckOf(watch, moved.status, e.at) };
   const placed = withAgent(state, next);
   return next.status === 'asking' ? joinQueue(placed, id) : leaveQueue(placed, id);
 }
@@ -215,6 +221,13 @@ export function tick(state: RoomState, now: number): RoomState {
     }
     if (quiet > STALE_MS && a.status !== 'idle' && a.status !== 'asking') {
       agents[id] = { ...a, status: 'idle', activity: null };
+      changed = true;
+      continue;
+    }
+    // "No progress" grows with time, not with events.
+    const stuck = stuckOf(a.watch, a.status, now);
+    if (stuck?.text !== a.stuck?.text) {
+      agents[id] = { ...a, stuck };
       changed = true;
       continue;
     }

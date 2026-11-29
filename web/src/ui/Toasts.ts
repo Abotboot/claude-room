@@ -1,5 +1,5 @@
 import type { RoomState } from '../../../src/shared/state';
-import { newWaits } from './toast-plan';
+import { newStuck, newWaits } from './toast-plan';
 
 const SHOW_MS = 6_000;
 const MAX_SHOWN = 3;
@@ -10,16 +10,21 @@ const MAX_SHOWN = 3;
  */
 export class Toasts {
   private seen: ReadonlySet<string> | null = null;
+  private stuckSeen: ReadonlySet<string> | null = null;
 
   constructor(
     private readonly box: HTMLElement,
     private readonly onPick: (agentId: string) => void,
   ) {}
 
-  update(state: RoomState, privacy: boolean): void {
+  /** `stuckAlerts`: also toast when an agent starts looking stuck (off in focus mode). */
+  update(state: RoomState, privacy: boolean, stuckAlerts = false): void {
     const r = newWaits(this.seen, state, privacy);
     this.seen = r.seen;
     for (const t of r.toasts) this.show(t.agentId, t.text);
+    const s = newStuck(this.stuckSeen, state);
+    this.stuckSeen = s.seen;
+    if (stuckAlerts) for (const t of s.toasts) this.show(t.agentId, t.text);
   }
 
   /** A plain note (no agent to pick), e.g. the cost limit warning. */

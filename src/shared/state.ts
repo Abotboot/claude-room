@@ -3,6 +3,7 @@ import type { EffectKind } from './celebrations';
 import type { Activity } from './labels';
 import type { AgentUsage } from './transcript-meta';
 import type { Todo } from './todos';
+import type { Stuck, Watch } from './stuck';
 
 export type AgentStatus =
   'idle' | 'working' | 'asking' | 'done' | 'break' | 'error' | 'leaving' | 'lounging';
@@ -32,6 +33,10 @@ export interface Agent {
   /** Last code or command this agent touched, for the monitor zoom. */
   readonly detail: ToolDetail | null;
   /** From the session transcript (main agents only); null until known. */
+  /** What the stuck detector has noticed (hashes and times only). */
+  readonly watch: Watch;
+  /** Why the agent looks stuck right now, or null. */
+  readonly stuck: Stuck | null;
   readonly model: string | null;
   readonly usage: AgentUsage | null;
   /** The agent's own task list (TodoWrite / Task tools, hooks or transcript), newest version. */

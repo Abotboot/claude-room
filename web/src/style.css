@@ -1196,3 +1196,11 @@ body.kiosk .desk-view,
 body.overlay .desk-view {
   display: none;
 }
+
+.desk-stuck {
+  margin: -4px 0 8px;
+  padding: 4px 8px;
+  border-left: 4px solid var(--warn);
+  background: rgba(217, 164, 65, 0.15);
+  font-size: 12px;
+}

@@ -359,6 +359,19 @@ async function boot(): Promise<void> {
     sidebar.setLog(viewLog(shownLog));
     refreshApprovals();
   }, phone.forcePrivacy);
+  // Stuck alerts: a toast when an agent starts going in circles (the tag shows regardless).
+  let stuckAlerts = loadStuckAlerts();
+  const stuckSwitch = document.getElementById('settings-stuck');
+  const renderStuck = () => {
+    stuckSwitch?.setAttribute('aria-pressed', String(stuckAlerts));
+    if (stuckSwitch) stuckSwitch.textContent = stuckAlerts ? 'On' : 'Off';
+  };
+  renderStuck();
+  stuckSwitch?.addEventListener('click', () => {
+    stuckAlerts = !stuckAlerts;
+    saveStuckAlerts(stuckAlerts);
+    renderStuck();
+  });
   const hideSwitch = document.getElementById('settings-hide-names');
   const renderHideNames = () => {
     hideSwitch?.setAttribute('aria-pressed', String(hideNames));
@@ -424,7 +437,7 @@ async function boot(): Promise<void> {
       sound?.onState(s);
       notifier.setState(named() ? anonymizeState(s) : s);
       // A kiosk is a wall display: never show permission questions there.
-      toasts.update(forShow(s), privacy || phone.forcePrivacy || view.kiosk);
+      toasts.update(forShow(s), privacy || phone.forcePrivacy || view.kiosk, stuckAlerts && !focus);
       compact.update(forShow(s));
       settings.setState(s);
       if (!replay.active) showState(s);
@@ -523,6 +536,22 @@ function createRooms(
     if (last) show(last);
   });
   return { show };
+}
+
+const STUCK_KEY = 'claude-room.stuck-alerts';
+function loadStuckAlerts(): boolean {
+  try {
+    return localStorage.getItem(STUCK_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+function saveStuckAlerts(on: boolean): void {
+  try {
+    localStorage.setItem(STUCK_KEY, on ? '1' : '0');
+  } catch {
+    // Not remembered in a private window.
+  }
 }
 
 const HIDE_NAMES_KEY = 'claude-room.hide-names';

@@ -65,6 +65,17 @@ export class Character extends Container {
   /** "62% context left", shown above the energy bar while the pointer is on the character. */
   private readonly energyTip: Text;
   private hovering = false;
+  /** "stuck?" over the head while the stuck detector flags this agent. */
+  private readonly stuckTag = new Text({
+    text: 'stuck?',
+    resolution: 3,
+    style: {
+      fontFamily: "'Pixelify Sans', monospace",
+      fontSize: 11,
+      fill: 0xf2b84b,
+      stroke: { color: C.ink, width: 3 },
+    },
+  });
   /** Pixel ring at the feet of the selected character. */
   private readonly ring = new Graphics()
     .rect(-14, -3, 28, 2)
@@ -138,7 +149,10 @@ export class Character extends Container {
       this.nameTag,
       this.energy,
       this.energyTip,
+      this.stuckTag,
     );
+    this.stuckTag.anchor.set(0, 1);
+    this.stuckTag.visible = false;
     this.applyMeta(agent);
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
@@ -211,6 +225,7 @@ export class Character extends Container {
     this.agent = agent;
     this.applyMeta(agent);
     this.refreshText();
+    this.stuckTag.visible = !!agent.stuck;
   }
 
   private refreshText(): void {
@@ -279,6 +294,8 @@ export class Character extends Container {
     this.hat.y = this.drop;
     this.energy.y = this.top - this.y - BAR_GAP;
     this.energyTip.y = this.energy.y - ENERGY_BAR.h - ENERGY_BAR.pad * 2 - 2;
+    // Beside the chest: speech bubbles sit above the head and would cover it.
+    this.stuckTag.position.set(16, this.drop - 52);
     this.ring.y = this.drop;
     this.nameTag.y = this.drop + 2;
     this.zIndex = this.y + this.drop;
