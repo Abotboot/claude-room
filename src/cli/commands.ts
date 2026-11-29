@@ -1,5 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
-import { request } from 'node:http';
+import { copyFileSync, existsSync, rmSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { startServer, DEFAULT_PORT } from '../server/server';
@@ -7,6 +6,7 @@ import { newAccessToken } from '../server/lan-gate';
 import { openEventStore, RETENTION_MS } from '../server/store/open';
 import type { EventStore } from '../server/store/types';
 import { newServerSecret } from '../server/hook-auth';
+import { ensurePrivateDir } from '../server/audit';
 import { approvalWaitMs } from './approval-wait';
 import { publishServerInfo, removeServerInfo } from './server-info';
 import { lanBanner, listenHost, phoneUrl, pickLanAddress } from './lan';
@@ -16,11 +16,12 @@ import {
   buildCommand,
   hasApproveHook,
   hasHooks,
-  HOOK_EVENTS,
   removeApproveHook,
   removeHooks,
 } from './hooks-config';
 import { pluginEnabled } from './plugin';
+import { doctor as runDoctor } from './doctor';
+import { health } from './probe';
 import {
   auditLogPath,
   configPath,
@@ -40,7 +41,7 @@ import {
   removeMessageScriptIfUnused,
   setMessagesFromScreen,
 } from './messages-cmd';
-import { bold, confirm, dim, green, openBrowser, orange, red } from './ui';
+import { bold, confirm, dim, green, openBrowser, orange } from './ui';
 import { githubOn } from './github-cmd';
 import { createGhSource } from '../server/github/source';
 import { execRunner } from '../server/github/runner';
@@ -73,7 +74,8 @@ function ensureScript(name: string, dest: string): string {
   // dist/cli.js → dist/<name> when published; src/cli → dist/<name> when running from source.
   const src = [here(`./${name}`), here(`../../dist/${name}`)].find((p) => existsSync(p));
   if (!src) throw new Error(`Bundled hook script ${name} is missing. Run "pnpm build".`);
-  mkdirSync(roomDir(), { recursive: true });
+  // The room dir holds the hook secret and logs too: always this user's only.
+  ensurePrivateDir(roomDir());
   copyFileSync(src, dest);
   return dest;
 }
@@ -211,27 +213,6 @@ export async function uninstall(f: Flags): Promise<void> {
   console.log(dim(`  You can also delete ${roomDir()} if you like.`));
 }
 
-const health = (port: number): Promise<boolean> =>
-  new Promise((resolve) => {
-    const req = request(
-      {
-        host: '127.0.0.1',
-        port,
-        path: '/health',
-        timeout: 800,
-        headers: { host: `127.0.0.1:${port}` },
-      },
-      (res) => {
-        let body = '';
-        res.on('data', (c) => (body += c));
-        res.on('end', () => resolve(body.includes('"claude-room"')));
-      },
-    );
-    req.on('timeout', () => req.destroy());
-    req.on('error', () => resolve(false));
-    req.end();
-  });
-
 /** History is optional: if the store cannot open, the live office still runs. */
 function openStoreSafely(): EventStore | null {
   try {
@@ -341,58 +322,7 @@ function printLanBanner(port: number, token: string): void {
   console.log(lanBanner(ip ? phoneUrl(ip, port, token) : null, { ansi }).join('\n') + '\n');
 }
 
-export async function doctor(f: Flags): Promise<void> {
-  const ok = (good: boolean, text: string, fix = '') =>
-    console.log(`${good ? green('✓') : red('✗')} ${text}${!good && fix ? dim(`  → ${fix}`) : ''}`);
-  const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
-  ok(
-    major > 18 || (major === 18 && minor >= 18),
-    `Node ${process.versions.node}`,
-    'Install Node 18.18+',
-  );
-  let globalOk = false;
-  let pluginOk = false;
-  try {
-    const global = readSettings(globalSettingsPath()).settings;
-    globalOk = hasHooks(global, ownCommand());
-    pluginOk = pluginEnabled(global);
-  } catch (err) {
-    ok(false, (err as Error).message);
-  }
-  const projectOk = hasHooks(readSettings(projectSettingsPath()).settings, ownCommand());
-  if (globalOk || projectOk || !pluginOk)
-    ok(
-      existsSync(emitterPath()),
-      `Hook emitter at ${emitterPath()}`,
-      'Run: npx claude-room install',
-    );
-  const where = globalOk ? 'global' : pluginOk ? 'plugin' : projectOk ? 'this project' : 'none';
-  ok(
-    globalOk || pluginOk || projectOk,
-    `Hooks installed (${where})`,
-    'Run: npx claude-room install',
-  );
-  if (globalOk && pluginOk)
-    ok(false, 'Hooks installed twice (settings and plugin)', 'Run: npx claude-room uninstall');
-  const approveOn =
-    hasApproveHook(readSettings(globalSettingsPath()).settings, ownApproveCommand()) ||
-    hasApproveHook(readSettings(projectSettingsPath()).settings, ownApproveCommand());
-  console.log(
-    `${dim('·')} Approve from the screen: ${approveOn ? orange('on') : 'off'}` +
-      (approveOn ? dim(` (audit log: ${auditLogPath()})`) : ''),
-  );
-  const messages = messagesOn();
-  console.log(
-    `${dim('·')} Messages from the screen: ${messages ? orange('on') : 'off'}` +
-      (messages ? dim(` (log: ${messageLogPath()})`) : ''),
-  );
-  const github = githubOn();
-  console.log(
-    `${dim('·')} GitHub in the office: ${github ? orange('on') : 'off'}` +
-      (github ? dim(' (uses your gh login, asks api.github.com every 3 min)') : ''),
-  );
-  ok(await health(f.port), `Server reachable on port ${f.port}`, 'Run: npx claude-room');
-  console.log(dim(`\nEvents watched: ${HOOK_EVENTS.join(', ')}`));
-}
+/** `claude-room doctor`: see doctor.ts. */
+export const doctor = (f: Flags): Promise<void> => runDoctor(f.port);
 
 export { DEFAULT_PORT };

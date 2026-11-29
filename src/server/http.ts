@@ -12,6 +12,17 @@ export const isSameOriginOrNone = (req: IncomingMessage) => {
   return !origin || (!!host && origin.toLowerCase() === `http://${host.toLowerCase()}`);
 };
 
+/**
+ * A browser read started by another site: a Sec-Fetch-Site other than same-origin (or none, a
+ * typed address), or a foreign Origin. Browsers already hide the answer from that site (no CORS
+ * headers); refusing outright also stops side channels such as timing or size probes.
+ */
+export const isCrossSiteRead = (req: IncomingMessage): boolean => {
+  const site = req.headers['sec-fetch-site'];
+  if (site !== undefined && site !== 'same-origin' && site !== 'none') return true;
+  return !isSameOriginOrNone(req);
+};
+
 /** Sent on every response: never framed (clickjacking), never content-sniffed. */
 export const SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
   ['x-frame-options', 'DENY'],

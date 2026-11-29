@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { truncate } from './labels';
+import { redactSecrets } from './redact';
 import type { Agent, RoomState } from './state';
 
 /** Todo lists come from the agent's own TodoWrite / TaskCreate / TaskUpdate tool calls. */
@@ -44,6 +45,8 @@ const TaskUpdateInput = z.object({
 });
 
 const clip = (text: string) => truncate(text, MAX_TODO_TEXT);
+/** Todo text comes straight from tool input: secrets are masked before it is cut. */
+const clean = (text: string) => clip(redactSecrets(text));
 
 function fromTodoWrite(input: unknown): TodoChange | null {
   const parsed = TodoWriteInput.safeParse(input);
@@ -52,14 +55,16 @@ function fromTodoWrite(input: unknown): TodoChange | null {
     const item = TodoItem.safeParse(raw);
     if (!item.success) return [];
     const { content, status, id } = item.data;
-    return [{ id: clip(id === undefined ? content : String(id)), text: clip(content), status }];
+    return [
+      { id: id === undefined ? clean(content) : clip(String(id)), text: clean(content), status },
+    ];
   });
   return { op: 'replace', todos: todos.slice(0, MAX_TODOS) };
 }
 
 function fromTaskCreate(input: unknown): TodoChange | null {
   const parsed = TaskCreateInput.safeParse(input);
-  return parsed.success ? { op: 'create', text: clip(parsed.data.subject) } : null;
+  return parsed.success ? { op: 'create', text: clean(parsed.data.subject) } : null;
 }
 
 function fromTaskUpdate(input: unknown): TodoChange | null {
@@ -70,7 +75,7 @@ function fromTaskUpdate(input: unknown): TodoChange | null {
     op: 'update',
     id: clip(String(taskId)),
     ...(status ? { status } : {}),
-    ...(subject ? { text: clip(subject) } : {}),
+    ...(subject ? { text: clean(subject) } : {}),
   };
 }
 
@@ -122,8 +127,6 @@ const COLUMN_OF: Record<TodoStatus, Column> = {
   in_progress: 'doing',
   completed: 'done',
 };
-
-export const columnOf = (status: TodoStatus): Column => COLUMN_OF[status];
 
 export function toColumns(todos: readonly Todo[]): Columns {
   const by = (col: Column) => todos.filter((t) => COLUMN_OF[t.status] === col);

@@ -8,7 +8,7 @@ import {
   isPrivacyMode,
   noticeFor,
   planNotices,
-  redactSecrets,
+  noticeText,
   type NotifyContext,
 } from '../web/src/ui/notify';
 import { freshWatch } from '../src/shared/stuck';
@@ -173,20 +173,33 @@ describe('noticeFor', () => {
   });
 });
 
-describe('redactSecrets', () => {
+describe('noticeText', () => {
   it.each([
     ['token=ghp_abcdefghijklmnopqrstuvwxyz0123', 'ghp_'],
     ['use sk-ant-api03-abcdefghijklmnop now', 'abcdefghijklmnop'],
     ['PASSWORD: hunter2hunter2', 'hunter2'],
     ['Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig', 'eyJhbGci'],
     ['hash 0123456789abcdef0123456789abcdef01234567', '0123456789abcdef'],
+    // Shapes the shared rules miss but a notification must still hide (lock / shared screens).
+    ['push with glpat-AbCd1234EfGh5678IjKl ok?', 'AbCd1234'],
+    ['use key=hunter2abc', 'hunter2abc'],
+    ['token sk-abc123456789 here', 'abc123456789'],
+    ['auth: s3cr3tvalue please', 's3cr3tvalue'],
+    ['Bearer abcdefgh', 'abcdefgh'],
+    ['pk-live12345678 and rk-test12345678', '12345678'],
+    ['gho_abcdefgh12 or ghr_abcdefgh12', 'abcdefgh12'],
+    ['blob aGVsbG8gd29ybGQgaGVsbG8gd29ybGQgaGVsbG8gd29y', 'aGVsbG8'],
   ])('hides %s', (input, leaked) => {
-    expect(redactSecrets(input)).not.toContain(leaked);
-    expect(redactSecrets(input)).toContain('•••');
+    expect(noticeText(input)).not.toContain(leaked);
+    expect(noticeText(input)).toContain('***');
+  });
+
+  it('does not mask twice what the shared rules already hid', () => {
+    expect(noticeText('API_KEY=abcdef123456')).toBe('API_KEY=***');
   });
 
   it('keeps ordinary text and collapses whitespace', () => {
-    expect(redactSecrets('Edit   src/app.ts\nnow?')).toBe('Edit src/app.ts now?');
+    expect(noticeText('Edit   src/app.ts\nnow?')).toBe('Edit src/app.ts now?');
   });
 });
 

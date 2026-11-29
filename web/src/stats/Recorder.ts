@@ -1,11 +1,11 @@
-import { UPDATE_PRIORITY, type Application, type TickerCallback } from 'pixi.js';
+import type { Application } from 'pixi.js';
+import type { Capturable, Capture } from './capture';
+import { chunkFailureText, loadChunk } from '../net/lazy';
 import { download } from './download';
-import { GIF_MAX_WIDTH, GifBuilder, gifFrameDue, gifSize } from './gif';
 import {
   nextFormat,
   parseFormat,
   pickMimeType,
-  RECORD_FPS,
   recordButtonLabel,
   recordingFileName,
   recordLimitMs,
@@ -16,8 +16,6 @@ import {
 
 const TICK_MS = 250;
 const FORMAT_KEY = 'claude-room.record-format';
-
-type Capturable = HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream };
 
 /** What the recorder needs to know about replay mode. */
 export interface ReplayState {
@@ -47,68 +45,6 @@ function saveFormat(f: RecordFormat): void {
   }
 }
 
-/** One running capture: stop() ends it and resolves with the file, or null if empty. */
-interface Capture {
-  stop(): Promise<Blob | null>;
-}
-
-/** WebM through MediaRecorder on the canvas stream. */
-function startWebm(canvas: Capturable, mime: string): Capture {
-  const stream = canvas.captureStream?.(RECORD_FPS);
-  if (!stream) throw new Error('no stream');
-  const recorder = new MediaRecorder(stream, { mimeType: mime });
-  const chunks: Blob[] = [];
-  recorder.addEventListener('dataavailable', (e) => {
-    if (e.data.size > 0) chunks.push(e.data);
-  });
-  const done = new Promise<Blob | null>((resolve) => {
-    recorder.addEventListener('stop', () => {
-      stream.getTracks().forEach((t) => t.stop());
-      resolve(chunks.length > 0 ? new Blob(chunks, { type: 'video/webm' }) : null);
-    });
-  });
-  recorder.start(1000);
-  return {
-    stop: () => {
-      if (recorder.state !== 'inactive') recorder.stop();
-      return done;
-    },
-  };
-}
-
-/**
- * GIF: right after each render (same tick, so the WebGL buffer is still intact) the canvas
- * is drawn small and added to the GIF, at GIF_FPS.
- */
-function startGif(app: Application): Capture {
-  const { width, height } = gifSize(app.canvas.width, app.canvas.height, GIF_MAX_WIDTH);
-  const small = document.createElement('canvas');
-  small.width = width;
-  small.height = height;
-  const ctx = small.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('no 2d context');
-  ctx.imageSmoothingEnabled = false;
-  const gif = new GifBuilder(width, height);
-  let lastAt: number | null = null;
-  const grab: TickerCallback<unknown> = () => {
-    const now = performance.now();
-    if (!gifFrameDue(lastAt, now)) return;
-    lastAt = now;
-    ctx.drawImage(app.canvas, 0, 0, width, height);
-    gif.add(ctx.getImageData(0, 0, width, height).data);
-  };
-  app.ticker.add(grab, undefined, UPDATE_PRIORITY.UTILITY);
-  return {
-    stop: async () => {
-      app.ticker.remove(grab);
-      if (gif.frames === 0) return null;
-      // Let "Saving…" paint before the final encode step.
-      await new Promise((r) => setTimeout(r, 0));
-      return new Blob([gif.finish() as BlobPart], { type: 'image/gif' });
-    },
-  };
-}
-
 /**
  * The Record button: captures the office as WebM or GIF (the small format button next to
  * it switches). Live it records 10 seconds. In replay it records what you play, from where
@@ -118,6 +54,7 @@ export class CanvasRecorder {
   private capture: Capture | null = null;
   private timer = 0;
   private saving = false;
+  private starting = false;
   private format: RecordFormat = loadFormat();
   private readonly mime: string | null;
   private idleLabel = '';
@@ -128,6 +65,8 @@ export class CanvasRecorder {
     private readonly button: HTMLButtonElement,
     private readonly formatButton: HTMLButtonElement,
     private readonly replay: () => ReplayState,
+    /** Shows a short message to the person (a toast). */
+    private readonly notify: (text: string) => void = () => {},
   ) {
     this.mime = supportedMime(app.canvas as Capturable);
     if (!this.mime) this.format = 'gif'; // GIF needs only a 2D canvas
@@ -135,7 +74,7 @@ export class CanvasRecorder {
     this.refresh();
     button.addEventListener('click', () => {
       if (this.capture) void this.stop();
-      else if (!this.saving) this.start();
+      else if (!this.saving) void this.start();
     });
     formatButton.addEventListener('click', () => {
       if (this.capture || this.saving || !this.mime) return;
@@ -143,6 +82,11 @@ export class CanvasRecorder {
       saveFormat(this.format);
       this.showFormat();
     });
+  }
+
+  /** Capturing frames right now: the office keeps every frame while recording. */
+  get recording(): boolean {
+    return this.capture !== null;
   }
 
   /** Call every frame: keeps the idle label in step with replay mode. Cheap when unchanged. */
@@ -170,17 +114,25 @@ export class CanvasRecorder {
     this.button.setAttribute('aria-pressed', String(p.phase === 'recording'));
   }
 
-  private start(): void {
+  /** The encoders load on the first recording: most visits never record. */
+  private async start(): Promise<void> {
+    if (this.starting) return;
+    this.starting = true;
     const replaying = this.replay().active;
     const limit = recordLimitMs(this.format, replaying);
     try {
+      const { startGif, startWebm } = await loadChunk(() => import('./capture'));
       this.capture =
         this.format === 'gif' || !this.mime
           ? startGif(this.app)
           : startWebm(this.app.canvas as Capturable, this.mime);
-    } catch {
-      this.button.title = 'Recording could not start';
+    } catch (err) {
+      const text = chunkFailureText(err, 'record', 'Recording could not start');
+      this.button.title = text;
+      this.notify(text);
       return;
+    } finally {
+      this.starting = false;
     }
     this.formatButton.disabled = true;
     this.button.title = 'Click to stop';

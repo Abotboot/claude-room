@@ -234,3 +234,37 @@ describe('server', () => {
     expect(server.getState().agents['sess-1']?.model).toBeNull();
   });
 });
+
+describe('reads from other sites', () => {
+  it('refuses /api reads another site starts, and keeps the page, typed addresses and tools', async () => {
+    server = await startServer({ port: 0 });
+    const p = server.port;
+    const crossSite = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors' };
+    expect((await http(p, 'GET', '/api/state', undefined, crossSite)).status).toBe(403);
+    expect(
+      (await http(p, 'GET', '/api/state', undefined, { 'sec-fetch-site': 'same-site' })).status,
+    ).toBe(403);
+    const foreign = { origin: 'http://localhost:3000' };
+    expect((await http(p, 'GET', '/api/config', undefined, foreign)).status).toBe(403);
+    const page = { 'sec-fetch-site': 'same-origin', origin: `http://127.0.0.1:${p}` };
+    expect((await http(p, 'GET', '/api/state', undefined, page)).status).toBe(200);
+    expect(
+      (await http(p, 'GET', '/api/state', undefined, { 'sec-fetch-site': 'none' })).status,
+    ).toBe(200);
+    expect((await http(p, 'GET', '/api/state')).status).toBe(200);
+    // Health stays open for the doctor and the hooks.
+    expect((await http(p, 'GET', '/health', undefined, crossSite)).status).toBe(200);
+  });
+});
+
+describe('websocket frames from clients', () => {
+  it('closes a socket that sends a big frame, since clients only listen', async () => {
+    server = await startServer({ port: 0 });
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
+    await new Promise((r) => ws.once('message', r));
+    const closed = new Promise<number>((r) => ws.once('close', (code) => r(code)));
+    ws.send('x'.repeat(64 * 1024));
+    // 1009 (message too big); Windows may reset the connection before the close frame (1006).
+    expect([1009, 1006]).toContain(await closed);
+  });
+});

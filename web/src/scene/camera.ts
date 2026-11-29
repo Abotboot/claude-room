@@ -1,5 +1,5 @@
 /** Camera for the office: fit the whole room, or glide into one desk. Pure. */
-import { LAYOUT, type Point } from './layout';
+import { LAYOUT } from './layout';
 
 export interface Rect {
   readonly x: number;
@@ -32,14 +32,6 @@ export function deskRect(i: number): Rect {
     w: desk.front.w + MARGIN * 2,
     h: bottom - top,
   };
-}
-
-export function deskAt(p: Point): number | null {
-  const i = LAYOUT.desks.findIndex((_, j) => {
-    const r = deskRect(j);
-    return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-  });
-  return i === -1 ? null : i;
 }
 
 /**

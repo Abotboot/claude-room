@@ -4,6 +4,7 @@ import type { Theme } from './office-look';
 import { findPath } from './pathfinding';
 import { VISITOR_ANIMS, type VisitorAnim, type VisitorFrames } from './sprites';
 import { isScheduled, visitorPresent, type VisitorKind } from './visitor-schedule';
+import { DESTROY_DEEP } from './dispose';
 
 const SCALE = 2;
 const SPEED = 95; // px per second, about as quick as the agents
@@ -68,6 +69,11 @@ class Visitor extends Sprite {
     this.anim = name;
     this.frame = 0;
     this.frameT = 0;
+  }
+
+  /** Walking or fading: needs smooth frames (see frame-pace.ts). */
+  get moving(): boolean {
+    return this.path.length > 0 || this.fading || this.alpha < 1;
   }
 
   /** Returns false once it has faded out. */
@@ -189,6 +195,12 @@ export class Visitors {
     return isScheduled(kind) && visitorPresent(kind, now, this.theme);
   }
 
+  /** Someone walking in, out or across the room right now. */
+  get moving(): boolean {
+    for (const v of this.here.values()) if (v.moving) return true;
+    return false;
+  }
+
   update(dtMs: number): void {
     this.sinceCheck += dtMs;
     if (this.sinceCheck >= CHECK_MS) {
@@ -204,7 +216,7 @@ export class Visitors {
     for (const [kind, v] of this.here) {
       this.steer(v);
       if (!v.update(dtMs)) {
-        v.destroy();
+        v.destroy(DESTROY_DEEP);
         this.here.delete(kind);
       }
     }

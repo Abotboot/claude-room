@@ -1,0 +1,294 @@
+/* Conversation drawer: what you asked, what the agent answered and ran (live, read-only). */
+.conv {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(460px, calc(100vw - 24px));
+  overflow: auto;
+  background: var(--card);
+  color: var(--card-ink);
+  border: 2px solid var(--edge);
+  box-shadow: 4px 4px 0 var(--edge);
+  padding: 0 14px 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+}
+.conv[hidden] {
+  display: none;
+}
+.conv-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0 6px;
+  background: var(--card);
+  border-bottom: 2px solid var(--edge);
+}
+.conv-title {
+  margin: 0;
+  font-family: var(--pixel);
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conv-close {
+  font: 18px/1 var(--pixel);
+  background: none;
+  border: 0;
+  color: var(--card-ink);
+  cursor: pointer;
+}
+.conv-note {
+  margin: 8px 0;
+  color: var(--accent-dark);
+}
+.conv-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.conv-msg {
+  padding: 6px 8px;
+  border: 2px solid var(--edge);
+}
+.conv-you {
+  background: var(--bubble-you);
+}
+.conv-claude {
+  background: var(--paper);
+}
+.conv-who {
+  display: block;
+  font-family: var(--pixel);
+  font-size: 11px;
+  color: var(--accent-dark);
+}
+.conv-text {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conv-tool {
+  padding: 0 8px;
+  color: var(--card-muted);
+}
+.conv-tool-line {
+  display: flex;
+  gap: 6px;
+}
+.conv-error {
+  margin: 1px 0 0 calc(1em + 6px);
+  font-size: 11px;
+  color: var(--card-bad);
+  overflow-wrap: anywhere;
+}
+.conv-status {
+  width: 1em;
+  text-align: center;
+}
+.conv-ok .conv-status {
+  color: var(--card-ok);
+}
+.conv-fail .conv-status,
+.conv-fail {
+  color: var(--card-bad);
+}
+.conv-empty {
+  color: var(--card-muted);
+  padding: 8px 0;
+}
+.conv-sent {
+  background: var(--bubble-sent);
+  align-self: flex-end;
+  max-width: 90%;
+}
+.conv-sent-cancelled {
+  opacity: 0.6;
+}
+.conv-withdraw {
+  margin-top: 4px;
+  font: 11px/1 var(--pixel);
+  background: none;
+  border: 2px solid var(--edge);
+  padding: 3px 6px;
+  color: var(--card-ink);
+  cursor: pointer;
+}
+.conv-compose {
+  margin-top: auto;
+  position: sticky;
+  bottom: -14px;
+  margin-left: -14px;
+  margin-right: -14px;
+  margin-bottom: -14px;
+  padding: 8px 14px 12px;
+  background: var(--card);
+  border-top: 2px solid var(--edge);
+}
+.conv-compose[hidden] {
+  display: none;
+}
+.conv-compose-row {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+.conv-input {
+  flex: 1;
+  min-height: 40px;
+  max-height: 160px;
+  resize: vertical;
+  font: inherit;
+  padding: 6px;
+  border: 2px solid var(--field-line);
+  background: var(--paper);
+  color: var(--card-ink);
+}
+.conv-send {
+  font: 12px/1 var(--pixel);
+  padding: 10px 12px;
+  border: 2px solid var(--edge);
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+.conv-send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.conv-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--card-muted);
+}
+.conv-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.conv-search {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 4px 6px;
+  border: 2px solid var(--field-line);
+  background: var(--paper);
+  color: var(--card-ink);
+}
+.conv-found {
+  font-size: 11px;
+  color: var(--card-muted);
+  white-space: nowrap;
+}
+.conv-mark {
+  background: #f6d365;
+  color: var(--ink);
+}
+/* Claude's formatted replies: line breaks come from the blocks, not pre-wrap. */
+.conv-md {
+  white-space: normal;
+}
+.conv-md > :first-child {
+  margin-top: 0;
+}
+.conv-md > :last-child {
+  margin-bottom: 0;
+}
+.md-p,
+.md-h,
+.md-quote {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+.md-h {
+  font-weight: bold;
+}
+.md-h1 {
+  font-size: 14px;
+}
+.md-h2 {
+  font-size: 13px;
+}
+.md-list {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+ul.md-list {
+  list-style: disc;
+}
+ol.md-list {
+  list-style: decimal;
+}
+.md-list li {
+  margin: 2px 0;
+}
+.md-table-wrap {
+  margin: 6px 0;
+  overflow-x: auto;
+}
+.md-table {
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.md-table th,
+.md-table td {
+  border: 1px solid var(--card-line);
+  padding: 3px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+.md-table th {
+  background: var(--card-sunk);
+}
+.md-icode {
+  font-family: var(--mono);
+  background: var(--card-sunk);
+  padding: 0 3px;
+}
+.md-code {
+  margin: 6px 0;
+  padding: 6px 8px;
+  background: #2b2420;
+  color: #f6eadb;
+  font: 11px/1.4 var(--mono);
+  white-space: pre;
+  overflow-x: auto;
+}
+.md-quote {
+  padding-left: 8px;
+  border-left: 3px solid var(--card-line);
+  color: var(--card-muted);
+}
+/* A long message shows its start until "Show all". */
+.conv-folded {
+  max-height: 16em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.conv-more {
+  margin-top: 4px;
+  font: 11px/1 var(--pixel);
+  background: none;
+  border: 2px solid var(--edge);
+  padding: 3px 6px;
+  color: var(--card-ink);
+  cursor: pointer;
+}
+.conv-cut {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--card-muted);
+}

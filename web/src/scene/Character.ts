@@ -200,6 +200,14 @@ export class Character extends Container {
     return this.path.length > 0;
   }
 
+  /** Walking, fading or sitting down: needs smooth frames (see frame-pace.ts). */
+  get moving(): boolean {
+    if (this.path.length > 0 || this.fading) return true;
+    const targetAlpha = this.ghost ? GHOST_ALPHA : 1;
+    const targetDrop = this.seated ? LAYOUT.sitDrop : 0;
+    return this.alpha !== targetAlpha || this.drop !== targetDrop;
+  }
+
   get dwellMs(): number {
     return this.walking ? 0 : this.t - this.arrivedAt;
   }

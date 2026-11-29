@@ -59,6 +59,16 @@ export function writePrivateFile(file: string, text: string): void {
 }
 
 /**
+ * Atomically replaces a private room file (config, settings): a 0600 temp file written without
+ * following symlinks, then renamed over the old one, so a crash never leaves half a file.
+ */
+export function replacePrivateFile(file: string, text: string): void {
+  const tmp = `${file}.tmp-${process.pid}`;
+  writePrivateFile(tmp, text);
+  renameSync(tmp, file);
+}
+
+/**
  * Best effort at server start: make the room dir private and tighten an existing log to 0600.
  * Never throws; if the log still cannot be written, decisions fail closed later.
  */

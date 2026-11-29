@@ -6,7 +6,6 @@ import {
   isWinter,
   layerFiles,
   parseLook,
-  wantWinter,
 } from '../web/src/scene/office-look';
 
 const at = (m: number, d: number, h = 12) => new Date(2026, m, d, h);
@@ -25,19 +24,12 @@ describe('autoTheme', () => {
   });
 });
 
-describe('isWinter / wantWinter', () => {
+describe('isWinter', () => {
   it('is winter from 1 December to 6 January', () => {
     expect(isWinter(at(10, 30))).toBe(false);
     expect(isWinter(at(11, 1))).toBe(true);
     expect(isWinter(at(0, 6))).toBe(true);
     expect(isWinter(at(0, 7))).toBe(false);
-  });
-
-  it('auto follows the date, on and off override it', () => {
-    expect(wantWinter('auto', at(11, 20))).toBe(true);
-    expect(wantWinter('auto', at(6, 1))).toBe(false);
-    expect(wantWinter('on', at(6, 1))).toBe(true);
-    expect(wantWinter('off', at(11, 20))).toBe(false);
   });
 });
 

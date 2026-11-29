@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liftToAvoid, MAX_LIFT } from '../web/src/scene/bubbleLayout';
+import { liftToAvoid, MAX_LIFT, sameBoxes } from '../web/src/scene/bubbleLayout';
 
 const box = (x: number, y: number, w = 100, h = 40) => ({ x, y, w, h });
 
@@ -36,5 +36,16 @@ describe('liftToAvoid', () => {
 
   it('handles no bubbles', () => {
     expect(liftToAvoid([])).toEqual([]);
+  });
+});
+
+describe('sameBoxes', () => {
+  const b = (x: number, y: number) => ({ x, y, w: 40, h: 20 });
+  it('matches identical layouts and rejects any change', () => {
+    expect(sameBoxes([b(0, 0), b(50, 0)], [b(0, 0), b(50, 0)])).toBe(true);
+    expect(sameBoxes([], [])).toBe(true);
+    expect(sameBoxes([b(0, 0)], [b(0, 1)])).toBe(false);
+    expect(sameBoxes([b(0, 0)], [{ ...b(0, 0), w: 41 }])).toBe(false);
+    expect(sameBoxes([b(0, 0)], [b(0, 0), b(1, 1)])).toBe(false);
   });
 });

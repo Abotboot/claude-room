@@ -3,7 +3,8 @@ import { createRoom } from '../src/shared/reducer';
 import type { Agent, RoomState } from '../src/shared/state';
 import { toColumns, type Todo } from '../src/shared/todos';
 import { BOARD, NOTES_PER_COLUMN, boardNotes, stepToward } from '../web/src/scene/board';
-import { Selection, taskAgent, wallAgent } from '../web/src/ui/selection';
+import { roomView } from '../web/src/scene/rooms';
+import { Selection, deskOf, taskAgent, wallAgent } from '../web/src/ui/selection';
 
 const todo = (id: string, status: Todo['status']): Todo => ({ id, text: id, status });
 const inside = (n: { x: number; y: number; w: number; h: number }) =>
@@ -72,6 +73,31 @@ describe('taskAgent', () => {
     expect(taskAgent(s, null)?.id).toBe('a');
     expect(taskAgent(s, 'gone')?.id).toBe('a');
     expect(taskAgent(room(agent('z', 1, [], 'leaving')), 'z')).toBeNull();
+  });
+});
+
+describe('deskOf', () => {
+  const seat = (id: string, deskIndex: number, project: string, createdAt: number) =>
+    ({ id, deskIndex, project, createdAt, todos: [], status: 'working' }) as unknown as Agent;
+  const office = (...agents: Agent[]): RoomState => ({
+    ...createRoom(),
+    deskCount: 6,
+    agents: Object.fromEntries(agents.map((a) => [a.id, a])),
+  });
+
+  it('gives no desk to a lounge agent (every desk taken) or a missing one', () => {
+    const s = office(seat('lounge', -1, 'p', 1), seat('a', 2, 'p', 2));
+    expect(deskOf(s, 'lounge', 6)).toBeNull();
+    expect(deskOf(s, 'gone', 6)).toBeNull();
+    expect(deskOf(null, 'a', 6)).toBeNull();
+    expect(deskOf(office(seat('far', 9, 'p', 1)), 'far', 6)).toBeNull();
+    expect(deskOf(s, 'a', 6)).toBe(2);
+  });
+
+  it('follows the room: a project room renumbers the desk', () => {
+    const all = office(seat('x', 0, 'other', 1), seat('a', 5, 'mine', 2));
+    expect(deskOf(all, 'a', 6)).toBe(5);
+    expect(deskOf(roomView(all, 'mine').state, 'a', 6)).toBe(0);
   });
 });
 

@@ -64,7 +64,10 @@ export interface SpriteSet {
   readonly frameW: number;
   readonly frameH: number;
   readonly juniorH: number;
-  readonly office: Readonly<Record<Theme, Texture>>;
+  /** The time of day the page opens on; its painted room is loaded up front. */
+  readonly firstTheme: Theme;
+  /** The painted room for a time of day; the others load the first time they show. */
+  readonly office: (theme: Theme) => Promise<Texture>;
 }
 
 const BASE = './assets';
@@ -97,7 +100,7 @@ async function load(path: string): Promise<Texture> {
   return tex;
 }
 
-export async function loadSprites(): Promise<SpriteSet> {
+export async function loadSprites(firstTheme: Theme): Promise<SpriteSet> {
   const [
     agent,
     mask,
@@ -106,10 +109,7 @@ export async function loadSprites(): Promise<SpriteSet> {
     cap,
     headband,
     courier,
-    morning,
-    day,
-    evening,
-    night,
+    first,
     cat,
     pigeon,
     cleaner,
@@ -124,10 +124,7 @@ export async function loadSprites(): Promise<SpriteSet> {
     load('sprites/hat-cap.png'),
     load('sprites/hat-headband.png'),
     load('sprites/courier.png'),
-    load('office-morning.png'),
-    load('office-day.png'),
-    load('office-evening.png'),
-    load('office-night.png'),
+    load(`office-${firstTheme}.png`),
     load('sprites/visitor-cat.png'),
     load('sprites/visitor-pigeon.png'),
     load('sprites/visitor-window_cleaner.png'),
@@ -159,7 +156,9 @@ export async function loadSprites(): Promise<SpriteSet> {
     frameW: W,
     frameH: H,
     juniorH: JH,
-    office: { morning, day, evening, night },
+    firstTheme,
+    office: (theme) =>
+      theme === firstTheme ? Promise.resolve(first) : load(`office-${theme}.png`),
   };
 }
 

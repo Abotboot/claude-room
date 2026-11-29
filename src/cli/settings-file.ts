@@ -1,9 +1,12 @@
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname } from 'node:path';
@@ -22,20 +25,27 @@ export function readSettings(file: string): { exists: boolean; settings: unknown
   }
 }
 
-/** Writes atomically. Returns the backup path, or null if there was no file to back up. */
+/**
+ * Writes atomically. Returns the backup path, or null if there was no file to back up.
+ * A settings file that is a symlink (dotfiles) stays one: the file it points to is updated.
+ * The file keeps its permissions (settings can hold env secrets), and so does the backup.
+ */
 export function writeSettingsWithBackup(
   file: string,
   settings: unknown,
   stamp = Date.now(),
 ): string | null {
   mkdirSync(dirname(file), { recursive: true });
+  const exists = existsSync(file);
+  const target = exists ? realpathSync(file) : file;
   let backup: string | null = null;
-  if (existsSync(file)) {
+  if (exists) {
     backup = `${file}.bak-${stamp}`;
-    copyFileSync(file, backup);
+    copyFileSync(target, backup);
   }
-  const tmp = `${file}.tmp-${process.pid}`;
+  const tmp = `${target}.tmp-${process.pid}`;
   writeFileSync(tmp, `${JSON.stringify(settings, null, 2)}\n`);
-  renameSync(tmp, file);
+  if (exists) chmodSync(tmp, statSync(target).mode & 0o777);
+  renameSync(tmp, target);
   return backup;
 }

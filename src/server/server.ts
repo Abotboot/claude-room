@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { WebSocketServer, type WebSocket } from 'ws';
+import { WebSocketServer } from 'ws';
 import { APPROVAL_WAIT_MS, auditLine, type PendingApproval } from '../shared/approvals';
 import { emptyConfig, type RoomConfig } from '../shared/config';
 import { toRoomEvent, transcriptRef, type RoomEvent } from '../shared/events';
@@ -26,7 +26,14 @@ import { handleConfigPut } from './config-api';
 import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
 import { newToken } from './guards';
-import { isHookPost, isSameOriginOrNone, readJson, SECURITY_HEADERS, send } from './http';
+import {
+  isCrossSiteRead,
+  isHookPost,
+  isSameOriginOrNone,
+  readJson,
+  SECURITY_HEADERS,
+  send,
+} from './http';
 import { agentCwds, createGithubFeed, type GithubOptions } from './github/feed';
 import type { GithubView } from '../shared/github';
 import { createChallengeGuard } from './hook-auth';
@@ -37,6 +44,7 @@ import { forPhone, withoutApprovals } from './phone-feed';
 import { privateState } from '../shared/privacy';
 import { MONTH_MS, topProject } from '../shared/employee';
 import { serveStatic } from './static';
+import { createClientHub } from './ws-clients';
 import { createTranscriptTailer, type TranscriptTailer } from './transcript-tailer';
 import { createConversationReader } from './conversation-reader';
 import { createInbox } from './inbox';
@@ -65,6 +73,8 @@ const typedPrompt = (raw: unknown): boolean => {
 /** Who a websocket feeds: the page itself, a local tool without an Origin, or a phone. */
 type Feed = 'page' | 'tool' | Viewer;
 const LOG_LIMIT = 200;
+/** Largest frame a client may send (clients only ever receive). The ws default is 100 MB. */
+const WS_MAX_PAYLOAD = 1_024;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 
 export interface RoomServerOptions {
@@ -108,6 +118,8 @@ export interface RoomServerOptions {
    * when the user turned the feature on, tests pass a fake one. Off when omitted.
    */
   github?: GithubOptions | null;
+  /** How often open websockets are checked and pinged (tests). */
+  heartbeatMs?: number;
 }
 
 export interface RoomServer {
@@ -144,7 +156,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   let log: LogEntry[] = [];
   const configFile = opts.configFile ?? null;
   let config = configFile ? loadConfig(configFile) : emptyConfig();
-  const clients = new Map<WebSocket, Feed>();
+  const clients = createClientHub<Feed>({ heartbeatMs: opts.heartbeatMs });
   const store = opts.store ?? null;
   let storeWarned = false;
 
@@ -200,14 +212,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     JSON.stringify(
       feed === 'phone' ? forPhone(msg) : feed === 'tool' ? withoutApprovals(msg) : msg,
     );
-  const broadcast = (msg: ServerMessage) => {
-    const data: Partial<Record<Feed, string>> = {};
-    for (const [c, feed] of clients) {
-      if (c.readyState !== c.OPEN) continue;
-      data[feed] ??= encode(msg, feed);
-      c.send(data[feed]);
-    }
-  };
+  const broadcast = (msg: ServerMessage) => clients.broadcast((feed) => encode(msg, feed));
 
   const github = createGithubFeed(opts.github ?? null, {
     cwds: () => agentCwds(state),
@@ -404,6 +409,9 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         return void handleMessageCancel(messages, req, res).catch(fail);
     }
     if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
+    // The office's data is for its own page and local tools, never another site's page.
+    if (url.startsWith('/api/') && isCrossSiteRead(req))
+      return send(res, 403, { error: 'forbidden origin' });
     if (url === '/health') {
       return send(res, 200, { ok: true, name: 'claude-room', version: opts.version ?? 'dev' });
     }
@@ -435,11 +443,16 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (viewer === 'local' && url.startsWith('/api/hook-hello'))
       return handleHookHello(approve, req, res);
     if (viewer === 'local' && url === '/api/bootstrap') return handleBootstrap(approve, req, res);
-    if (opts.webDir && serveStatic(opts.webDir, url, res)) return;
+    if (
+      opts.webDir &&
+      serveStatic(opts.webDir, url, res, acceptEncoding(req.headers['accept-encoding']))
+    )
+      return;
     send(res, 404, { error: 'not found' });
   });
 
-  const wss = new WebSocketServer({ noServer: true });
+  // The page never sends anything on its feed: a tiny cap closes any socket that tries.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: WS_MAX_PAYLOAD });
   server.on('upgrade', (req, socket, head) => {
     const viewer = req.url?.startsWith('/ws') ? access.upgrade(req) : null;
     if (!viewer) {
@@ -450,9 +463,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     const feed: Feed =
       viewer === 'phone' ? 'phone' : req.headers.origin === undefined ? 'tool' : 'page';
     wss.handleUpgrade(req, socket, head, (ws) => {
-      clients.set(ws, feed);
-      ws.on('close', () => {
-        clients.delete(ws);
+      clients.add(ws, feed, () => {
         if (feed === 'page') github.pageClosed();
       });
       ws.send(encode({ type: 'hello', state, log, config, approvals: broker.list() }, feed));
@@ -482,9 +493,14 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         broker.closeAll();
         messages?.inbox.closeAll();
         github.close();
-        for (const c of clients.keys()) c.terminate();
+        clients.close();
         wss.close();
         server.close(() => resolve());
       }),
   };
+}
+
+/** The Accept-Encoding header as one string (Node gives a string, or rarely a list). */
+function acceptEncoding(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value.join(',') : value;
 }

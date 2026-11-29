@@ -14,8 +14,18 @@ export interface BubbleBox {
 /** A bubble never floats further than this above its head. */
 export const MAX_LIFT = 120;
 
-const overlaps = (a: BubbleBox, b: BubbleBox): boolean =>
-  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+/** Whether `a`, with its top moved to `top`, overlaps `b` (no copy: runs every frame). */
+const overlapsAt = (a: BubbleBox, top: number, b: BubbleBox): boolean =>
+  a.x < b.x + b.w && b.x < a.x + a.w && top < b.y + b.h && b.y < top + a.h;
+
+/** Same rectangles in the same order: the last lifts still hold. */
+export function sameBoxes(a: readonly BubbleBox[], b: readonly BubbleBox[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((p, i) => {
+    const q = b[i];
+    return q !== undefined && p.x === q.x && p.y === q.y && p.w === q.w && p.h === q.h;
+  });
+}
 
 /**
  * Lift per bubble (same order as the input). The lowest bubble keeps its place (ties: the
@@ -31,7 +41,7 @@ export function liftToAvoid(boxes: readonly BubbleBox[], gap = 4): number[] {
   for (const { b, i } of order) {
     let top = b.y;
     for (let tries = 0; tries <= placed.length; tries++) {
-      const hit = placed.find((p) => overlaps({ ...b, y: top }, p));
+      const hit = placed.find((p) => overlapsAt(b, top, p));
       if (!hit) break;
       top = hit.y - gap - b.h;
     }

@@ -66,7 +66,6 @@ test.describe('GitHub in the office, off (the default)', () => {
 });
 
 /** A made-up GitHub, injected straight into a server started here: no network, no gh. */
-const PORT = 4808;
 const CWD = mkdtempSync(join(tmpdir(), 'claude-room-gh-e2e-'));
 const DATA: GithubData = {
   prs: [
@@ -109,7 +108,8 @@ test.describe('GitHub in the office, on (fake data source)', () => {
   test.beforeAll(async () => {
     const source: GithubSource = { load: () => Promise.resolve(DATA) };
     server = await startServer({
-      port: PORT,
+      // Any free port: a fixed one collides with other offices running on this computer.
+      port: 0,
       webDir: resolve('dist/web'),
       github: { source, intervalMs: 60_000 },
     });
@@ -119,7 +119,7 @@ test.describe('GitHub in the office, on (fake data source)', () => {
   });
 
   test('CI lights, the mail tray, the cards and the desk card', async ({ page, request }) => {
-    const base = `http://localhost:${PORT}`;
+    const base = `http://localhost:${server?.port}`;
     const post = await request.post(`${base}/event`, {
       data: { session_id: 'gh-1', cwd: CWD, hook_event_name: 'SessionStart', source: 'startup' },
     });
@@ -170,7 +170,7 @@ test.describe('GitHub in the office, on (fake data source)', () => {
   });
 
   test('phones and other websites never get it', async ({ request }) => {
-    const base = `http://127.0.0.1:${PORT}`;
+    const base = `http://127.0.0.1:${server?.port}`;
     const own = await request.get(`${base}/api/github`);
     expect((await own.json()).state).toBe('ready');
     const other = await request.get(`${base}/api/github`, {

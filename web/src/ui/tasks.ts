@@ -2,6 +2,7 @@ import type { Agent } from '../../../src/shared/state';
 import { columnMoves, toColumns, type Column, type Todo } from '../../../src/shared/todos';
 import { COLUMNS } from '../scene/board';
 import { copyButton } from './copy';
+import { rebuildKeepingFocus } from './keep-focus';
 
 const TITLE: Record<Column, string> = { todo: 'To do', doing: 'Doing', done: 'Done' };
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -14,6 +15,14 @@ const el = (tag: string, cls: string, text?: string): HTMLElement => {
   return e;
 };
 
+function actionButton(text: string, focus: string, onClick: () => void): HTMLButtonElement {
+  const b = el('button', 'tasks-resume-btn', text) as HTMLButtonElement;
+  b.type = 'button';
+  b.dataset.focus = focus;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
 /** Sidebar "Tasks" panel: the selected (or latest) agent's todos as sticky notes. */
 export class TasksPanel {
   private ownerId: string | null = null;
@@ -21,11 +30,13 @@ export class TasksPanel {
 
   /** `resume`: the command to get back into this agent's session, or null (privacy, phone). */
   /** `onTalk`: opens this agent's conversation, or null where that is not allowed (privacy). */
+  /** `onDesk`: zooms into this agent's desk (the keyboard way to the desk card and monitor). */
   render(
     agent: Agent | null,
     selected: boolean,
     resume: string | null = null,
     onTalk: (() => void) | null = null,
+    onDesk: (() => void) | null = null,
   ): void {
     const box = $('tasks');
     box.hidden = agent === null;
@@ -35,7 +46,7 @@ export class TasksPanel {
       return;
     }
     const sameOwner = agent.id === this.ownerId;
-    const actions = `${resume ?? ''}|${onTalk !== null}`;
+    const actions = `${resume ?? ''}|${onTalk !== null}|${onDesk !== null}`;
     if (
       sameOwner &&
       agent.todos === this.todos &&
@@ -50,15 +61,23 @@ export class TasksPanel {
     box.dataset.selected = String(selected);
     const slot = $('tasks-resume');
     const buttons: HTMLElement[] = [];
+    if (onDesk) {
+      const desk = actionButton('Desk', 'desk', onDesk);
+      desk.title = 'Zoom into this agent’s desk: its screen, notes and latest steps';
+      buttons.push(desk);
+    }
     if (onTalk) {
-      const talk = el('button', 'tasks-resume-btn', 'Conversation');
-      (talk as HTMLButtonElement).type = 'button';
+      const talk = actionButton('Conversation', 'talk', onTalk);
       talk.title = 'What you asked and what it answered and ran, live';
-      talk.addEventListener('click', onTalk);
       buttons.push(talk);
     }
-    if (resume) buttons.push(copyButton('Copy resume command', resume, 'tasks-resume-btn'));
-    slot.replaceChildren(...buttons);
+    if (resume) {
+      const copy = copyButton('Copy resume command', resume, 'tasks-resume-btn');
+      copy.dataset.focus = 'copy';
+      buttons.push(copy);
+    }
+    // Picking another agent rebuilds the buttons: a focused one keeps focus.
+    rebuildKeepingFocus(slot, () => slot.replaceChildren(...buttons));
     $('tasks-who').textContent = agent.name;
     $('tasks-hint').textContent = selected
       ? 'Selected. Choose it again to clear.'

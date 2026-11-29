@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { isRaining, stepDrops, type Box, type Drop } from './weather';
+import { prefersReducedMotion as reducedMotion } from '../ui/motion';
 
 /** The two glass panes of the office window (measured on the background art). */
 const PANES: readonly Box[] = [
@@ -9,14 +10,6 @@ const PANES: readonly Box[] = [
 const DROPS_PER_PANE = 18;
 const DROP_LEN = 8;
 const CHECK_MS = 60_000;
-
-const reducedMotion = (): boolean => {
-  try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch {
-    return false;
-  }
-};
 
 /** Light rain on the window in some hours of the day (see isRaining). */
 export class Rain extends Container {

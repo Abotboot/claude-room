@@ -3,6 +3,7 @@ import { tokenizeLine } from './highlight';
 import type { ScreenLine } from './screen';
 import { typingSchedule, visibleAt, type TypingPlan } from './typing';
 import { focusStep, monitorKey, monitorScreen } from './view';
+import { prefersReducedMotion as reducedMotion } from '../ui/motion';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag);
@@ -25,9 +26,6 @@ function fillLine(row: HTMLElement, line: ScreenLine): void {
     ),
   );
 }
-
-const reducedMotion = (): boolean =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * "Monitor zoom": a retro-monitor dialog showing an agent's real code, typed out line by line.

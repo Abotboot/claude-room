@@ -9,10 +9,10 @@ import {
 import { formatUsd, PRICE_NOTE } from '../../../src/shared/pricing';
 import { focusStep, monitorKey } from '../monitor/view';
 import { loadHistory } from '../replay/history';
+import { chunkFailureText, loadChunk } from '../net/lazy';
 import { download } from './download';
 import { ACHIEVEMENTS, type Progress } from '../../../src/shared/achievements';
 import { reportCard, reportFileName } from './report';
-import { reportImage } from './reportImage';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag);
@@ -121,6 +121,8 @@ export class StatsPanel {
     private readonly costToday: () => number | null,
     private readonly achievements: () => Progress,
     private readonly isPrivate: () => boolean = () => false,
+    /** Shows a short message to the person (a toast). */
+    private readonly notify: (text: string) => void = () => {},
   ) {
     button.addEventListener('click', () => (this.root ? this.close() : void this.open()));
   }
@@ -203,9 +205,15 @@ export class StatsPanel {
     b.addEventListener('click', () => {
       const day = new Date();
       b.disabled = true;
-      reportImage(reportCard(stats, cost, day, this.isPrivate()))
+      // The image painter loads on the first save.
+      loadChunk(() => import('./reportImage'))
+        .then((m) => m.reportImage(reportCard(stats, cost, day, this.isPrivate())))
         .then((blob) => download(blob, reportFileName(day)))
-        .catch(() => (b.title = 'Could not save the image'))
+        .catch((err: unknown) => {
+          const text = chunkFailureText(err, 'save the image', 'Could not save the image');
+          b.title = text;
+          this.notify(text);
+        })
         .finally(() => (b.disabled = false));
     });
     return b;

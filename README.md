@@ -550,12 +550,18 @@ silently if the office is gone, so nothing breaks in the meantime.
 
 ## FAQ and troubleshooting
 
-**Start with the doctor.** It checks your Node version, the hook script, the hooks in your
-settings and whether the server answers:
+**Start with the doctor.** It checks your Node version, your settings files, the hook script,
+the hooks, the port (and whether the hooks send to the same one), each opt-in (approve,
+messages, GitHub) and whether the office answers. Every problem line ends with `→` and the
+exact command or step that fixes it:
 
 ```bash
 npx claude-room doctor
 ```
+
+**The page says offline.** Leave it open: it reconnects by itself (within 5 seconds of the
+office coming back, at once when you switch back to the tab) and shows the room again without
+a reload. The hooks never wait for the office: with it stopped they exit at once, silently.
 
 **The office is empty.** Hooks are read when a Claude Code session starts, so restart the
 sessions that were already running. Then run `npx claude-room doctor`.
@@ -596,6 +602,12 @@ pnpm screenshots              # refresh docs/screenshots (needs pnpm build first
 - `src/server`: the local HTTP + WebSocket server, event store and transcript reader.
 - `src/cli`: the `claude-room` command, the hook emitter and the safe settings merge.
 - `web/src`: the PixiJS office, sidebar, monitor zoom, replay and stats.
+
+Long-run check (not run in CI): `pnpm build && node scripts/soak.mjs` runs a throwaway office
+on port 4807 for 20 minutes, feeds it a steady stream of made-up sessions, tools and helpers,
+and prints the server's memory and the page's JS heap, DOM nodes, listeners and stage size
+every minute, then whether each one levelled off. Options: --minutes, --port, --dir and
+--sample-ms.
 
 `pnpm screenshots` starts its own server on port 4801 with temporary `CLAUDE_ROOM_HOME` and
 `CLAUDE_CONFIG_DIR` folders and drives the `?demo` office, so it never touches your real
