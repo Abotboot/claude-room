@@ -8,6 +8,7 @@ import {
   doctor,
   ensureEmitter,
   ensurePermissionHook,
+  approveOn,
   install,
   setApproveFromScreen,
   setMessages,
@@ -190,8 +191,11 @@ describe('cli commands', () => {
     await install(flags());
     expect(await setApproveFromScreen(flags({ yes: false }), true)).toBe(false);
     expect(hasApproveHook(read())).toBe(false);
+    expect(approveOn()).toBe(false);
     expect(await setApproveFromScreen(flags(), true)).toBe(true);
     expect(hasApproveHook(read())).toBe(true);
+    // The settings panel's Opt-ins status reads the same settings.
+    expect(approveOn()).toBe(true);
     expect(existsSync(join(home, '.claude-room', 'permission.mjs'))).toBe(true);
     expect(logs.join('\n')).toMatch(/Allow \/ Deny/);
     expect(await setApproveFromScreen(flags(), true)).toBe(true);
