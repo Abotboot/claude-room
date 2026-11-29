@@ -1,10 +1,12 @@
 /**
- * Which shirt colour each project wears. A project first tries the colour its name hashes to
- * (so a project keeps the colour it has always had when nobody else wants it); when another
- * project already wears that colour, it takes the next free one in the list. Only once every
- * colour is taken do two projects share one. Pure apart from the remembered choices.
+ * Which shirt colour each project wears. The painted Classic office keeps its old rule: the
+ * colour a project's name hashes to. A drawn world spreads the projects in the office over its
+ * colours: projects are taken in name order, each first trying its hashed colour and otherwise
+ * the next free one, so the result never depends on which view or event asked first. Only once
+ * every colour is taken do two projects share one. Projects not in the office (an old log line)
+ * wear their hashed colour. Pure apart from the remembered choices.
  */
-import { hash, SHIRTS } from './palette';
+import { hash, pickBy, SHIRTS } from './palette';
 
 /** project → index into the shirt list. */
 export type Taken = ReadonlyMap<string, number>;
@@ -31,20 +33,47 @@ export function pickShirt(
   return { index, taken: new Map([...taken, [project, index]]) };
 }
 
+/** Sorted, without repeats: the same projects always give the same list. */
+const normalise = (projects: Iterable<string>): readonly string[] => [...new Set(projects)].sort();
+
+/** Every project's colour index, worked out in name order (so call order never matters). */
+export function assignShirts(count: number, projects: Iterable<string>): Taken {
+  return normalise(projects).reduce<Taken>(
+    (taken, p) => pickShirt(count, taken, p).taken,
+    new Map(),
+  );
+}
+
 /** One list of shirt colours and the projects wearing them, shared by the room and the log. */
 export class ShirtPicker {
   private shirts: readonly number[] = SHIRTS;
+  private spread = false;
+  private projects: readonly string[] = [];
   private taken: Taken = new Map();
 
-  /** A new list (a world switch): every project picks again, in the order they are asked for. */
-  setShirts(shirts: readonly number[]): void {
+  /**
+   * A new list (a world switch). `spread`: give the office's projects different colours while
+   * there are enough (drawn worlds); otherwise every project wears its hashed colour (Classic).
+   */
+  setShirts(shirts: readonly number[], spread = false): void {
     this.shirts = shirts.length > 0 ? shirts : SHIRTS;
-    this.taken = new Map();
+    this.spread = spread;
+    this.taken = assignShirts(this.shirts.length, this.projects);
+  }
+
+  /** The projects in the office now. True when that changed anyone's colour. */
+  setProjects(projects: Iterable<string>): boolean {
+    const next = normalise(projects);
+    if (next.length === this.projects.length && next.every((p, i) => p === this.projects[i]))
+      return false;
+    this.projects = next;
+    this.taken = assignShirts(this.shirts.length, next);
+    return this.spread;
   }
 
   shirtFor(project: string): number {
-    const picked = pickShirt(this.shirts.length, this.taken, project);
-    this.taken = picked.taken;
-    return this.shirts[picked.index] ?? (SHIRTS[0] as number);
+    if (!this.spread) return pickBy(this.shirts, project);
+    const index = this.taken.get(project) ?? hash(project) % this.shirts.length;
+    return this.shirts[index] ?? (SHIRTS[0] as number);
   }
 }

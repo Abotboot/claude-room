@@ -179,12 +179,18 @@ async function boot(): Promise<void> {
   // Replay shows the past: idle breaks, desk clutter and rare moments follow the real clock,
   // so they pause while replaying.
   let inReplay = false;
+  // A drawn world with its own view draws its own weather: no Classic rain or window visitors.
+  let windowClassic = true;
+  // The world's extras animation (set once the worlds are mounted below).
+  let worldFx: { setEnabled(on: boolean): void } | null = null;
   const applyExtras = () => {
     director.fx.setEnabled(fxOn && !focus);
     director.setWander(!focus && !inReplay);
     director.fx.setLive(!inReplay);
-    rain.setEnabled(!focus);
+    rain.setEnabled(!focus && windowClassic);
     visitors.setEnabled(!focus);
+    visitors.setOutdoor(windowClassic);
+    worldFx?.setEnabled(!focus);
   };
   bindFxToggle((on) => {
     fxOn = on;
@@ -223,12 +229,17 @@ async function boot(): Promise<void> {
     github: github?.props ?? null,
     overlay: view.overlay,
     phone: phone.phone,
-    changed: (classic) => {
+    changed: (classic, window) => {
+      windowClassic = window;
+      applyExtras();
       mounted?.setLayers(classic ? sceneLayers : []);
       portrait?.setFramed(classic && hasEmployeeFrame(sceneLayers));
       if (latest) rooms.show(latest);
     },
   });
+  windowClassic = worlds.classicWindow();
+  worldFx = worlds.fx;
+  applyExtras();
   let approvals: readonly PendingApproval[] = [];
   let cardApproval: string | null = null;
   // Set once privacy and replay exist below; until then nothing is hidden.
@@ -392,6 +403,8 @@ async function boot(): Promise<void> {
     if (!s) return;
     const v = forShow(s);
     latest = v;
+    // Shirt colours are spread over every project in the office, whichever room is shown.
+    director.setProjects(Object.values(v.agents).map((a) => a.project));
     setOfficeEmpty(Object.keys(v.agents).length === 0);
     rooms.show(v);
     renderDesk();
