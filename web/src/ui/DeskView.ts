@@ -30,6 +30,8 @@ export class DeskView {
     host: HTMLElement,
     private readonly onClose: () => void,
     private readonly onMonitor: (agentId: string) => void,
+    /** Opens an agent's conversation; null where that is not allowed. */
+    private readonly onTalk: () => ((agentId: string) => void) | null = () => null,
   ) {
     this.box = el('aside', 'desk-view');
     this.box.setAttribute('role', 'dialog');
@@ -43,7 +45,7 @@ export class DeskView {
   }
 
   show(card: DeskCard): void {
-    const key = JSON.stringify(card);
+    const key = `${this.onTalk() !== null}|${JSON.stringify(card)}`;
     if (this.open && key === this.shownKey) return;
     this.shownKey = key;
     const wasOpen = this.open;
@@ -82,6 +84,13 @@ export class DeskView {
       full.addEventListener('click', () => this.onMonitor(id));
       const row = el('div', 'desk-actions');
       row.append(full);
+      const talk = this.onTalk();
+      if (talk) {
+        const b = el('button', 'desk-full', 'Conversation');
+        (b as HTMLButtonElement).type = 'button';
+        b.addEventListener('click', () => talk(id));
+        row.append(b);
+      }
       if (card.resume) row.append(copyButton('Copy resume command', card.resume, 'desk-full'));
       parts.push(row);
     }

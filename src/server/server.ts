@@ -36,6 +36,10 @@ import { privateState } from '../shared/privacy';
 import { MONTH_MS, topProject } from '../shared/employee';
 import { serveStatic } from './static';
 import { createTranscriptTailer, type TranscriptTailer } from './transcript-tailer';
+import { createConversationReader } from './conversation-reader';
+
+/** Claude Code session ids: letters, digits, dashes and underscores. */
+const SESSION_ID = /^[A-Za-z0-9_-]{1,100}$/;
 import type { EventStore } from './store/types';
 
 export const DEFAULT_PORT = 4777;
@@ -129,6 +133,20 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (!q.ok) return send(res, 400, { error: q.error });
     const { events, truncated } = store.range(q.from, q.to, q.limit);
     send(res, 200, { from: q.from, to: q.to, events, truncated });
+  };
+
+  const conversations = opts.transcripts ? createConversationReader(opts.transcripts.root) : null;
+  /** An agent's conversation from its transcript (this computer only, never phones). */
+  const handleConversation = async (url: URL, res: ServerResponse) => {
+    if (!tailer || !conversations) return send(res, 503, { error: 'transcripts are off' });
+    const session = url.searchParams.get('session') ?? '';
+    if (!SESSION_ID.test(session)) return send(res, 400, { error: 'bad session' });
+    const sinceRaw = url.searchParams.get('since');
+    const since = sinceRaw !== null && /^\d{1,15}$/.test(sinceRaw) ? Number(sinceRaw) : null;
+    const path = tailer.pathFor(session);
+    const reply = path ? await conversations.read(path, since) : null;
+    if (!reply) return send(res, 404, { error: 'no conversation for this session' });
+    send(res, 200, reply);
   };
 
   /** Employee of the month: counted in the store, so a busy month is never cut short. */
@@ -289,6 +307,11 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       } catch {
         return send(res, 500, { error: 'internal error' });
       }
+    }
+    if (viewer === 'local' && url.startsWith('/api/conversation?')) {
+      return void handleConversation(new URL(url, 'http://localhost'), res).catch(() =>
+        send(res, 500, { error: 'internal error' }),
+      );
     }
     if (url === '/api/employee') {
       try {

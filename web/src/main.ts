@@ -61,6 +61,7 @@ import { Sidebar } from './ui/sidebar';
 import { Selection, taskAgent, wallAgent } from './ui/selection';
 import { bindSoundControls } from './ui/soundControls';
 import { TasksPanel } from './ui/tasks';
+import { ConversationPanel } from './ui/ConversationPanel';
 import { EmployeePortrait } from './scene/EmployeePortrait';
 import { bindThemeButtons } from './ui/theme';
 import { parseViewMode } from './ui/viewMode';
@@ -168,7 +169,11 @@ async function boot(): Promise<void> {
   let latest: RoomState | null = null;
   // The tasks panel and whiteboard follow the room on screen (no guests from other rooms).
   let roomState: RoomState | null = null;
-  const monitor = new MonitorModal(() => privacy);
+  // The talkFor closure is defined further down; it only runs on a click.
+  const monitor = new MonitorModal(
+    () => privacy,
+    (agent) => talkFor(agent.id),
+  );
   const selection = new Selection();
   const select = (id: string) => selection.toggle(id);
   const pick = (id: string) => {
@@ -253,6 +258,18 @@ async function boot(): Promise<void> {
   // Phones have no event history; achievements live on this computer's browser.
   const achievements = phone.phone ? null : new AchievementTracker((text) => toasts.note(text));
   const tasks = new TasksPanel();
+  // An agent's conversation, live from its transcript: this computer only, never in privacy mode.
+  const talk =
+    view.overlay || view.kiosk || phone.phone || params.has('demo')
+      ? null
+      : new ConversationPanel(document.body);
+  const talkFor = (id: string): (() => void) | null => {
+    if (!talk || privacy || phone.forcePrivacy) return null;
+    return () => {
+      const a = latest?.agents[id];
+      if (a) talk.open(a.sessionId, a.name, a.parentId !== null);
+    };
+  };
   const showTasks = () => {
     if (!latest || !roomState) return;
     if (selection.id && !(selection.id in latest.agents)) selection.set(null);
@@ -261,7 +278,12 @@ async function boot(): Promise<void> {
     whiteboard.show(wall?.id ?? null, wall?.todos ?? []);
     const resume =
       owner && !privacy && !phone.forcePrivacy ? resumeCommand(owner.cwd, owner.sessionId) : null;
-    tasks.render(owner, owner !== null && owner.id === selection.id, resume);
+    tasks.render(
+      owner,
+      owner !== null && owner.id === selection.id,
+      resume,
+      owner ? talkFor(owner.id) : null,
+    );
   };
   // Clicking the wall whiteboard picks its owner and brings the Tasks panel into view.
   whiteboard.onOpen = (ownerId) => {
@@ -379,6 +401,7 @@ async function boot(): Promise<void> {
     host.closest('.stage') ?? document.body,
     () => zoomDesk(null),
     (id) => pick(id),
+    () => (talk && !privacy && !phone.forcePrivacy ? (id) => talkFor(id)?.() : null),
   );
   function renderDesk(): void {
     if (focusDesk === null || !latest) return;
@@ -405,6 +428,8 @@ async function boot(): Promise<void> {
   sound = new SoundBoard(prefs);
   bindPrivacyToggle((on) => {
     privacy = on;
+    if (on) talk?.close();
+    showTasks();
     monitor.refresh();
     showState(shownState);
     sidebar.setLog(viewLog(shownLog));

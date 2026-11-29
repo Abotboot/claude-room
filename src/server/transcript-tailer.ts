@@ -37,6 +37,8 @@ export interface TranscriptTailer {
   notify(sessionId: string, transcriptPath: string): void;
   /** Run all pending reads now and wait for them (tests, shutdown). */
   flush(): Promise<void>;
+  /** The transcript a hook last named for this session (unchecked: resolve it safely). */
+  pathFor(sessionId: string): string | null;
   /** Bytes consumed so far for a path (0 when unknown). */
   offsetOf(transcriptPath: string): number;
   close(): void;
@@ -65,7 +67,7 @@ const inside = (root: string, p: string): boolean => {
 };
 
 /** Resolves to a safe real path, or null for anything outside the root. */
-async function safePath(root: string, candidate: string): Promise<string | null> {
+export async function safeTranscriptPath(root: string, candidate: string): Promise<string | null> {
   if (!candidate || !isAbsolute(candidate) || !candidate.endsWith('.jsonl')) return null;
   if (!inside(resolve(root), resolve(candidate))) return null;
   try {
@@ -131,6 +133,8 @@ export function createTranscriptTailer(opts: TranscriptTailerOptions): Transcrip
   const files = new Map<string, FileState>();
   const pending = new Map<string, { sessionId: string; timer: NodeJS.Timeout | null }>();
   const running = new Map<string, Promise<void>>();
+  /** Latest transcript path per session, oldest first (bounded like the files). */
+  const sessions = new Map<string, string>();
   let closed = false;
 
   function remember(key: string, s: FileState) {
@@ -144,7 +148,7 @@ export function createTranscriptTailer(opts: TranscriptTailerOptions): Transcrip
   }
 
   async function readFile(key: string, sessionId: string): Promise<void> {
-    const real = await safePath(opts.root, key);
+    const real = await safeTranscriptPath(opts.root, key);
     if (!real || closed) return;
     const size = (await stat(real)).size;
     const known = files.get(key);
@@ -183,6 +187,13 @@ export function createTranscriptTailer(opts: TranscriptTailerOptions): Transcrip
     notify(sessionId, transcriptPath) {
       if (closed || typeof transcriptPath !== 'string' || !isAbsolute(transcriptPath)) return;
       const key = resolve(transcriptPath);
+      sessions.delete(sessionId);
+      sessions.set(sessionId, key);
+      while (sessions.size > maxFiles) {
+        const oldest = sessions.keys().next().value;
+        if (oldest === undefined) break;
+        sessions.delete(oldest);
+      }
       const existing = pending.get(key);
       if (existing) {
         pending.set(key, { ...existing, sessionId });
@@ -196,6 +207,7 @@ export function createTranscriptTailer(opts: TranscriptTailerOptions): Transcrip
       for (const key of [...pending.keys()]) run(key);
       await Promise.all([...running.values()]);
     },
+    pathFor: (sessionId) => sessions.get(sessionId) ?? null,
     offsetOf: (transcriptPath) => files.get(resolve(transcriptPath))?.offset ?? 0,
     close() {
       closed = true;
