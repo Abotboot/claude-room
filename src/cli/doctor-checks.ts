@@ -55,6 +55,15 @@ export interface DoctorFacts {
   readonly server: 'office' | 'other' | 'nothing';
   /** server.json, when an opt-in hook needs it and the office runs. */
   readonly serverInfo: { readonly port: number; readonly alive: boolean } | null;
+  /** The office starts by itself, and the private app copy it (and the login item) runs. */
+  readonly autostart: {
+    readonly on: boolean;
+    /** version.txt of the app copy; null when the copy (or its office.mjs) is missing. */
+    readonly appVersion: string | null;
+    readonly loginItem: boolean;
+    /** This Claude Room's version, which the copy should match. */
+    readonly version: string;
+  };
   /** The macOS login item; 'node-missing' when the Node.js it runs is gone. */
   readonly loginItem?: 'off' | 'on' | 'node-missing';
 }
@@ -214,6 +223,29 @@ function githubChecks(f: DoctorFacts): Check[] {
   ];
 }
 
+function autostartChecks(f: DoctorFacts): Check[] {
+  const a = f.autostart;
+  const copy = a.appVersion === null ? 'missing' : a.appVersion === a.version ? 'fine' : 'old';
+  const problem = `the copy of the office is ${copy}`;
+  if (!a.on) {
+    const off = ok('Office starts by itself: off', 'Turn on: npx claude-room install --autostart');
+    // Start at login runs the same copy, so it needs it even with autostart off.
+    if (!a.loginItem || copy === 'fine') return [off];
+    return [
+      off,
+      fail(`Start at login: ${problem}`, 'Run: npx claude-room install --start-at-login'),
+    ];
+  }
+  return [
+    copy === 'fine'
+      ? ok('Office starts by itself: on', 'Turn off: npx claude-room install --no-autostart')
+      : fail(
+          `Office starts by itself: on, but ${problem}`,
+          'Run: npx claude-room install --autostart',
+        ),
+  ];
+}
+
 /** Only a broken login item is worth a line: launchd fails at login and says nothing. */
 function loginItemChecks(f: DoctorFacts): Check[] {
   if (f.loginItem !== 'node-missing') return [];
@@ -235,6 +267,7 @@ export function doctorChecks(f: DoctorFacts): Check[] {
     ...approveChecks(f),
     ...messageChecks(f),
     ...githubChecks(f),
+    ...autostartChecks(f),
     ...loginItemChecks(f),
   ];
 }

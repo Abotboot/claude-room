@@ -6,6 +6,7 @@ export type OptInsSource = 'live' | 'demo';
 const DEMO_NOTE = 'The demo has no office to ask. Each one is turned on from the terminal:';
 const FAILED_NOTE = 'Could not ask the office. Run npx claude-room doctor to check each one.';
 const LIVE_NOTE = 'Turned on or off from the terminal (it asks first and makes a backup):';
+const BACKGROUND_NOTE = 'Running in the background.';
 
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -43,8 +44,8 @@ async function fetchOptIns(): Promise<OptIns | null> {
 }
 
 /**
- * The Opt-ins part of the settings panel: approve, messages and GitHub, each On or Off with the
- * command that changes it. Read-only by design: the page can never turn one on.
+ * The Opt-ins part of the settings panel: approve, messages, GitHub and autostart, each On or
+ * Off with the command that changes it. Read-only by design: the page can never turn one on.
  */
 export class OptInsSection {
   constructor(
@@ -64,6 +65,10 @@ export class OptInsSection {
   private draw(status: OptIns | null, note: string): void {
     const list = el('ul', 'optins');
     list.append(...optInRows(status).map(rowFor));
-    this.box.replaceChildren(el('p', 'settings-hint', note), list);
+    const head = el('p', 'settings-hint', note);
+    if (status?.background !== true) return this.box.replaceChildren(head, list);
+    // Started by the hook or at login: say so, since no terminal shows it.
+    const background = el('p', 'settings-hint optins-background', BACKGROUND_NOTE);
+    this.box.replaceChildren(background, head, list);
   }
 }

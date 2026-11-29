@@ -66,11 +66,14 @@ test('one settings panel holds the rarely used switches and shows the opt-ins', 
   await page.locator('#settings-toggle').click();
   const panel = page.locator('#settings');
   await expect(panel.locator('[data-theme="auto"]')).toBeVisible();
-  // The e2e office runs with messages on, and approve and GitHub off.
+  // The e2e office runs with messages on, and approve, GitHub and autostart off.
   const state = (key: string) => panel.locator(`[data-optin="${key}"] .optin-state`);
   await expect(state('messages')).toHaveText('On');
   await expect(state('approve')).toHaveText('Off');
   await expect(state('github')).toHaveText('Off');
+  await expect(state('autostart')).toHaveText('Off');
+  // Started from a terminal, not in the background.
+  await expect(panel.locator('.optins-background')).toHaveCount(0);
   await expect(panel.locator('[data-optin="github"] .optin-cmd')).toHaveText(
     'npx claude-room install --github',
   );

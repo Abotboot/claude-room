@@ -128,7 +128,18 @@ export interface RoomServerOptions {
    * hook can be added while the office runs). Off when omitted.
    */
   approveOn?: () => boolean;
+  /** Whether the office starts by itself, asked on every GET /api/opt-ins. Off when omitted. */
+  autostartOn?: () => boolean;
 }
+
+/** Asks a status check; a missing one or one that throws counts as off. */
+const askSafely = (check: (() => boolean) | undefined): boolean => {
+  try {
+    return check?.() ?? false;
+  } catch {
+    return false;
+  }
+};
 
 export interface RoomServer {
   readonly port: number;
@@ -234,16 +245,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
 
   /** Status only, for the settings panel: the page can never turn an opt-in on or off. */
   const handleOptIns = (res: ServerResponse) => {
-    let approveOn = false;
-    try {
-      approveOn = opts.approveOn?.() ?? false;
-    } catch {
-      // An unreadable settings file means the hook cannot run either: report it as off.
-    }
     const status: OptIns = {
-      approve: approveOn,
+      // An unreadable settings file means the hook cannot run either: report it as off.
+      approve: askSafely(opts.approveOn),
       messages: messages !== null,
       github: opts.github != null,
+      autostart: askSafely(opts.autostartOn),
+      background: opts.background === true,
     };
     send(res, 200, status);
   };

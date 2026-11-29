@@ -304,6 +304,7 @@ export async function start(f: Flags, version: string, opts: StartOptions = {}):
       hookSecret,
       // Read again on every request: the hook can be installed while the office runs.
       approveOn,
+      autostartOn: () => autostartOn(),
       // The hook copy is refreshed at every start, like the emitter, so it never runs old code.
       messages: messagesOn() && refreshMessageHook() ? { logFile: messageLogPath() } : null,
       // Opt-in, off by default: the only network calls besides your browser to localhost.

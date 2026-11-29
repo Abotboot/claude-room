@@ -438,6 +438,19 @@ npx claude-room status                       # is the office running, and how
 npx claude-room stop                         # stop the background office
 ```
 
+The first time each day the office starts this way, macOS shows a notification: "Claude Room
+is running at http://localhost:4777". Open that address to see it. The settings panel says
+"Running in the background." for an office started this way, and lists "Office starts by
+itself" with the command that turns it on or off. `npx claude-room doctor` says whether it is
+on, and tells you to run `npx claude-room install --autostart` when the private copy is missing
+or older than Claude Room.
+
+It never starts an office for a test or a throwaway office: it stays off when
+`CLAUDE_ROOM_HOME` or `CLAUDE_CONFIG_DIR` points somewhere else, or when
+`CLAUDE_ROOM_NO_AUTOSTART=1` is set. To turn it off for good, run
+`npx claude-room install --no-autostart` (and `--no-start-at-login` if you turned that on).
+`npx claude-room uninstall` removes the copy, the login item and the setting.
+
 Start at login runs the Node.js you used to turn it on. If you remove or upgrade that Node.js
 (for example with nvm or Homebrew), the office cannot start at login. `status` and `doctor` say
 so: run `npx claude-room install --start-at-login` again to fix it. Turning start at login off
@@ -735,6 +748,10 @@ The office runs, the hooks are installed, but the room stays empty.
   by itself once the office is back.
 - **The session is older than the office.** Agents walk in at their next step. Send the session
   a new prompt, or restart it.
+- **The office was not running when the session started.** Without autostart, events sent while
+  the office is closed are dropped. Turn it on with `npx claude-room install --autostart`, so
+  the next session starts the office by itself. `npx claude-room status` shows whether it runs.
+  Already on? Run `npx claude-room doctor`: the private copy of the office may be missing.
 
 ### Messages not listening
 

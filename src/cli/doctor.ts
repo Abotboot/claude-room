@@ -1,6 +1,7 @@
 /** `claude-room doctor`: gathers the facts, then prints each check with its fix. */
 import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import pkg from '../../package.json';
 import { isAlive } from './hook-client';
 import { parseServerInfo } from '../server/hook-auth';
 import { doctorChecks, type Check, type DoctorFacts, type SettingsFacts } from './doctor-checks';
@@ -21,11 +22,13 @@ import {
   globalSettingsPath,
   messageHookPath,
   messageLogPath,
+  appDir,
   permissionHookPath,
   projectSettingsPath,
   serverInfoPath,
 } from './paths';
-import { loginItemState } from './login-item';
+import { loginItemOn, loginItemState } from './login-item';
+import { autostartOn } from './autostart-cmd';
 import { pluginEnabled } from './plugin';
 import { portStatus } from './probe';
 import { readSettings } from './settings-file';
@@ -118,7 +121,23 @@ export async function gatherFacts(port: number, hookPortEnv?: string): Promise<D
     server: await portStatus(port),
     serverInfo: readServerInfoFile(),
     loginItem: loginItemState(),
+    autostart: {
+      on: autostartOn(),
+      appVersion: appVersion(),
+      loginItem: loginItemOn(),
+      version: pkg.version,
+    },
   };
+}
+
+/** The app copy's version.txt; null when the copy or its office.mjs is missing. */
+function appVersion(): string | null {
+  try {
+    if (!existsSync(join(appDir(), 'office.mjs'))) return null;
+    return readFileSync(join(appDir(), 'version.txt'), 'utf8').trim();
+  } catch {
+    return null;
+  }
 }
 
 /** github.json says "off" in so many words (the --no-github file), as opposed to broken. */

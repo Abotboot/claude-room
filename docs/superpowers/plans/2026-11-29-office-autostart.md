@@ -156,11 +156,11 @@
   - `notifyOncePerDay(opts: { file: string; today: string; port: number; platform: NodeJS.Platform; run: (cmd: string, args: string[]) => void }): boolean`. On darwin, when the file does not hold `today`, it runs `osascript -e 'display notification "Claude Room is running at http://localhost:<port>" with title "Claude Room"'`, writes `today` and returns true. Otherwise it returns false. It never throws. `office.ts` calls it after the server listens.
   - `OptIns` gains `autostart: boolean` and `background: boolean`. `OPT_IN_KEYS` gains `'autostart'` (name `Office starts by itself`, flag `autostart`, after text `Takes effect with your next Claude Code session.`). `OptInsSection` shows `Running in the background.` when `background` is true.
   - `DoctorFacts.autostart: { on: boolean; appVersion: string | null; loginItem: boolean }`. The `doctorChecks` line is ok when it is off, or when it is on and the app copy matches the version. It fails with the fix `npx claude-room install --autostart` when it is on and the copy is missing or old.
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - It notifies once, then not again the same day, then again the next day. It does nothing on linux. A throwing `run` returns false.
   - `optInRows` has 4 rows, and the autostart row's command flips correctly.
   - There are doctor checks for each of: off, on with the copy fine, and on with the copy missing.
-- [ ] **Step 2: Run** `pnpm exec vitest run tests/notify-once.test.ts tests/opt-ins.test.ts tests/doctor.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** as specified in Interfaces. In the README, add an "The office starts by itself" section: what it does, the question at install, the four flags, `status` and `stop`, start at login (macOS only), and how to turn it off. Also update the Troubleshooting entry "nobody walks in".
-- [ ] **Step 4: Run all checks:** `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm exec playwright test`. Expected: all pass, with coverage at least 80%.
-- [ ] **Step 5: Commit** with `feat: a daily notice, status in settings and doctor, and docs for autostart`.
+- [x] **Step 2: Run** `pnpm exec vitest run tests/notify-once.test.ts tests/opt-ins.test.ts tests/doctor.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** as specified in Interfaces. In the README, add an "The office starts by itself" section: what it does, the question at install, the four flags, `status` and `stop`, start at login (macOS only), and how to turn it off. Also update the Troubleshooting entry "nobody walks in".
+- [x] **Step 4: Run all checks:** `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm exec playwright test`. Expected: all pass, with coverage at least 80%.
+- [x] **Step 5: Commit** with `feat: a daily notice, status in settings and doctor, and docs for autostart`.

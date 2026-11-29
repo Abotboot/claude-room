@@ -4,12 +4,28 @@
  * Usage: node office.mjs [--port <n>]. No questions, no hook setup, no browser.
  * The flag rules live in args.ts (unit-tested); this file only starts the office.
  */
+import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
 import pkg from '../../package.json';
 import { officeFlags } from './args';
+import { usesDefaultFolders } from './autostart';
 import { start } from './commands';
+import { notifyOncePerDay, todayStamp } from './notify-once';
+import { notifiedPath } from './paths';
 
 async function main(): Promise<void> {
-  await start(officeFlags(process.argv.slice(2), process.env), pkg.version, { background: true });
+  const flags = officeFlags(process.argv.slice(2), process.env);
+  await start(flags, pkg.version, { background: true });
+  // Once a day, say where the office is; no browser tab opens on its own. A throwaway office
+  // (tests, a temp CLAUDE_ROOM_HOME) never shows one.
+  if (!usesDefaultFolders(process.env, homedir())) return;
+  notifyOncePerDay({
+    file: notifiedPath(),
+    today: todayStamp(),
+    port: flags.port,
+    platform: process.platform,
+    run: (cmd, args) => void execFileSync(cmd, args, { stdio: 'ignore', timeout: 5_000 }),
+  });
 }
 
 main().catch((err: Error) => {

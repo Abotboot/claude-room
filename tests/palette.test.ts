@@ -138,6 +138,8 @@ describe('paletteCommands', () => {
     ]);
     expect(new Set(cmds.map((x) => x.key)).size).toBe(cmds.length);
     expect(cmds[0]?.action).toEqual({ kind: 'monitor', id: 'a1' });
+    // The opt-ins, autostart among them, live in settings.
+    expect(rankCommands(cmds, 'autostart')[0]?.label).toBe('Open settings');
     expect(cmds.find((x) => x.label === 'Lighting: Auto')?.hint).toBe('Now on');
     expect(cmds.find((x) => x.label === 'Lighting: Night')?.hint).toBe('');
     expect(cmds.find((x) => x.label === 'Office world: Snowy cabin')?.action).toEqual({

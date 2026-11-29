@@ -1,6 +1,7 @@
 /**
- * Which opt-in features this office has on: approve from the screen, messages from the screen
- * and GitHub in the office. The server answers GET /api/opt-ins (this computer only); the
+ * Which opt-in features this office has on: approve from the screen, messages from the screen,
+ * GitHub in the office and the office starting by itself. It also says whether this office was
+ * started in the background (by the hook or at login). The server answers GET /api/opt-ins (this computer only); the
  * settings panel shows each one with the command that turns it on or off. Status only: the
  * page can never change an opt-in, only the CLI can (it asks first and makes a backup).
  */
@@ -10,21 +11,26 @@ export const OptInsSchema = z.object({
   approve: z.boolean(),
   messages: z.boolean(),
   github: z.boolean(),
+  autostart: z.boolean(),
+  /** Not an opt-in: this office was started by the hook or a login item. */
+  background: z.boolean(),
 });
 export type OptIns = z.infer<typeof OptInsSchema>;
-export type OptInKey = keyof OptIns;
+export type OptInKey = Exclude<keyof OptIns, 'background'>;
 
-export const OPT_IN_KEYS: readonly OptInKey[] = ['approve', 'messages', 'github'];
+export const OPT_IN_KEYS: readonly OptInKey[] = ['approve', 'messages', 'github', 'autostart'];
 
 const NAME: Record<OptInKey, string> = {
   approve: 'Approve from the screen',
   messages: 'Messages from the screen',
   github: 'GitHub in the office',
+  autostart: 'Office starts by itself',
 };
 const FLAG: Record<OptInKey, string> = {
   approve: 'approve-from-screen',
   messages: 'messages-from-screen',
   github: 'github',
+  autostart: 'autostart',
 };
 /** What turning it on or off needs besides the command. */
 const AFTER: Record<OptInKey, string> = {
@@ -34,6 +40,7 @@ const AFTER: Record<OptInKey, string> = {
     'npx claude-room doctor there.',
   messages: 'Then restart Claude Room and your Claude Code sessions.',
   github: 'Then restart Claude Room.',
+  autostart: 'Takes effect with your next Claude Code session.',
 };
 
 export interface OptInRow {
