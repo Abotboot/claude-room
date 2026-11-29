@@ -182,7 +182,10 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   const handleEmployee = (res: ServerResponse) => {
     if (!store) return send(res, 503, { error: 'event store disabled' });
     const t = now();
-    send(res, 200, { project: topProject(store.toolCounts(t - MONTH_MS, t)) });
+    const counts = store.toolCounts(t - MONTH_MS, t);
+    const project = topProject(counts);
+    // The tool count is the "why" on the portrait's card.
+    send(res, 200, { project, tools: project ? (counts[project] ?? 0) : 0 });
   };
 
   const encode = (msg: ServerMessage, feed: Feed) =>

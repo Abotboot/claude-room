@@ -65,7 +65,10 @@ import { bindSoundControls } from './ui/soundControls';
 import { TasksPanel } from './ui/tasks';
 import { ConversationPanel } from './ui/ConversationPanel';
 import { EmployeePortrait } from './scene/EmployeePortrait';
-import { bindThemeButtons } from './ui/theme';
+import { bindThemeButtons, loadChoice } from './ui/theme';
+import { mountItems, windowView, type MountedItems } from './ui/mountItems';
+import { formatUsd } from '../../src/shared/pricing';
+import type { Theme } from './scene/office-look';
 import { parseViewMode } from './ui/viewMode';
 
 const LOG_KEEP = 200;
@@ -117,6 +120,7 @@ async function boot(): Promise<void> {
   app.stage.addChild(world);
 
   // The weekly newspaper on the boss desk (not on phones, which have no history, or the overlay).
+  let openPaper: (weeksBack: number) => void = () => {};
   if (!view.overlay && !phone.phone) {
     const paper = new NewspaperDialog(
       () => prop.setUnread(false),
@@ -124,6 +128,7 @@ async function boot(): Promise<void> {
     );
     const prop = new NewspaperProp(() => void paper.open());
     prop.setUnread(paper.unread());
+    openPaper = (weeksBack) => void paper.open(weeksBack);
     world.addChildAt(prop, world.getChildIndex(actors));
     setInterval(() => prop.setUnread(paper.unread()), 60 * 60_000);
   }
@@ -245,6 +250,7 @@ async function boot(): Promise<void> {
     const visible = approver && !approvalsHidden() ? approvals : [];
     sidebar.setApprovals(visible);
     director.setApprovals(visible, cardApproval, onBubble);
+    mounted?.items.refresh();
   };
   sidebar.onCardChange((id) => {
     cardApproval = id;
@@ -306,8 +312,10 @@ async function boot(): Promise<void> {
     showTasks();
   });
   let sceneLayers: readonly string[] = [];
+  let mounted: MountedItems | null = null;
   const officeLook = new OfficeSettings((theme, layers) => {
     sceneLayers = layers;
+    mounted?.setLayers(layers);
     void office.setScene(theme, layers);
   });
   const holidayParam = params.get('holiday');
@@ -340,7 +348,9 @@ async function boot(): Promise<void> {
     window.setTimeout(() => void pickEmployee(), 5_000);
     window.setInterval(() => void pickEmployee(), 6 * 60 * 60_000);
   }
+  let shownTheme: Theme = 'evening';
   const setOfficeEmpty = bindThemeButtons((theme) => {
+    shownTheme = theme;
     officeLook.setTheme(theme);
     visitors.setTheme(theme);
     portrait?.setTheme(theme);
@@ -361,7 +371,7 @@ async function boot(): Promise<void> {
   const costToday = new CostToday();
   window.addEventListener('pagehide', () => costToday.flush());
   let costTodayUsd: number | null = null;
-  new StatsPanel(
+  const statsPanel = new StatsPanel(
     document.getElementById('stats-toggle') as HTMLElement,
     () => costTodayUsd,
     () => achievements?.progress ?? emptyProgress(),
@@ -394,6 +404,7 @@ async function boot(): Promise<void> {
     setOfficeEmpty(Object.keys(v.agents).length === 0);
     rooms.show(v);
     renderDesk();
+    mounted?.items.refresh();
   };
   const showLog = (entries: readonly LogEntry[]) => {
     shownLog = entries;
@@ -419,7 +430,10 @@ async function boot(): Promise<void> {
     // Bubbles are huge at desk zoom and the card says the same thing.
     bubbles.visible = desk === null;
     if (desk === null) deskView.hide();
-    else renderDesk();
+    else {
+      mounted?.items.close();
+      renderDesk();
+    }
   }
   office.onDesk = (desk) => zoomDesk(desk === focusDesk ? null : desk);
   office.onFloor = () => {
@@ -463,6 +477,7 @@ async function boot(): Promise<void> {
     hideNames = !hideNames;
     saveHideNames(hideNames);
     renderHideNames();
+    mounted?.items.forgetToday();
     monitor.refresh();
     showState(shownState);
     sidebar.setLog(viewLog(shownLog));
@@ -510,6 +525,53 @@ async function boot(): Promise<void> {
     : putConfig;
   const settings = new SettingsPanel(save);
 
+  // The clickable office: every item opens a card (not in the stream overlay).
+  if (!view.overlay) {
+    mounted = mountItems(
+      host.closest('.stage') ?? document.body,
+      {
+        state: () => roomState,
+        approvals: () => (approver && !approvalsHidden() ? approvals : []),
+        privacy: () => privacy || phone.forcePrivacy,
+        hideNames: named,
+        readOnly: view.kiosk || phone.phone,
+        noHistory: phone.phone
+          ? 'Past days stay on the computer running the office.'
+          : demo
+            ? 'The demo has no history.'
+            : null,
+        lighting: loadChoice,
+        theme: () => shownTheme,
+        raining: () => rain.visible,
+        season: () => officeLook.currentSeason,
+        focus: () => focus,
+        wander: () => !focus && !inReplay,
+        cost: () => (costTodayUsd === null ? null : formatUsd(costTodayUsd)),
+        progress: () => achievements?.progress ?? emptyProgress(),
+        posters: () => officeLook.postersOn,
+        plant: (spot) => officeLook.plantAt(spot),
+        picture: () => windowView(app, world, [bubbles, ...(mounted ? [mounted.layer] : [])]),
+        escBlocked: () => monitor.isOpen,
+      },
+      {
+        opened: () => {
+          if (focusDesk !== null) zoomDesk(null);
+        },
+        select: (id) => whiteboard.onOpen(id),
+        review: () => sidebar.review(),
+        paper: (weeksBack) => openPaper(weeksBack),
+        replay: () => void replay.enter(),
+        stats: () => void statsPanel.open(),
+        setPosters: (on) => officeLook.setPosters(on),
+        setPlant: (spot, plant) => officeLook.setPlant(spot, plant),
+      },
+    );
+    world.addChildAt(mounted.layer, world.getChildIndex(whiteboard) + 1);
+    mounted.setLayers(sceneLayers);
+    const items = mounted.items;
+    window.setInterval(() => items.refresh(), 5_000);
+  }
+
   const handlers: FeedHandlers = {
     onState: (s) => {
       liveState = s;
@@ -556,6 +618,7 @@ async function boot(): Promise<void> {
         camera: () => ({ ...camera }),
         layers: () => [...sceneLayers],
         visitors: () => visitors.present(),
+        item: () => mounted?.items.openId ?? null,
       },
     });
   }

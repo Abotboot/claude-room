@@ -14,7 +14,7 @@ function hash(text: string): number {
 export const codeName = (project: string): string => `Project ${100 + (hash(project) % 900)}`;
 
 /** "shop" → "Project 417", "shop #2" → "Project 417 #2"; other names (subagent types) stay. */
-function hideName(name: string, project: string): string {
+export function hideName(name: string, project: string): string {
   if (name === project) return codeName(project);
   if (name.startsWith(`${project} #`)) return `${codeName(project)}${name.slice(project.length)}`;
   return name.includes(project) ? codeName(project) : name;

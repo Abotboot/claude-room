@@ -128,6 +128,33 @@ on the floor zooms back out.
 
 <p align="center"><img src="docs/screenshots/desk-zoom.png" alt="Desk zoom: one desk up close with a card showing the agent, its terminal command and latest actions" width="720"></p>
 
+### Office items
+
+Everything in the office opens something. Point at an item to see its name, click it for a
+small card (Esc or × closes it). The **Items** button lists the same cards for the keyboard
+and screen readers.
+
+| Item                  | What its card shows                                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Clock                 | The time, how long agents were at work today, the first and latest activity, and when the room turns to morning, day, evening and night. |
+| Window                | A bigger view out of the window, with the time of day, rain and season decorations.                                                      |
+| Whiteboard            | Every agent's tasks in one place (To do, Doing, Done), and a link to put any agent's list up on the wall.                                |
+| Boss desk             | Approvals and questions waiting for you.                                                                                                 |
+| Employee of the month | Which project earned the frame and why (its tool calls in the last 30 days).                                                             |
+| Bookshelf             | Past days: open the replay or read the last four weekly newspapers.                                                                      |
+| Trophy shelf          | Your achievements (once the shelf is earned).                                                                                            |
+| Door                  | Who came in and who left today.                                                                                                          |
+| Couch                 | Who is on a break, and for how long.                                                                                                     |
+| Coffee machine        | Today's estimated cost and coffee breaks (memory tidy-ups), and who is at the machine.                                                   |
+| Posters and plants    | A quick picker to put the posters up or down and choose each plant.                                                                      |
+
+Cards only show what the rest of the page already shows: privacy mode keeps hiding questions,
+task names and costs, and **Hide project names** hides them here too. In kiosk mode and on a
+phone the cards are read-only, and the history cards say the history stays on this computer.
+The stream overlay has no item cards. Click areas follow the office look: move a poster or pick
+a new plant and its card moves with it. Characters always win the click (the monitor), and
+desks keep their zoom.
+
 ### Conversation
 
 The **Conversation** button (in the monitor, the desk card and the task list) opens a drawer

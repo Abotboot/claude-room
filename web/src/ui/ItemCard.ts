@@ -1,0 +1,130 @@
+import type { CardChoice, CardSection, ItemCardModel } from './item-card';
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+export interface ItemCardHandlers {
+  /** A row or button with an action was clicked. */
+  readonly onAction: (action: string) => void;
+  /** A picker changed (posters on/off, a plant). */
+  readonly onChoice: (id: string, value: string) => void;
+  readonly onClose: () => void;
+  /** Draws the card's picture (the view out of the window); null when it cannot. */
+  readonly picture: (kind: 'window') => HTMLElement | null;
+}
+
+function button(text: string, cls: string, onClick: () => void): HTMLButtonElement {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/**
+ * One card for every office item: a title, a few short lists, pickers and buttons. Text only
+ * (textContent), so nothing an agent wrote can ever become markup. Esc or × closes it.
+ */
+export class ItemCard {
+  private readonly box: HTMLElement;
+  private shownKey = '';
+  private returnFocus: Element | null = null;
+
+  constructor(
+    host: HTMLElement,
+    private readonly handlers: ItemCardHandlers,
+    /** True while something on top (the monitor) owns the Esc key. */
+    private readonly escBlocked: () => boolean = () => false,
+  ) {
+    this.box = el('aside', 'item-view');
+    this.box.setAttribute('role', 'dialog');
+    this.box.hidden = true;
+    host.append(this.box);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.open && !this.escBlocked()) this.handlers.onClose();
+    });
+  }
+
+  get open(): boolean {
+    return !this.box.hidden;
+  }
+
+  show(model: ItemCardModel): void {
+    const key = JSON.stringify(model);
+    if (this.open && key === this.shownKey) return;
+    const wasOpen = this.open;
+    if (!wasOpen) this.returnFocus = document.activeElement;
+    this.shownKey = key;
+    this.box.hidden = false;
+    this.box.setAttribute('aria-label', model.title);
+    const close = button('×', 'desk-close', () => this.handlers.onClose());
+    close.setAttribute('aria-label', `Close ${model.title}`);
+    const head = el('header', 'desk-head');
+    head.append(el('h2', 'desk-title', model.title), close);
+    const parts: HTMLElement[] = [head];
+    const picture = model.picture ? this.handlers.picture(model.picture) : null;
+    if (picture) parts.push(picture);
+    if (model.lead) parts.push(el('p', 'desk-doing', model.lead));
+    parts.push(...model.sections.flatMap((s) => this.section(s)));
+    if (model.choices.length > 0) parts.push(this.choices(model.choices));
+    if (model.buttons.length > 0) {
+      const row = el('div', 'desk-actions');
+      for (const b of model.buttons)
+        row.append(button(b.label, 'desk-full', () => this.handlers.onAction(b.action)));
+      parts.push(row);
+    }
+    this.box.replaceChildren(...parts);
+    if (!wasOpen) close.focus();
+  }
+
+  hide(): void {
+    if (!this.open) return;
+    this.shownKey = '';
+    this.box.hidden = true;
+    this.box.replaceChildren();
+    const back = this.returnFocus;
+    this.returnFocus = null;
+    if (back instanceof HTMLElement && back.isConnected && back !== document.body) back.focus();
+  }
+
+  private section(s: CardSection): HTMLElement[] {
+    const heading = el('h3', 'desk-sub', s.heading);
+    if (s.rows.length === 0) return s.empty ? [heading, el('p', 'item-empty', s.empty)] : [];
+    const list = el('ul', 'item-rows');
+    for (const r of s.rows) {
+      const li = el('li', 'item-row');
+      const action = r.action;
+      const main = action
+        ? button(r.text, 'item-link', () => this.handlers.onAction(action))
+        : el('span', 'item-text', r.text);
+      li.append(main);
+      if (r.note) li.append(el('span', 'item-note', r.note));
+      list.append(li);
+    }
+    return [heading, list];
+  }
+
+  private choices(choices: readonly CardChoice[]): HTMLElement {
+    const wrap = el('div', 'item-choices');
+    for (const c of choices) {
+      const select = el('select', 'item-select');
+      select.id = `item-choice-${c.id.replace(/[^a-z0-9-]/gi, '-')}`;
+      for (const o of c.options) {
+        const opt = el('option', '', o.label);
+        opt.value = o.value;
+        opt.disabled = o.disabled === true;
+        select.append(opt);
+      }
+      select.value = c.value;
+      select.addEventListener('change', () => this.handlers.onChoice(c.id, select.value));
+      const label = el('label', 'item-choice', c.label);
+      label.htmlFor = select.id;
+      label.append(select);
+      wrap.append(label);
+    }
+    return wrap;
+  }
+}

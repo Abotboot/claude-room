@@ -123,7 +123,8 @@ function demoMeta(i: number, turn: number): AgentMeta {
       cacheWrite: 4_000 * turn,
       contextTokens,
     },
-    todos: [],
+    // No list in the fake transcript: an empty one would wipe the TodoWrite list every step.
+    todos: null,
   };
 }
 
