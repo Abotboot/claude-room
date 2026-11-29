@@ -23,7 +23,12 @@ describe('parseColour', () => {
 describe('checkRecipe', () => {
   it('accepts every shipped world without a single problem', () => {
     for (const r of [cabin, station, neon]) expect(checkRecipe(r).problems).toEqual([]);
-    expect(WORLDS.map((w) => w.id)).toEqual([CLASSIC, 'space-station', 'cozy-cabin', 'cyberpunk-loft']);
+    expect(WORLDS.map((w) => w.id)).toEqual([
+      CLASSIC,
+      'space-station',
+      'cozy-cabin',
+      'cyberpunk-loft',
+    ]);
   });
 
   it('resolves palette names to colours', () => {

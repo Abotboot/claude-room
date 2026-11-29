@@ -107,3 +107,77 @@ test('every world: picked in settings, changes the room, opens item cards, survi
   await expect(page.locator('html')).toHaveAttribute('data-world', 'classic');
   expect(errors).toEqual([]);
 });
+
+type Weather = { motion(): { rain: boolean }; visitors(): string[] };
+const weather = (page: Page) =>
+  page.evaluate(() => {
+    const h = (window as unknown as { __claudeRoom: Weather }).__claudeRoom;
+    return { rain: h.motion().rain, visitors: h.visitors() };
+  });
+
+test('a world with its own view gets no Classic rain or window visitors', async ({ page }) => {
+  await page.goto('/?demo&test&rain&visitors&world=space-station');
+  await ready(page);
+  // Give the rain and visitors a few frames to make up their minds.
+  await page.waitForTimeout(800);
+  const inSpace = await weather(page);
+  expect(inSpace.rain).toBe(false);
+  expect(inSpace.visitors).not.toContain('pigeon');
+  expect(inSpace.visitors).not.toContain('cleaner');
+  // Back in Classic the rain and the window visitors come again.
+  await page.locator('#settings-toggle').click();
+  await page.locator('#look-world').selectOption('classic');
+  await expect.poll(async () => (await weather(page)).rain).toBe(true);
+  await expect.poll(async () => (await weather(page)).visitors).toContain('pigeon');
+});
+
+for (const [view, url] of [
+  ['stream overlay', '/?demo&test&overlay&world=cozy-cabin'],
+  ['kiosk', '/?demo&test&kiosk&world=space-station'],
+  ['phone', '/?demo&test&phone=1&world=cyberpunk-loft'],
+] as const) {
+  test(`a world opens in the ${view} view without errors`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(url);
+    await ready(page);
+    const id = new URL(url, 'http://x').searchParams.get('world');
+    await expect(page.locator('html')).toHaveAttribute('data-world', id ?? '');
+    await page.waitForTimeout(1_500);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('privacy mode and replay keep working in a world', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/?demo&test&world=cyberpunk-loft');
+  await ready(page);
+  await page.locator('#privacy-toggle').click();
+  await expect(page.locator('#privacy-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#replay-toggle').click();
+  await page.waitForTimeout(800);
+  await page.locator('#replay-toggle').click();
+  await page.locator('#privacy-toggle').click();
+  await expect(page.locator('#privacy-toggle')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'cyberpunk-loft');
+  expect(errors).toEqual([]);
+});
+
+test('an unknown saved world opens Classic; an unknown ?world= keeps the saved one', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('claude-room.world', 'nope');
+      sessionStorage.setItem('seeded', '1');
+    }
+  });
+  await page.goto('/?demo&test');
+  await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'classic');
+  await page.evaluate(() => localStorage.setItem('claude-room.world', 'cozy-cabin'));
+  await page.goto('/?demo&test&world=bad');
+  await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'cozy-cabin');
+});
