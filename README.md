@@ -221,7 +221,7 @@ check the setup with `npx claude-room doctor`.
 The bottom bar keeps the everyday buttons (sound, privacy, replay, bell, items, stats,
 recording, mini window). Everything else is in one **Settings** panel (the gear), in sections:
 
-- **Look:** lighting, page theme, office colours, season and holiday decorations, and the decor
+- **Look:** office world, lighting, page theme, office colours, season and holiday decorations, and the decor
   (rug, plants, desk items, posters, employee of the month).
 - **Sound:** sound on or off, volume and the lo-fi loop.
 - **Privacy:** privacy mode and hiding project names.
@@ -249,9 +249,15 @@ reduced motion turned on in your system settings, it never rains.
 **Mini** (Chrome and Edge) opens a small always-on-top window with only the boss queue and the
 counters, for when the office tab is hidden behind other windows.
 
-### Page themes and office colours
+### Page themes, office colours and worlds
 
-The **Look** part of the settings panel has two choices, remembered in this browser:
+The **Look** part of the settings panel has these choices, remembered in this browser:
+
+- **Office world** swaps the whole room: **Classic** (the painted office, the default),
+  **Snowy cabin**, **Space station** or **Neon loft**. The drawn worlds put every desk, monitor
+  and item in the same place, so people, bubbles, item cards and approvals work the same. Their
+  people get the world's shirt colours. Seasons, holidays, posters and upgrades show in Classic
+  only. Add `?world=cabin` to the address to try one without saving it.
 
 - **Page theme** colours the sidebar, cards, the conversation drawer, settings and the bottom
   bar: **Cream** (the original look, the default), **Dark** or **High contrast** (black, white
@@ -262,8 +268,10 @@ The **Look** part of the settings panel has two choices, remembered in this brow
   holidays, so they all still change as usual. Speech bubbles keep their own colours, and
   people stay easy to read in every mood.
 
-Want to draw a whole new office (a cabin, a space station)? [docs/theme-kit.md](docs/theme-kit.md)
-lists every layer, file name, size and position the art needs.
+Want a new office world? A drawn world is one small recipe file (colours, patterns, the view
+out of the window, lighting per time of day): see "Drawn worlds" in
+[docs/theme-kit.md](docs/theme-kit.md), which also lists every layer and position a painted
+office needs.
 
 <p align="center"><img src="docs/screenshots/theme-dark.png" alt="The Dark page theme with the Neon night office colours, the settings panel open on Look" width="720"></p>
 

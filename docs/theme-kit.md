@@ -1,5 +1,79 @@
 # Office theme kit: what a whole new office needs
 
+There are two ways to make a new office:
+
+- **A drawn world** (below, "Drawn worlds"): one small recipe file, drawn by code as pixel art.
+  No art files at all. Three ship today: Snowy cabin, Space station and Neon loft.
+- **A painted office** like Classic: hand-made pictures and kit layers. The rest of this page is
+  the art brief for that.
+
+## Drawn worlds
+
+A drawn world is one TypeScript data file in `web/src/worlds/recipes/`, added to the list in
+`web/src/worlds/index.ts`. It is bundled at build time (never fetched or evaluated). The office
+draws it as crisp 2x pixel art at the same fixed positions as Classic (taken from `layout.ts`,
+`hotspots.ts`, `board.ts`, `github-spots.ts` and the window panes in `weather.ts`, see
+`web/src/worlds/places.ts`), so people, monitors, bubbles, item cards, the GitHub rack and
+approvals line up in every world.
+
+```ts
+import type { WorldRecipe } from '../recipe';
+
+export const greenhouse: WorldRecipe = {
+  id: 'greenhouse', // lowercase letters, digits and dashes: used in ?world= and storage
+  name: 'Greenhouse', // shown in the settings picker
+  palette: { glass: '#cfe8e0', moss: '#4f8a4a' }, // named colours parts can use
+  wall: { pattern: 'panels', base: 'glass', accent: '#9cc4b8', trim: '#3a5a4a' },
+  floor: { pattern: 'tiles', base: '#c8b89a', accent: '#a8987a' },
+  window: { outside: 'forest-snow', frame: '#f3ead8' },
+  plants: { pot: '#b4553a', leaf: 'moss' },
+  extras: ['steam'],
+  lighting: { night: { ambient: '#20304a', ambientStrength: 0.5, lampGlow: 0.9 } },
+};
+```
+
+Every part is optional; anything missing uses the default (`web/src/worlds/defaults.ts`).
+Colours are `"#rrggbb"` or a palette name.
+
+| Part       | Settings                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------- |
+| `wall`     | `pattern` (`panels`, `planks`, `logs`, `brick`, `neon-grid`, `plain`), `base`, `accent`, `trim` (skirting)        |
+| `floor`    | `pattern` (`tiles`, `wood`, `carpet`, `grid`, `metal`), `base`, `accent`                                          |
+| `window`   | `outside` (`city`, `stars-planet`, `forest-snow`, `rain-neon`), `frame`, `sky` per time of day: `[top, bottom]`   |
+| `desks`    | `top`, `front`                                                                                                    |
+| `chairs`   | `seat`, `frame`                                                                                                   |
+| `monitors` | `frame` (the screens themselves are drawn live)                                                                   |
+| `plants`   | `pot`, `leaf`                                                                                                     |
+| `lamps`    | `pole`, `shade`, `glow`                                                                                           |
+| `shelves`  | `wood`, `books` (a list of colours)                                                                               |
+| `board`    | `frame` (the notes are drawn live)                                                                                |
+| `rug`      | `pattern` (`plain`, `stripes`, `diamonds`), `base`, `accent`                                                      |
+| `door`     | `wood`, `handle`                                                                                                  |
+| `clock`    | `face`, `rim`                                                                                                     |
+| `machines` | `body`, `light` (coffee machine, server rack, terminal, radiator)                                                 |
+| `sofa`     | `base`, `cushion`                                                                                                 |
+| `extras`   | any of `blinking-lights`, `steam`, `floating-screens`, `fireplace-glow` (drawn and animated by code)              |
+| `lighting` | per `morning`, `day`, `evening`, `night`: `ambient` colour, `ambientStrength`, `lampGlow`, `windowLight` (0 to 1) |
+| `people`   | `shirts`: the shirt colours people get, one per project (the character editor still wins)                         |
+
+`checkRecipe()` in `web/src/worlds/validate.ts` checks a recipe and never throws: each mistake
+becomes a plain note (for example `wall.pattern: "wallpaper" is not one of panels, planks, …;
+using panels.`) and that value falls back to its default, so a half-written world still draws.
+`tests/worlds-recipe.test.ts` checks every shipped recipe has no notes.
+
+What drawn worlds leave out: seasons, holidays, upgrades, wall posters, the employee of the
+month and desk clutter are Classic-only kit layers, so they show in Classic only. The rug,
+plant and desk-item picks in settings also only change Classic. Page themes and office colour
+moods work on top of every world, and so do privacy mode, kiosk, the stream overlay, demo,
+replay and the phone view.
+
+The drawing code: `pixels.ts` (a tiny pixel toolkit: boxes, outlines, bevels, dithered
+gradients, pattern fills, glows), `draw-room.ts` (the order parts are drawn in, then the
+lighting pass and a 2x upscale), and one small file per group of parts. The same world and time
+of day always draw the same pixels (`tests/worlds-draw.test.ts`).
+
+## A painted office
+
 This is the art brief for a complete new office theme (a cabin, a space station, a cyberpunk
 loft, a beach hut). It describes the files the office already loads today, where they live,
 their sizes and where things must sit, so new art can drop in without code guessing. No new
