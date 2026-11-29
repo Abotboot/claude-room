@@ -1,5 +1,6 @@
 import type { RoomState } from '../../../src/shared/state';
 import { compactSummary } from './compact';
+import { followPageTheme } from './pip-theme';
 
 /** Chrome's Document Picture-in-Picture: a small always-on-top window with our own DOM. */
 interface DocumentPip {
@@ -38,6 +39,7 @@ export class CompactWindow {
   private state: RoomState | null = null;
   private timer = 0;
   private shownKey = '';
+  private stopTheme: () => void = () => undefined;
 
   constructor(
     private readonly button: HTMLButtonElement,
@@ -67,6 +69,7 @@ export class CompactWindow {
     }
     const doc = this.win.document;
     copyStyles(doc);
+    this.stopTheme = followPageTheme(document.documentElement, doc.documentElement);
     doc.title = 'Claude Room';
     doc.body.className = 'compact';
     this.win.addEventListener('pagehide', () => this.closed());
@@ -82,6 +85,8 @@ export class CompactWindow {
 
   private closed(): void {
     window.clearInterval(this.timer);
+    this.stopTheme();
+    this.stopTheme = () => undefined;
     this.shownKey = '';
     this.win = null;
     this.button.setAttribute('aria-pressed', 'false');

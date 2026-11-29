@@ -237,7 +237,7 @@ button {
   width: 24px;
   height: 24px;
   padding: 0;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--field-line);
   background: var(--c, var(--cream));
   cursor: pointer;
 }

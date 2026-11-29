@@ -40,7 +40,8 @@
 }
 .monitor-who {
   font: 11px/1.4 var(--mono);
-  color: var(--card-muted);
+  /* Fixed ink: the bezel is the same beige in every page theme. */
+  color: #5a463c;
   overflow-wrap: anywhere;
 }
 .monitor-close {

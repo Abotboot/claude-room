@@ -182,13 +182,12 @@
   display: grid;
   gap: 3px;
   padding: 8px 10px;
-  border: 2px solid var(--line);
-  opacity: 0.75;
+  border: 2px dashed var(--card-line);
   font-size: 12px;
 }
 .badge.earned {
+  border-style: solid;
   border-color: var(--warn);
-  opacity: 1;
 }
 .badge-title {
   font-family: var(--pixel);
@@ -197,15 +196,15 @@
 }
 .badge.earned .badge-title::before {
   content: '★ ';
-  color: var(--warn);
+  color: var(--accent-dark);
 }
 .badge-hint,
 .badge-unlock {
-  color: var(--muted);
+  color: var(--card-muted);
 }
 .badge-bar {
   height: 4px;
-  background: var(--line);
+  background: var(--card-line);
 }
 .badge-fill {
   display: block;
