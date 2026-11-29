@@ -70,6 +70,11 @@ class Visitor extends Sprite {
     this.frameT = 0;
   }
 
+  /** Walking or fading: needs smooth frames (see frame-pace.ts). */
+  get moving(): boolean {
+    return this.path.length > 0 || this.fading || this.alpha < 1;
+  }
+
   /** Returns false once it has faded out. */
   update(dtMs: number): boolean {
     this.alpha = this.fading
@@ -187,6 +192,12 @@ export class Visitors {
     if (this.always || this.holds.has(kind)) return true;
     if ((this.calls.get(kind) ?? 0) > now) return true;
     return isScheduled(kind) && visitorPresent(kind, now, this.theme);
+  }
+
+  /** Someone walking in, out or across the room right now. */
+  get moving(): boolean {
+    for (const v of this.here.values()) if (v.moving) return true;
+    return false;
   }
 
   update(dtMs: number): void {

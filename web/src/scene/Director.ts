@@ -5,7 +5,7 @@ import { emptyConfig, resolveLook, type Look, type RoomConfig } from '../../../s
 import { hatFor } from '../../../src/shared/models';
 import type { Note } from '../../../src/shared/notes';
 import type { Agent, RoomState } from '../../../src/shared/state';
-import { liftToAvoid } from './bubbleLayout';
+import { liftToAvoid, sameBoxes, type BubbleBox } from './bubbleLayout';
 import { Character } from './Character';
 import { Handoffs } from './errands';
 import { childrenOf } from './links';
@@ -41,6 +41,8 @@ export class Director {
     LAYOUT.door,
   );
   private state: RoomState | null = null;
+  /** Who sits at each desk, worked out once per state instead of every frame. */
+  private deskOwners: ReadonlyMap<number, string> = new Map();
   private config: RoomConfig = emptyConfig();
   private approvals: readonly PendingApproval[] = [];
   /** Only the approval the queue card shows in full gets bubble buttons. */
@@ -57,6 +59,9 @@ export class Director {
   readonly fx: FxDirector;
   private readonly team = new TeamLayer();
   private hovered: string | null = null;
+  /** Last bubble layout: a still room reuses it instead of re-solving every frame. */
+  private lastBoxes: readonly BubbleBox[] = [];
+  private lastLifts: readonly number[] = [];
 
   constructor(
     private readonly actors: Container,
@@ -82,6 +87,12 @@ export class Director {
    */
   sync(state: RoomState, guests: ReadonlySet<string> = new Set()): void {
     this.state = state;
+    // The first agent listed at a desk owns it (as before: several can share a desk number).
+    this.deskOwners = new Map(
+      Object.values(state.agents)
+        .reverse()
+        .map((a) => [a.deskIndex, a.id]),
+    );
     this.desired = assignTargets(state, LAYOUT, Date.now(), this.wander);
     const fresh = new Set<string>();
     for (const agent of Object.values(state.agents)) {
@@ -261,9 +272,21 @@ export class Director {
     // Only standing agents: a walker's bubble passing another must not jump up and down.
     const chars = [...this.chars.values()];
     const still = chars.filter((c) => !c.walking && c.bubble.visible).map((c) => c.bubble);
-    const lifts = liftToAvoid(still.map((b) => b.box()));
+    const boxes = still.map((b) => b.box());
+    if (!sameBoxes(boxes, this.lastBoxes)) {
+      this.lastBoxes = boxes;
+      this.lastLifts = liftToAvoid(boxes);
+    }
+    const lifts = this.lastLifts;
     chars.forEach((c) => c.bubble.lift(0));
     still.forEach((b, i) => b.lift(lifts[i] ?? 0));
+  }
+
+  /** Someone walking, fading, an effect or a paper plane: the room needs smooth frames. */
+  get moving(): boolean {
+    if (this.fx.moving || this.team.planeCount > 0) return true;
+    for (const char of this.chars.values()) if (char.moving) return true;
+    return false;
   }
 
   /** Paper planes in the air right now (for the end-to-end tests). */
@@ -334,8 +357,8 @@ export class Director {
 
   private updateMonitors(): void {
     LAYOUT.desks.forEach((desk, i) => {
-      const owner = this.state && Object.values(this.state.agents).find((a) => a.deskIndex === i);
-      const char = owner ? this.chars.get(owner.id) : undefined;
+      const owner = this.deskOwners.get(i);
+      const char = owner ? this.chars.get(owner) : undefined;
       const atDesk = char && !char.walking && same(char.point, desk.chair);
       this.office.setMonitor(i, screenMode(!!owner, !!atDesk, char?.pose === 'sit-type'));
     });

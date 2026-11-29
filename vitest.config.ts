@@ -31,6 +31,7 @@ export default defineConfig({
         'web/src/scene/flight.ts',
         'web/src/scene/links.ts',
         'web/src/scene/bubbleLayout.ts',
+        'web/src/scene/frame-pace.ts',
         'web/src/stats/record.ts',
         'web/src/stats/gif.ts',
         'web/src/ui/phone.ts',

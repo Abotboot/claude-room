@@ -65,7 +65,14 @@ export class Celebrations extends Container {
     this.g.clear();
   }
 
+  /** Anything on screen right now (confetti, smoke, a pop or the rocket). */
+  get active(): boolean {
+    return this.particles.length + this.pops.length + this.rockets.length > 0;
+  }
+
   update(dtMs: number): void {
+    // Nothing to show: skip the clear, so an empty layer costs no geometry rebuild per frame.
+    if (!this.active) return;
     this.particles = stepParticles(this.particles, dtMs);
     this.pops = this.pops
       .map((p) => ({ ...p, age: p.age + dtMs }))

@@ -28,6 +28,10 @@ export class Flicker extends Graphics {
     this.t = 0;
   }
 
+  get active(): boolean {
+    return this.step >= 0;
+  }
+
   update(dtMs: number): void {
     if (this.step < 0) return;
     this.t += dtMs;

@@ -120,6 +120,11 @@ export class FxDirector {
     return agents.filter((a) => newlyDone(prev.get(a.id) ?? [], a.todos) > 0).map((a) => a.id);
   }
 
+  /** Confetti, a courier, a flicker... anything in motion right now. */
+  get moving(): boolean {
+    return this.couriers.size > 0 || this.layer.active || this.flicker.active;
+  }
+
   /** `spotOf` lets couriers follow an agent that moved while they were walking in. */
   update(dtMs: number, spotOf: (agentId: string) => Point | undefined): void {
     this.layer.update(dtMs);

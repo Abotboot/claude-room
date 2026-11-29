@@ -39,6 +39,8 @@ export class Whiteboard extends Container {
   private pos = new Map<string, Point>();
   private flash = new Map<string, number>();
   private t = 0;
+  /** The cards are drawn where they belong and nothing flashes: no redraw needed. */
+  private settled = false;
   private readonly calm = reducedMotion();
 
   /** Called with the board owner's id when someone clicks the board. */
@@ -86,6 +88,7 @@ export class Whiteboard extends Container {
     this.visible = ownerId !== null && todos.length > 0;
     const { notes, hidden } = boardNotes(toColumns(todos));
     this.notes = notes;
+    this.settled = false;
     const animate = sameOwner && !this.calm;
     this.pos = new Map(
       notes.map((n) => [n.id, (animate && this.pos.get(n.id)) || { x: n.x, y: n.y }]),
@@ -97,22 +100,32 @@ export class Whiteboard extends Container {
     for (const col of COLUMNS) this.overflow[col].text = hidden[col] > 0 ? `+${hidden[col]}` : '';
   }
 
+  /** A card sliding to its new column or flashing. */
+  get moving(): boolean {
+    return this.visible && !this.settled;
+  }
+
   update(dtMs: number): void {
     this.t += dtMs;
-    if (!this.visible) return;
+    if (!this.visible || this.settled) return;
     const g = this.cards.clear();
+    let busy = false;
     for (const n of this.notes) {
       const from = this.pos.get(n.id) ?? n;
       const at = stepToward(from, n, SLIDE_PX_PER_MS * dtMs);
       if (at !== from) this.pos.set(n.id, at);
+      if (at.x !== n.x || at.y !== n.y) busy = true;
       const x = Math.round(at.x);
       const y = Math.round(at.y);
       g.rect(x + 1, y + 1, n.w, n.h).fill({ color: C.ink, alpha: 0.35 });
       g.rect(x, y, n.w, n.h).fill(C.notes[n.column]);
       g.rect(x, y, n.w, 2).fill({ color: C.ink, alpha: 0.18 });
-      if ((this.flash.get(n.id) ?? 0) > this.t)
+      if ((this.flash.get(n.id) ?? 0) > this.t) {
+        busy = true;
         g.rect(x - 1, y - 1, n.w + 2, n.h + 2).stroke({ width: 1, color: C.cream });
+      }
     }
+    this.settled = !busy;
   }
 
   private drawSurface(): void {

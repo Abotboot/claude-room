@@ -14,6 +14,7 @@ import { createPageToken } from './net/page-token';
 import { putConfig } from './net/config';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
+import { FramePacer } from './scene/FramePacer';
 import { Office } from './scene/Office';
 import { Whiteboard } from './scene/Whiteboard';
 import { C } from './scene/palette';
@@ -640,25 +641,25 @@ async function boot(): Promise<void> {
     },
   };
 
+  let testHook: Record<string, unknown> | null = null;
   if (params.has('test')) {
     // Read-only hook for the end-to-end tests; exposes positions and frame timing only.
     let frames = 0;
     app.ticker.add(() => void frames++);
-    Object.assign(window, {
-      __claudeRoom: {
-        chars: () => director.snapshot(),
-        frames: () => frames,
-        planes: () => director.planesInFlight,
-        camera: () => ({ ...camera }),
-        layers: () => [...sceneLayers],
-        visitors: () => visitors.present(),
-        item: () => mounted?.items.openId ?? null,
-        selected: () => selection.id,
-        wall: () => whiteboard.owner,
-        mood: () => ({ mood: mood.mood, matrix: mood.matrix }),
-        github: () => github?.snapshot() ?? null,
-      },
-    });
+    testHook = {
+      chars: () => director.snapshot(),
+      frames: () => frames,
+      planes: () => director.planesInFlight,
+      camera: () => ({ ...camera }),
+      layers: () => [...sceneLayers],
+      visitors: () => visitors.present(),
+      item: () => mounted?.items.openId ?? null,
+      selected: () => selection.id,
+      wall: () => whiteboard.owner,
+      mood: () => ({ mood: mood.mood, matrix: mood.matrix }),
+      github: () => github?.snapshot() ?? null,
+    };
+    Object.assign(window, { __claudeRoom: testHook });
   }
   // The demo script (and its copy of the reducer) loads only for ?demo.
   if (demo)
@@ -669,9 +670,36 @@ async function boot(): Promise<void> {
   // Phones have no event history (the server keeps it to this computer).
   if (params.has('replay') && !phone.phone) void replay.enter();
 
+  // Every frame while something moves, a few a second while the room is calm.
+  let cameraMoving = false;
+  const pacer = new FramePacer(
+    app.ticker,
+    host,
+    () =>
+      cameraMoving ||
+      director.moving ||
+      visitors.moving ||
+      rain.visible ||
+      whiteboard.moving ||
+      replay.playing ||
+      recorder.recording,
+  );
+  app.renderer.on('resize', () => pacer.poke());
+  if (testHook) {
+    testHook.pace = () => pacer.fps;
+    // What keeps the full frame rate on (for tests and for chasing a busy calm room).
+    testHook.motion = () => ({
+      camera: cameraMoving,
+      people: director.moving,
+      visitors: visitors.moving,
+      rain: rain.visible,
+      board: whiteboard.moving,
+    });
+  }
   app.ticker.add((t) => {
     const target = cameraTarget();
-    if (target !== camera) {
+    cameraMoving = target !== camera;
+    if (cameraMoving) {
       camera = stepCamera(camera, target, t.deltaMS);
       applyCamera(camera);
     }
@@ -684,6 +712,7 @@ async function boot(): Promise<void> {
     sound?.tick(() => director.snapshot());
     replay.frame(t.deltaMS);
     recorder.refresh();
+    pacer.frame(t.deltaMS);
   });
 }
 
