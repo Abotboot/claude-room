@@ -169,7 +169,11 @@ async function boot(): Promise<void> {
   let latest: RoomState | null = null;
   // The tasks panel and whiteboard follow the room on screen (no guests from other rooms).
   let roomState: RoomState | null = null;
-  const monitor = new MonitorModal(() => privacy);
+  // The talkFor closure is defined further down; it only runs on a click.
+  const monitor = new MonitorModal(
+    () => privacy,
+    (agent) => talkFor(agent.id),
+  );
   const selection = new Selection();
   const select = (id: string) => selection.toggle(id);
   const pick = (id: string) => {

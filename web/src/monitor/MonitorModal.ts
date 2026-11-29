@@ -39,7 +39,11 @@ export class MonitorModal {
   private returnFocus: Element | null = null;
   private shown: { readonly dialog: HTMLElement; readonly agent: Agent } | null = null;
 
-  constructor(private readonly isPrivate: () => boolean) {}
+  constructor(
+    private readonly isPrivate: () => boolean,
+    /** Opens this agent's conversation, or null where that is not allowed (privacy, phone). */
+    private readonly talkFor: (agent: Agent) => (() => void) | null = () => null,
+  ) {}
 
   get isOpen(): boolean {
     return this.root !== null;
@@ -93,7 +97,20 @@ export class MonitorModal {
     close.addEventListener('click', () => this.close());
     const label = el('div', 'monitor-label');
     label.append(title, who);
-    head.append(label, close);
+    const actions = el('div', 'monitor-actions');
+    const talk = this.talkFor(agent);
+    if (talk) {
+      const b = el('button', 'monitor-talk', 'Conversation');
+      b.type = 'button';
+      b.title = 'What you asked and what it answered and ran, live';
+      b.addEventListener('click', () => {
+        this.close();
+        talk();
+      });
+      actions.append(b);
+    }
+    actions.append(close);
+    head.append(label, actions);
     const glass = el('div', 'monitor-screen');
     glass.tabIndex = 0;
     glass.setAttribute('aria-label', 'Code on screen');
