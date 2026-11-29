@@ -21,6 +21,19 @@ describe('projectOf', () => {
     ['/code/worktrees/feature', 'feature'],
     ['.claude/worktrees/agent-1', 'agent-1'],
     ['', 'unknown'],
+    // A shared worktrees folder in a home, top-level or drive-root folder is not a repo.
+    ['/Users/me/.worktrees/shop-fix', 'shop-fix'],
+    ['/Users/me/.worktrees/shop/fix-cart', 'fix-cart'],
+    ['/Users/me/.claude/worktrees/x', 'x'],
+    ['/home/me/.claude/worktrees/x', 'x'],
+    ['/root/.worktrees/shop', 'shop'],
+    ['C:\\.worktrees\\shop', 'shop'],
+    ['C:\\Users\\me\\.worktrees\\shop', 'shop'],
+    ['/srv/.worktrees/api', 'api'],
+    ['/srv/.worktrees/api-feature/src', 'src'],
+    ['/Users/me/code/shop/.worktrees/fix-cart', 'shop'],
+    ['/home/me/shop/.claude/worktrees/agent-1', 'shop'],
+    ['shop/.worktrees/fix-cart', 'shop'],
   ];
   it.each(cases)('%s -> %s', (cwd, want) => expect(projectOf(cwd)).toBe(want));
 });
@@ -32,6 +45,10 @@ describe('storedProject', () => {
     expect(storedProject('Project 716', REAL)).toBe('Project 716'));
   it('keeps ordinary projects', () => expect(storedProject('shop', '/code/shop')).toBe('shop'));
   it('keeps events with no folder', () => expect(storedProject('unknown', '')).toBe('unknown'));
+  it('keeps old events from a shared worktrees folder in a home folder', () =>
+    expect(storedProject('shop-fix-cart', '/Users/me/.worktrees/shop-fix-cart')).toBe(
+      'shop-fix-cart',
+    ));
 });
 
 describe('worktree agents in events', () => {
