@@ -1221,3 +1221,23 @@ body.overlay .desk-view {
   white-space: nowrap;
   max-width: 100%;
 }
+
+.desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tasks-resume-btn {
+  margin: 4px 0 6px;
+  font-family: var(--pixel);
+  font-size: 12px;
+  padding: 3px 10px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.tasks-resume-btn:hover,
+.tasks-resume-btn:focus-visible {
+  border-color: var(--accent);
+}

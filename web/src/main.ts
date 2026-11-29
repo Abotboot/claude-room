@@ -37,6 +37,7 @@ import { phoneView } from './ui/phone';
 import { bindPrivacyToggle } from './ui/privacy';
 import { Toasts } from './ui/Toasts';
 import { anonymizeLog, anonymizeState } from '../../src/shared/anonymize';
+import { resumeCommand } from '../../src/shared/resume';
 import { RoomDecor } from './scene/RoomDecor';
 import { Rain } from './scene/Rain';
 import { Visitors } from './scene/Visitors';
@@ -243,7 +244,9 @@ async function boot(): Promise<void> {
     const owner = taskAgent(roomState, selection.id);
     const wall = wallAgent(roomState, selection.id);
     whiteboard.show(wall?.id ?? null, wall?.todos ?? []);
-    tasks.render(owner, owner !== null && owner.id === selection.id);
+    const resume =
+      owner && !privacy && !phone.forcePrivacy ? resumeCommand(owner.cwd, owner.sessionId) : null;
+    tasks.render(owner, owner !== null && owner.id === selection.id, resume);
   };
   // Clicking the wall whiteboard picks its owner and brings the Tasks panel into view.
   whiteboard.onOpen = (ownerId) => {

@@ -5,6 +5,7 @@ import type { Todo } from '../../../src/shared/todos';
 import { monitorScreen } from '../monitor/view';
 import type { Screen } from '../monitor/screen';
 import { metaText } from './sidebar-meta';
+import { resumeCommand } from '../../../src/shared/resume';
 
 export const RECENT_MAX = 6;
 
@@ -19,6 +20,8 @@ export interface DeskCard {
   readonly stuck: string | null;
   /** The agent's latest short message, or null. */
   readonly thought: string | null;
+  /** `cd … && claude --resume …`, or null (privacy mode, or it can't be built safely). */
+  readonly resume: string | null;
   readonly screen: Screen;
   readonly todos: readonly Todo[];
   readonly recent: readonly { readonly at: number; readonly text: string }[];
@@ -54,6 +57,7 @@ export function deskCard(
       doing: 'Nobody works here right now.',
       stuck: null,
       thought: null,
+      resume: null,
       screen: monitorScreen({ detail: null }, isPrivate),
       todos: [],
       recent: [],
@@ -71,6 +75,7 @@ export function deskCard(
     doing: agent.activity?.label ?? STATUS_TEXT[agent.status],
     stuck: agent.stuck ? `Looks stuck: ${agent.stuck.text}` : null,
     thought: agent.thought,
+    resume: isPrivate ? null : resumeCommand(agent.cwd, agent.sessionId),
     screen: monitorScreen(agent, isPrivate),
     todos: agent.todos,
     recent,

@@ -76,3 +76,14 @@ describe('deskCard in a project room', () => {
     expect(deskCard(room, desk, [], false).agentId).toBe('b1');
   });
 });
+
+describe('deskCard resume command', () => {
+  it('offers the resume command, but never in privacy mode', () => {
+    const { state, log } = run([hooks.sessionStart, hooks.prompt]);
+    const desk = state.agents['sess-1']?.deskIndex ?? 0;
+    expect(deskCard(state, desk, log, false).resume).toBe(
+      "cd '/home/dev/shop' && claude --resume sess-1",
+    );
+    expect(deskCard(state, desk, log, true).resume).toBeNull();
+  });
+});
