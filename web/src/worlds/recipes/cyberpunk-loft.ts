@@ -21,19 +21,29 @@ export const cyberpunkLoft: WorldRecipe = {
     outside: 'rain-neon',
     frame: '#3a3448',
     sky: {
-      morning: ['#3a2a5a', '#c86a8a'],
+      // A pale violet dawn behind the towers.
+      morning: ['#4a3a78', '#c8b4e8'],
       day: ['#4a4a6a', '#8a7a9a'],
       evening: ['#1a1030', '#8a2a6a'],
       night: ['#07050f', '#2a1040'],
     },
+    // Neon from the signs outside, not sunshine.
+    light: 'neon',
   },
-  desks: { top: '#4a4258', front: '#2e2840' },
+  // A lighter top with a cyan rim that stays lit, so desks keep their shape at night.
+  desks: {
+    top: '#5e5476',
+    front: '#2e2840',
+    rim: 'cyan',
+    props: ['can', 'figurine', 'coil'],
+  },
   chairs: { seat: '#c03a80', frame: 'ink' },
   monitors: { frame: '#1a1622' },
   plants: { pot: '#2a2436', leaf: '#3fbf8a' },
   lamps: { pole: 'ink', shade: 'cyan', glow: 'pink' },
-  shelves: { wood: '#2a2436', books: ['pink', 'cyan', '#b46bff', '#f0d060'] },
-  board: { frame: '#3a3448' },
+  shelves: { wood: '#3a3050', books: ['pink', 'cyan', '#b46bff', '#f0d060'] },
+  // Dark glass with cyan writing.
+  board: { frame: '#3a3448', surface: '#120e1c', lines: '#3a2a5a', text: 'cyan' },
   rug: { pattern: 'stripes', base: '#3a1e4a', accent: '#a03a78' },
   door: { wood: '#3a3448', handle: 'cyan' },
   clock: { face: 'ink', rim: 'pink' },
@@ -42,10 +52,10 @@ export const cyberpunkLoft: WorldRecipe = {
   signs: { main: 'pink', second: 'cyan' },
   extras: ['neon-signs', 'floating-screens', 'cables', 'steam'],
   lighting: {
-    morning: { ambient: '#ffb0c8', ambientStrength: 0.1, lampGlow: 0.4 },
-    day: { ambient: '#e0d8ff', ambientStrength: 0.06, lampGlow: 0.3 },
-    evening: { ambient: '#a050c0', ambientStrength: 0.28, lampGlow: 0.75 },
-    night: { ambient: '#30206a', ambientStrength: 0.42, lampGlow: 1 },
+    morning: { ambient: '#c8b8ff', ambientStrength: 0.1, lampGlow: 0.2, windowLight: 0.15 },
+    day: { ambient: '#e0d8ff', ambientStrength: 0.06, lampGlow: 0.3, windowLight: 0.2 },
+    evening: { ambient: '#a050c0', ambientStrength: 0.28, lampGlow: 0.75, windowLight: 0.3 },
+    night: { ambient: '#30206a', ambientStrength: 0.42, lampGlow: 1, windowLight: 0.35 },
   },
   people: {
     shirts: ['#ff4fa3', '#3fe0ff', '#b46bff', '#f0d060', '#3fbf8a', '#ff8a4a'],

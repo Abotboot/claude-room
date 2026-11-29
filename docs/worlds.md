@@ -65,30 +65,30 @@ Colours are `"#rrggbb"` or a name from the recipe's `palette`.
 
 ### Recipe fields
 
-| Part       | Settings                                                                                                                                                             |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`       | Short and stable: lowercase letters, digits and dashes. Goes in `?world=` and in saved settings.                                                                     |
-| `name`     | Shown in the picker and the command palette.                                                                                                                         |
-| `palette`  | Named colours, e.g. `{ hull: '#5a6478' }`, that any colour below can use by name.                                                                                    |
-| `wall`     | `pattern` (`panels` with rivets, `planks`, `logs`, `brick`, `neon-grid`, `plain`), `base`, `accent`, `trim` (the skirting board)                                     |
-| `floor`    | `pattern` (`tiles`, `wood`, `carpet`, `grid`, `metal`), `base`, `accent`                                                                                             |
-| `window`   | `outside` (see below), `frame`, `sky` per time of day as `[top, bottom]`                                                                                             |
-| `desks`    | `top`, `front`, `style` (`legs`, or `hover` for floating consoles), `glow` (a hovering desk's light)                                                                 |
-| `chairs`   | `seat`, `frame`                                                                                                                                                      |
-| `monitors` | `frame` (the screens themselves are drawn live)                                                                                                                      |
-| `plants`   | `pot`, `leaf`, `kind` (`leafy`, or `alien`: curling stems with bulbs that glow after dark), `glow` (the bulbs)                                                       |
-| `lamps`    | `pole`, `shade`, `glow`                                                                                                                                              |
-| `shelves`  | `wood`, `books` (a list of colours)                                                                                                                                  |
-| `board`    | `frame` (the notes are drawn live)                                                                                                                                   |
-| `rug`      | `pattern` (`plain`, `stripes`, `diamonds`), `base`, `accent`                                                                                                         |
-| `door`     | `wood`, `handle`                                                                                                                                                     |
-| `clock`    | `face`, `rim`                                                                                                                                                        |
-| `machines` | `body`, `light`: the coffee machine, server rack, terminal, radiator, status panel and holo screens                                                                  |
-| `sofa`     | `base`, `cushion`                                                                                                                                                    |
-| `signs`    | `main`, `second`: the neon tube colours (with the `neon-signs` extra)                                                                                                |
-| `extras`   | Any of the extras below                                                                                                                                              |
-| `lighting` | Per `morning`, `day`, `evening`, `night`: `ambient` colour, `ambientStrength`, `lampGlow`, `windowLight` (each 0 to 1). Leave a time out to keep the default for it. |
-| `people`   | `shirts` (one per project), and to draw the world's own people: `skins`, `hairColours`, `hairStyles`, `bottoms`, `pattern`, `gear`, `accents`, `helperTop`           |
+| Part       | Settings                                                                                                                                                                                                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | Short and stable: lowercase letters, digits and dashes. Goes in `?world=` and in saved settings.                                                                                                                                                                                                  |
+| `name`     | Shown in the picker and the command palette.                                                                                                                                                                                                                                                      |
+| `palette`  | Named colours, e.g. `{ hull: '#5a6478' }`, that any colour below can use by name.                                                                                                                                                                                                                 |
+| `wall`     | `pattern` (`panels` with rivets, `planks`, `logs`, `brick`, `neon-grid`, `plain`), `base`, `accent`, `trim` (the skirting board)                                                                                                                                                                  |
+| `floor`    | `pattern` (`tiles`, `wood`, `carpet`, `grid`, `metal`), `base`, `accent`                                                                                                                                                                                                                          |
+| `window`   | `outside` (see below), `frame`, `sky` per time of day as `[top, bottom]`, `light` (`sun`, or `neon`: pink and cyan bands from the signs outside), `beam` (the sunbeam's colour)                                                                                                                   |
+| `desks`    | `top`, `front`, `style` (`legs`, or `hover` for floating consoles), `glow` (a hovering desk's light), `rim` (a thin light along the desk edge that stays lit after dark), `props` (one per desk in turn: `mug`, `candle`, `pinecone`, `book`, `can`, `figurine`, `coil`, `ration`, `pod`, `tool`) |
+| `chairs`   | `seat`, `frame`                                                                                                                                                                                                                                                                                   |
+| `monitors` | `frame` (the screens themselves are drawn live)                                                                                                                                                                                                                                                   |
+| `plants`   | `pot`, `leaf`, `kind` (`leafy`, or `alien`: curling stems with bulbs that glow after dark), `glow` (the bulbs)                                                                                                                                                                                    |
+| `lamps`    | `pole`, `shade`, `glow`                                                                                                                                                                                                                                                                           |
+| `shelves`  | `wood`, `books` (a list of colours)                                                                                                                                                                                                                                                               |
+| `board`    | `frame`, `surface`, `lines`, `text`: the board and its column lines and titles (the notes are drawn live)                                                                                                                                                                                         |
+| `rug`      | `pattern` (`plain`, `stripes`, `diamonds`), `base`, `accent`                                                                                                                                                                                                                                      |
+| `door`     | `wood`, `handle`                                                                                                                                                                                                                                                                                  |
+| `clock`    | `face`, `rim`                                                                                                                                                                                                                                                                                     |
+| `machines` | `body`, `light`: the coffee machine, server rack, terminal, radiator, status panel and holo screens; `rack` (`metal`, or `wood` for a wooden cabinet)                                                                                                                                             |
+| `sofa`     | `base`, `cushion`                                                                                                                                                                                                                                                                                 |
+| `signs`    | `main`, `second`: the neon tube colours (with the `neon-signs` extra)                                                                                                                                                                                                                             |
+| `extras`   | Any of the extras below                                                                                                                                                                                                                                                                           |
+| `lighting` | Per `morning`, `day`, `evening`, `night`: `ambient` colour, `ambientStrength`, `lampGlow`, `windowLight` (each 0 to 1). Leave a time out to keep the default for it.                                                                                                                              |
+| `people`   | `shirts` (one per project), and to draw the world's own people: `skins`, `hairColours`, `hairStyles`, `bottoms`, `pattern`, `gear`, `accents`, `helperTop`                                                                                                                                        |
 
 **Window views** (`window.outside`), each changing with the time of day:
 
@@ -107,13 +107,16 @@ Colours are `"#rrggbb"` or a name from the recipe's `palette`.
 - `fireplace-glow`: a fireplace with a flickering fire on the free wall beside the board.
 - `status-lights`: a status panel of blinking lights on that same free wall.
 - `neon-signs`: a big neon sign on that same free wall, and a thin one beside the bookshelf.
-- `cables`: cables sagging along the top of the wall to the server rack, and one across the
-  floor.
+- `cables`: cables sagging along the top of the wall to the server rack.
+- `hazard-trim`: yellow and black warning stripes along the skirting board and round the door,
+  and small coloured status lights on the wall.
 
 The fireplace, the status panel and the big neon sign share one spot on the wall: pick one.
 
 **People** (`people`): each agent picks a skin tone, hair colour, hair style, trousers and
-accent from these lists by its own id, so the same agent always looks the same. `pattern` is
+accent from these lists by its own id, so the same agent always looks the same. Each project
+gets its own shirt from `shirts` while there are colours to spare, so two teams never look
+alike until the list runs out. `pattern` is
 the shirt print (`plain`, `stripes`, `check`, `zip`) and `gear` is `helmet`, `winter` (beanie
 and scarf), `neon` (visor and glowing trim) or `none`. Shirts stay the project colour, so the
 character editor still works. A world with no `people` part keeps the painted Classic people.

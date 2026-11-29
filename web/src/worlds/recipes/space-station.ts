@@ -17,7 +17,8 @@ export const spaceStation: WorldRecipe = {
     void: '#05060f',
   },
   wall: { pattern: 'panels', base: 'hull', accent: 'hullDark', trim: '#2a303c' },
-  floor: { pattern: 'grid', base: '#3e4656', accent: '#56607a' },
+  // Two steps darker than the walls, so the room is not one flat grey.
+  floor: { pattern: 'grid', base: '#2c3240', accent: '#4a546a' },
   window: {
     outside: 'stars-planet',
     frame: 'panel',
@@ -28,19 +29,27 @@ export const spaceStation: WorldRecipe = {
       night: ['void', '#0a0c1e'],
     },
   },
-  desks: { top: 'steel', front: '#7a869a', style: 'hover', glow: 'cyan' },
+  desks: {
+    top: 'steel',
+    front: '#7a869a',
+    style: 'hover',
+    glow: 'cyan',
+    props: ['ration', 'pod', 'tool'],
+  },
   chairs: { seat: '#4a5a7a', frame: '#232934' },
   monitors: { frame: '#1e2430' },
   plants: { pot: '#d0d6e0', leaf: '#3a9a8a', kind: 'alien', glow: '#9bffd8' },
   lamps: { pole: '#2a303c', shade: '#bff4ff', glow: 'cyan' },
-  shelves: { wood: 'hullDark', books: ['cyan', '#f0a040', '#e0e4ea', '#8a6bd8'] },
-  board: { frame: 'panel' },
-  rug: { pattern: 'stripes', base: '#2a3a52', accent: '#3a5a7a' },
+  shelves: { wood: '#7a869a', books: ['cyan', '#f0a040', '#e0e4ea', '#8a6bd8'] },
+  // Dark glass with cyan writing.
+  board: { frame: 'panel', surface: '#0e1a26', lines: '#2f5a6a', text: 'cyan' },
+  // Deep teal with a hazard-orange edge.
+  rug: { pattern: 'plain', base: '#1f4a4f', accent: '#e07a2a' },
   door: { wood: 'panel', handle: 'cyan' },
   clock: { face: '#0e1a2a', rim: 'cyan' },
   machines: { body: '#6a7488', light: 'cyan' },
   sofa: { base: '#3a4a6a', cushion: '#5a6a8a' },
-  extras: ['floating-screens', 'status-lights'],
+  extras: ['floating-screens', 'status-lights', 'hazard-trim'],
   lighting: {
     morning: { ambient: '#c8d8ff', ambientStrength: 0.08, lampGlow: 0.3, windowLight: 0.15 },
     day: { ambient: '#ffffff', ambientStrength: 0, lampGlow: 0.2, windowLight: 0.12 },
