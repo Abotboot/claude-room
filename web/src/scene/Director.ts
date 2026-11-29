@@ -14,7 +14,7 @@ import type { Office } from './Office';
 import { FxDirector } from './FxDirector';
 import { SHIRTS, pickBy } from './palette';
 import { findPath } from './pathfinding';
-import type { SpriteSet } from './sprites';
+import type { PeopleSource, SpriteSet } from './sprites';
 import { assignTargets, type Target } from './targets';
 import { TeamLayer } from './TeamLayer';
 import { screenMode } from './screen-mode';
@@ -46,6 +46,8 @@ export class Director {
   private deskOwners: ReadonlyMap<number, string> = new Map();
   private config: RoomConfig = emptyConfig();
   private shirts: readonly number[] = SHIRTS;
+  /** A drawn world's people; null draws the painted Classic people. */
+  private people: PeopleSource | null = null;
   private approvals: readonly PendingApproval[] = [];
   /** Only the approval the queue card shows in full gets bubble buttons. */
   private cardApproval: string | null = null;
@@ -112,6 +114,7 @@ export class Director {
           char.pose = target.pose;
           char.seated = target.seated;
         }
+        this.dress(char);
         char.setEnergyVisible(this.energyVisible);
         const id = agent.id;
         char.on('pointertap', () => this.onPick(id));
@@ -167,6 +170,20 @@ export class Director {
   setShirts(shirts: readonly number[]): void {
     this.shirts = shirts.length > 0 ? shirts : SHIRTS;
     this.setConfig(this.config);
+  }
+
+  /** The world's people (null: the painted ones): everyone in the room is redrawn in place. */
+  setPeople(people: PeopleSource | null): void {
+    this.people = people;
+    for (const char of this.chars.values()) this.dress(char);
+  }
+
+  private dress(char: Character): void {
+    const s = this.sprites;
+    const skin = this.people?.skinFor(char.agentId, char.helper) ?? null;
+    if (skin) char.setSkin(skin.frames, skin.mask);
+    else if (char.helper) char.setSkin(s.junior, null);
+    else char.setSkin(s.agent, s.agentMask);
   }
 
   /** Character editor settings changed: restyle everyone in place. */

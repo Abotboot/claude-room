@@ -2,8 +2,10 @@ import type { Container } from 'pixi.js';
 import type { Director } from '../scene/Director';
 import type { Office } from '../scene/Office';
 import { SHIRTS } from '../scene/palette';
+import type { SpriteSet } from '../scene/sprites';
 import type { Sidebar } from '../ui/sidebar';
 import type { WorldEntry } from './index';
+import { WorldPeople } from './people-sheets';
 import { bindWorldPicker, startWorld } from './world-picker';
 import { WorldFx } from './WorldFx';
 
@@ -12,6 +14,8 @@ export interface WorldDeps {
   /** The scene container: the extras' animation goes just above the room. */
   readonly scene: Container;
   readonly director: Director;
+  /** The painted people, which a world with its own people is drawn from. */
+  readonly sprites: SpriteSet;
   readonly sidebar: Sidebar;
   /** The stream overlay draws no room, so no extras either. */
   readonly overlay: boolean;
@@ -31,8 +35,18 @@ export function mountWorlds(d: WorldDeps): MountedWorlds {
   const fx = new WorldFx();
   if (!d.overlay) d.scene.addChildAt(fx, d.scene.getChildIndex(d.office) + 1);
   let current = startWorld(location.search);
+  let people: WorldPeople | null = null;
+  const dressPeople = (entry: WorldEntry) => {
+    const figures = entry.world?.people.figures ?? null;
+    const old = people;
+    people = figures ? new WorldPeople(d.sprites, figures) : null;
+    d.director.setPeople(people);
+    // Everyone wears the new frames now, so the old drawn sheets can go.
+    old?.destroy();
+  };
   const apply = (entry: WorldEntry, picked: boolean) => {
     current = entry;
+    dressPeople(entry);
     d.office.setWorld(entry.world);
     fx.setWorld(entry.world);
     const shirts = entry.world?.people.shirts ?? SHIRTS;

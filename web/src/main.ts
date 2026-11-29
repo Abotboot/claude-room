@@ -217,6 +217,7 @@ async function boot(): Promise<void> {
     office,
     scene,
     director,
+    sprites,
     sidebar,
     overlay: view.overlay,
     phone: phone.phone,

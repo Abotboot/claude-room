@@ -91,8 +91,10 @@ export class Character extends Container {
     .rect(-18, -1, 4, 4)
     .rect(14, -1, 4, 4)
     .fill(C.ask);
-  private readonly frames: Frames;
-  private readonly maskFrames: Frames | null;
+  private frames: Frames;
+  private maskFrames: Frames | null;
+  /** A helper (subagent): the smaller sheet, a painted shirt and no hat. */
+  readonly helper: boolean;
   private readonly sprites: SpriteSet;
   private hatFrames: Frames | null = null;
   private look: Look;
@@ -116,6 +118,7 @@ export class Character extends Container {
     this.agentId = agent.id;
     this.point = spawn;
     const junior = agent.parentId !== null;
+    this.helper = junior;
     this.frames = junior ? sprites.junior : sprites.agent;
     this.maskFrames = junior ? null : sprites.agentMask;
     for (const s of [this.body, this.shirt, this.hat]) {
@@ -179,6 +182,19 @@ export class Character extends Container {
   private get shownName(): string {
     const { name, project, parentId } = this.agent;
     return parentId === null ? renameAgent(name, project, this.look.name) : name;
+  }
+
+  /**
+   * Draw with other frames of the same layout (a drawn world's people, or the painted ones
+   * again). A helper keeps the helper sheet's size.
+   */
+  setSkin(frames: Frames, mask: Frames | null): void {
+    if (frames === this.frames && mask === this.maskFrames) return;
+    this.frames = frames;
+    this.maskFrames = this.helper ? null : mask;
+    this.hatFrames = this.look.hat && this.maskFrames ? this.sprites.hats[this.look.hat] : null;
+    this.hat.visible = this.hatFrames !== null;
+    this.applyFrame();
   }
 
   /** Shirt color, hat and display name from the character editor (applied live). */

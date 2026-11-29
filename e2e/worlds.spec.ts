@@ -54,3 +54,19 @@ test('the command palette can pick a world', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('data-world', 'neon');
 });
+
+test('people are re-drawn for each world as it switches, without errors', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/?demo&test&world=neon');
+  await ready(page);
+  await page.locator('#settings-toggle').click();
+  // The demo walks its agents in; switch with them in the room (each world draws its people).
+  await page.waitForTimeout(3_000);
+  for (const world of ['station', 'cabin', 'classic', 'neon']) {
+    await page.locator('#look-world').selectOption(world);
+    await expect(page.locator('html')).toHaveAttribute('data-world', world);
+    await page.waitForTimeout(400);
+  }
+  expect(errors).toEqual([]);
+});
