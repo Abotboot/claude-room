@@ -46,3 +46,11 @@ export function pickWorld(search: string, saved: string | null): WorldEntry {
   if (param !== null && WORLDS.some((w) => w.id === param)) return worldById(param);
   return worldById(saved);
 }
+
+/**
+ * Whether the Classic window effects (rain on the glass, the pigeon on the sill, the window
+ * cleaner) belong in this world's window: in Classic and in a world looking out on the city.
+ * A world with its own view (stars, snowy forest, neon rain) draws its own weather.
+ */
+export const classicWindow = (world: World | null): boolean =>
+  world === null || world.window.outside === 'city';

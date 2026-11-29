@@ -2,25 +2,21 @@ import { Graphics } from 'pixi.js';
 import { prefersReducedMotion } from '../ui/motion';
 import type { Theme } from '../scene/office-look';
 import { bulbs, hearth, screens, steamVents } from './extras';
+import { BLINK_MS, FLAME_MS, fxKey, SCAN_MS, STEAM_MS } from './fx-key';
 import { neonFlicker, precipitation, statusBlink } from './fx-parts';
 import type { World } from './recipe';
-
-const BLINK_MS = 700;
-const FLAME_MS = 140;
-const STEAM_MS = 2400;
-const SCAN_MS = 120;
-/** Rain and snow in the window move in small steps. */
-const FALL_MS = 60;
 
 /**
  * The moving part of a drawn world's extras: blinking lights, steam from the radiator, a scan
  * line on the floating screens, the fire's flicker, neon flicker, the status panel and rain or
- * snow in the window. Redrawn only when a step changes.
+ * snow in the window. Redrawn only when a step changes. Focus mode holds it still, with no rain
+ * or snow.
  */
 export class WorldFx extends Graphics {
   private world: World | null = null;
   private elapsed = 0;
   private key = '';
+  private enabled = true;
 
   /** `theme`: the time of day the room shows now (snow falls only at night). */
   constructor(private readonly theme: () => Theme | null = () => null) {
@@ -34,15 +30,18 @@ export class WorldFx extends Graphics {
     this.visible = world !== null && (world.extras.length > 0 || world.window.outside !== 'city');
   }
 
+  /** Focus mode (off): the lights hold still and nothing falls past the window. */
+  setEnabled(on: boolean): void {
+    this.enabled = on;
+  }
+
   update(dtMs: number): void {
     const w = this.world;
     if (!w || !this.visible) return;
-    this.elapsed += prefersReducedMotion() ? 0 : dtMs;
+    const still = !this.enabled;
+    this.elapsed += still || prefersReducedMotion() ? 0 : dtMs;
     const t = this.elapsed;
-    const key = [BLINK_MS, FLAME_MS, STEAM_MS / 6, SCAN_MS, FALL_MS]
-      .map((ms) => Math.floor(t / ms))
-      .join(':')
-      .concat(this.theme() ?? '');
+    const key = fxKey(w, this.theme(), t, still);
     if (key === this.key) return;
     this.key = key;
     this.clear();
@@ -52,7 +51,7 @@ export class WorldFx extends Graphics {
     if (w.extras.includes('steam')) this.steam(t);
     if (w.extras.includes('neon-signs')) neonFlicker(this, Math.floor(t / FLAME_MS));
     if (w.extras.includes('status-lights')) statusBlink(this, w, Math.floor(t / BLINK_MS));
-    precipitation(this, w, this.theme(), t);
+    if (!still) precipitation(this, w, this.theme(), t);
   }
 
   private lights(w: World, t: number): void {

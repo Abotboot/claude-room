@@ -6,6 +6,7 @@ import type { Graphics } from 'pixi.js';
 import type { Theme } from '../scene/office-look';
 import { WINDOW_PANES } from '../scene/weather';
 import { signBoxes, statusLeds } from './draw-signs';
+import { falling } from './fx-key';
 import type { World } from './recipe';
 
 /** A stable pseudo-random number for (a, b), 0..1. */
@@ -17,9 +18,9 @@ const DROPS = 22;
 
 /** Snow falls past the panes at night (cabin); rain always streaks a rainy city. */
 export function precipitation(g: Graphics, w: World, theme: Theme | null, t: number): void {
-  const snow = w.window.outside === 'forest-snow' && theme === 'night';
-  const rain = w.window.outside === 'rain-neon';
-  if (!snow && !rain) return;
+  const kind = falling(w, theme);
+  if (kind === null) return;
+  const snow = kind === 'snow';
   for (const pane of WINDOW_PANES) {
     const n = snow ? FLAKES : DROPS;
     for (let i = 0; i < n; i++) {
