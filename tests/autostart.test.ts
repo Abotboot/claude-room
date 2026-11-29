@@ -2,8 +2,12 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -13,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   autostartAndRetry,
   launchOffice,
+  replaceStale,
   retrySend,
   shouldAutostart,
   takeLock,
@@ -57,6 +62,30 @@ describe('shouldAutostart', () => {
     expect(shouldAutostart({ CLAUDE_ROOM_HOME: '/tmp/x' }, HOME, reader(ready))).toBe(false);
     expect(shouldAutostart({ CLAUDE_CONFIG_DIR: '/tmp/y' }, HOME, reader(ready))).toBe(false);
   });
+
+  it('accepts the default folders however they are spelled', () => {
+    const spellings = [
+      { CLAUDE_ROOM_HOME: `${ROOM}/` },
+      { CLAUDE_CONFIG_DIR: `${join(HOME, '.claude')}/` },
+      { CLAUDE_CONFIG_DIR: `${HOME}/./.claude` },
+      { CLAUDE_ROOM_HOME: `${HOME}/x/../.claude-room` },
+    ];
+    for (const env of spellings) expect(shouldAutostart(env, HOME, reader(ready))).toBe(true);
+  });
+
+  it('follows symlinks to the default folders', () => {
+    const real = mkdtempSync(join(tmpdir(), 'claude-room-home-'));
+    try {
+      mkdirSync(join(real, '.claude'));
+      const link = join(real, 'linked');
+      symlinkSync(join(real, '.claude'), link);
+      expect(shouldAutostart({ CLAUDE_CONFIG_DIR: link }, real, () => '')).toBe(false);
+      const on = (p: string) => (p.endsWith('autostart.json') ? ON : '');
+      expect(shouldAutostart({ CLAUDE_CONFIG_DIR: link }, real, on)).toBe(true);
+    } finally {
+      rmSync(real, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('takeLock', () => {
@@ -85,6 +114,26 @@ describe('takeLock', () => {
     const lock = join(dir, 'autostart.lock');
     writeFileSync(lock, 'new');
     expect(takeLock(lock, Date.now() + 29_000)).toBe(false);
+  });
+
+  it('puts back a fresh lock it moved aside', () => {
+    const lock = join(dir, 'autostart.lock');
+    writeFileSync(lock, 'B');
+    expect(replaceStale(lock, Date.now())).toBe(false);
+    expect(readFileSync(lock, 'utf8')).toBe('B');
+    expect(readdirSync(dir)).toEqual(['autostart.lock']);
+  });
+
+  it('never overwrites a lock another hook took while the fresh one was aside', () => {
+    const lock = join(dir, 'autostart.lock');
+    writeFileSync(lock, 'B');
+    const raceC = (from: string, to: string) => {
+      renameSync(from, to);
+      writeFileSync(lock, 'C', { flag: 'wx' });
+    };
+    expect(replaceStale(lock, Date.now(), raceC)).toBe(false);
+    expect(readFileSync(lock, 'utf8')).toBe('C');
+    expect(readdirSync(dir)).toEqual(['autostart.lock']);
   });
 
   it('is false when the folder does not exist', () => {
@@ -140,12 +189,13 @@ describe('launchOffice and autostartAndRetry', () => {
     stub(
       `import { writeFileSync } from 'node:fs';\n` +
         `console.log('hello from the office');\n` +
-        `writeFileSync(${JSON.stringify(marker())}, process.argv.slice(2).join(' ') + ' ' + process.env.CLAUDE_ROOM_PORT);\n`,
+        `writeFileSync(${JSON.stringify(marker())}, process.argv.slice(2).join(' ') + ' ' + process.env.CLAUDE_ROOM_PORT + ' ' + process.cwd());\n`,
     );
     const log = join(home, '.claude-room', 'office.log');
-    launchOffice(join(home, '.claude-room', 'app'), 4999, log);
+    const app = join(home, '.claude-room', 'app');
+    launchOffice(app, 4999, log);
     await waitFor(marker());
-    expect(readFileSync(marker(), 'utf8')).toBe('--port 4999 4999');
+    expect(readFileSync(marker(), 'utf8')).toBe(`--port 4999 4999 ${realpathSync(app)}`);
     await new Promise((r) => setTimeout(r, 100));
     expect(readFileSync(log, 'utf8')).toContain('hello from the office');
   });

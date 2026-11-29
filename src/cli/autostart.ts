@@ -7,13 +7,15 @@ import { spawn } from 'node:child_process';
 import {
   closeSync,
   existsSync,
+  linkSync,
   openSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 /** A lock older than this was left by a start that crashed, so it is replaced. */
 export const LOCK_STALE_MS = 30_000;
@@ -22,6 +24,20 @@ export const RETRY_WINDOW_MS = 2_000;
 export const RETRY_EVERY_MS = 200;
 
 const roomOf = (home: string) => join(home, '.claude-room');
+
+/** One spelling per folder: resolved (no trailing slash) and, when it exists, symlinks followed. */
+const canonical = (p: string): string => {
+  const plain = resolve(p);
+  try {
+    return realpathSync.native(plain);
+  } catch {
+    return plain;
+  }
+};
+
+/** True when the variable is unset or names the default folder, however it is spelled. */
+const isDefault = (value: string | undefined, fallback: string): boolean =>
+  value === undefined || canonical(value) === canonical(fallback);
 
 /** True when autostart.json holds {"version":1,"enabled":true}. Anything else means off. */
 function enabledIn(text: string | null): boolean {
@@ -46,9 +62,8 @@ export function shouldAutostart(
 ): boolean {
   if (env.CLAUDE_ROOM_NO_AUTOSTART === '1') return false;
   const room = roomOf(home);
-  if (env.CLAUDE_ROOM_HOME !== undefined && env.CLAUDE_ROOM_HOME !== room) return false;
-  const claude = join(home, '.claude');
-  if (env.CLAUDE_CONFIG_DIR !== undefined && env.CLAUDE_CONFIG_DIR !== claude) return false;
+  if (!isDefault(env.CLAUDE_ROOM_HOME, room)) return false;
+  if (!isDefault(env.CLAUDE_CONFIG_DIR, join(home, '.claude'))) return false;
   if (!enabledIn(read(join(room, 'autostart.json')))) return false;
   return read(join(room, 'app', 'office.mjs')) !== null;
 }
@@ -86,21 +101,27 @@ const isStale = (file: string, now: number): boolean => {
 /**
  * Moves a stale lock aside and takes a new one. Moving (not deleting) means two hooks that
  * both saw it stale cannot both win: only one rename succeeds. If what was moved turns out
- * to be a fresh lock another hook just took, it is put back.
+ * to be a fresh lock another hook just took, it is put back with link, which never replaces
+ * a lock a third hook took in the meantime. The rename is a parameter so tests can race it.
  */
-function replaceStale(file: string, now: number): boolean {
+export function replaceStale(
+  file: string,
+  now: number,
+  rename: (from: string, to: string) => void = renameSync,
+): boolean {
   const aside = `${file}.${process.pid}.stale`;
   try {
-    renameSync(file, aside);
+    rename(file, aside);
   } catch {
     return false;
   }
   if (!isStale(aside, now)) {
     try {
-      renameSync(aside, file);
+      linkSync(aside, file);
     } catch {
-      // Best effort: the other hook's start is already under way.
+      // A newer lock is already in place, so that hook's start is under way.
     }
+    rmSync(aside, { force: true });
     return false;
   }
   rmSync(aside, { force: true });
@@ -113,13 +134,17 @@ export function takeLock(file: string, now: number): boolean {
   return isStale(file, now) && replaceStale(file, now);
 }
 
-/** Starts app/office.mjs on its own, with its output in the log. Never throws. */
+/**
+ * Starts app/office.mjs on its own, with its output in the log. It runs from the app folder,
+ * not the folder of the session that started it. Never throws.
+ */
 export function launchOffice(appDir: string, port: number, log: string): void {
   let fd: number | null = null;
   try {
     fd = openSync(log, 'a', 0o600);
     const child = spawn(process.execPath, [join(appDir, 'office.mjs'), '--port', String(port)], {
       detached: true,
+      cwd: appDir,
       stdio: ['ignore', fd, fd],
       env: { ...process.env, CLAUDE_ROOM_PORT: String(port) },
     });
