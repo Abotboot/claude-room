@@ -212,3 +212,36 @@
   height: 100%;
   background: var(--accent);
 }
+
+/* The Claude Room Times */
+.stats.paper {
+  background: #f1ead8;
+  color: var(--ink);
+  max-width: 520px;
+}
+.paper-masthead {
+  font-family: var(--pixel);
+  font-size: 26px;
+  text-align: center;
+  border-bottom: 3px double var(--ink);
+  padding-bottom: 6px;
+}
+.paper-dateline {
+  text-align: center;
+  font-size: 12px;
+  margin: 4px 0 12px;
+  color: #5a4232;
+}
+.paper-headline {
+  font-family: var(--pixel);
+  font-size: 22px;
+  font-weight: 500;
+  margin: 0 0 10px;
+}
+.paper-stories {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
