@@ -71,6 +71,8 @@ async function main(): Promise<void> {
       if (flags.approve === false) await setApproveFromScreen(flags, false);
       if (flags.messages === false) await setMessages(flags, false);
       if (flags.github === false) await setGithub(flags, false);
+      // TODO(Task 4, start at login): pass loginItemOn from ./login-item here, so turning
+      // autostart off keeps the app copy that the LaunchAgent runs.
       if (flags.autostart === false) await setAutostart(flags, false);
       if (onlyTurningOff(flags)) return;
       if (!(await install(flags))) return;

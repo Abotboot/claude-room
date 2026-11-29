@@ -136,7 +136,10 @@ export async function setAutostart(opts: AutostartOptions, on: boolean): Promise
 export async function askAutostart(
   opts: AutostartOptions & { autostart: boolean | null },
 ): Promise<void> {
-  if (opts.autostart !== null) return void (await setAutostart(opts, opts.autostart));
+  // The flag is the answer: it turns autostart on without the Y/n question (and without a
+  // terminal). explain() still says what was turned on.
+  if (opts.autostart !== null)
+    return void (await setAutostart({ ...opts, yes: opts.yes || opts.autostart }, opts.autostart));
   if (!autostartDecided()) await setAutostart(opts, true);
 }
 

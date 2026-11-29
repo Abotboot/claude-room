@@ -169,9 +169,28 @@ describe('install and uninstall', () => {
     await askAutostart({ yes: false, autostart: false, from });
     expect(autostartDecided()).toBe(true);
     expect(autostartOn()).toBe(false);
-    await askAutostart({ yes: true, autostart: true, from });
+    await askAutostart({ yes: false, autostart: true, from });
     expect(autostartOn()).toBe(true);
   });
+
+  it('--autostart turns it on without --yes and without a terminal', async () => {
+    // Tests have no TTY, so confirm() would answer no: the flag must not ask at all.
+    await askAutostart({ yes: false, autostart: true, from });
+    expect(autostartOn()).toBe(true);
+    expect(existsSync(join(app(), 'office.mjs'))).toBe(true);
+    const out = logs.join('\n');
+    expect(out).toContain('Start the office by itself');
+    expect(out).toContain('The office starts by itself with your Claude Code sessions.');
+    expect(out).not.toContain('Skipped');
+  });
+
+  it('--no-autostart without loginItemOn removes the app copy', async () => {
+    await askAutostart({ yes: false, autostart: true, from });
+    await askAutostart({ yes: false, autostart: false, from });
+    expect(existsSync(app())).toBe(false);
+  });
+
+  it.todo('--no-autostart from the CLI keeps app/ while the start-at-login plist exists (Task 4)');
 
   it('uninstall removes app/, autostart.json and the login item', async () => {
     await setAutostart({ yes: true, from }, true);
