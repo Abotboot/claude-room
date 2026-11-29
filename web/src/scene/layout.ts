@@ -40,6 +40,11 @@ export interface Layout {
   readonly bossLabel: Point;
   readonly queue: readonly Point[];
   readonly spots: Readonly<Record<SpotKind, readonly Point[]>>;
+  /**
+   * Open floor for a busy office: once every desk, spot and lounge place is taken, more agents
+   * stand here (spread out, in this order) instead of piling up on the door.
+   */
+  readonly crowd: readonly Point[];
 }
 
 const r = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
@@ -87,6 +92,15 @@ export const LAYOUT: Layout = {
     sofa: [p(905, 778), p(965, 778), p(1025, 778)],
     lounge: [p(150, 300), p(205, 300), p(260, 300), p(150, 350), p(205, 350), p(260, 350)],
   },
+  crowd: [
+    // Between the two desk rows, then along the bottom, then beside the boss queue.
+    ...[120, 180, 240, 300, 360, 420, 480, 540, 600, 660, 720, 780, 840, 900].map((x) => p(x, 560)),
+    ...[120, 180, 240, 300, 360, 420, 480, 540, 600, 660, 720, 780].map((x) => p(x, 765)),
+    p(720, 372),
+    p(780, 372),
+    p(840, 372),
+    p(900, 330),
+  ],
   blocked: [
     r(0, 0, 1080, 150), // wall
     r(0, 0, 14, 810),

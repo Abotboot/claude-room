@@ -110,6 +110,9 @@ export function assignTargets(
     return free ?? fallback;
   };
 
+  /** No desk or spot left: the lounge, then the open floor, and only then the door. */
+  const overflow = (): Point => pick(layout.spots.lounge, pick(layout.crowd, layout.door));
+
   // Seats and queue first: they are fixed per agent.
   const queuePoint = (a: Agent): Point => {
     const i = state.bossQueue.indexOf(a.id);
@@ -122,9 +125,8 @@ export function assignTargets(
     let point: Point;
     if (want.place === 'door') point = layout.door;
     else if (want.place === 'queue') point = queuePoint(a);
-    else if (want.place === 'seat')
-      point = desk ? desk.chair : pick(layout.spots.lounge, layout.door);
-    else point = pick(layout.spots[want.place], pick(layout.spots.lounge, layout.door));
+    else if (want.place === 'seat') point = desk ? desk.chair : overflow();
+    else point = pick(layout.spots[want.place], overflow());
     if (want.place !== 'door') taken.add(pointKey(point));
     result.set(a.id, {
       point,
