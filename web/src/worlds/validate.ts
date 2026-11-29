@@ -97,7 +97,7 @@ function part(name: string, raw: unknown, pal: Palette, n: Notes): Record<string
   }
   const spec = PARTS[name] ?? {};
   for (const key of Object.keys(raw))
-    if (!(key in spec)) n.add(`${name}.${key}: not something a ${name} has; skipped.`);
+    if (!Object.hasOwn(spec, key)) n.add(`${name}.${key}: not something a ${name} has; skipped.`);
   return Object.fromEntries(
     Object.entries(spec).map(([key, field]) => {
       const v = raw[key];
@@ -248,7 +248,7 @@ export function checkRecipe(raw: unknown): Checked {
   }
   const pal = readPalette(raw.palette, n);
   for (const key of Object.keys(raw))
-    if (!(key in PARTS) && !OTHER_KEYS.has(key))
+    if (!Object.hasOwn(PARTS, key) && !OTHER_KEYS.has(key))
       n.add(`${key}: not a part this world knows; skipped.`);
   const parts = Object.fromEntries(Object.keys(PARTS).map((k) => [k, part(k, raw[k], pal, n)]));
   const world = {
