@@ -14,14 +14,28 @@ let child: ChildProcess | null = null;
 const dirs: string[] = [];
 
 beforeAll(() => {
-  if (!existsSync(OFFICE)) execFileSync('pnpm', ['exec', 'tsup'], { stdio: 'ignore' });
-}, 60_000);
+  // Always rebuild: a stale dist/office.mjs would test old code. The web app comes from
+  // vite, not tsup, so build it too on a fresh checkout where it is missing.
+  if (!existsSync(join(DIST, 'web', 'index.html')))
+    execFileSync('pnpm', ['exec', 'vite', 'build', '--config', 'vite.config.ts'], {
+      stdio: 'ignore',
+    });
+  execFileSync('pnpm', ['exec', 'tsup'], { stdio: 'ignore' });
+}, 180_000);
 
-afterEach(() => {
-  child?.kill();
+/** Stop the office and wait until it has closed its store, before its folders go. */
+const stop = (proc: ChildProcess): Promise<void> =>
+  new Promise((resolve) => {
+    if (proc.exitCode !== null || proc.signalCode !== null) return resolve();
+    proc.once('exit', () => resolve());
+    proc.kill();
+  });
+
+afterEach(async () => {
+  if (child) await stop(child);
   child = null;
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
+}, 15_000);
 
 const tempDir = (name: string): string => {
   const dir = mkdtempSync(join(tmpdir(), `claude-room-${name}-`));
@@ -64,12 +78,14 @@ describe('dist/office.mjs (the office copy that runs in the background)', () => 
     const app = tempDir('app');
     for (const name of COPIED) cpSync(join(DIST, name), join(app, name), { recursive: true });
     const port = await freePort();
+    const home = tempDir('home');
+    const claude = tempDir('claude');
     child = spawn(process.execPath, [join(app, 'office.mjs'), '--port', String(port)], {
       cwd: app,
       env: {
         ...process.env,
-        CLAUDE_ROOM_HOME: tempDir('home'),
-        CLAUDE_CONFIG_DIR: tempDir('claude'),
+        CLAUDE_ROOM_HOME: home,
+        CLAUDE_CONFIG_DIR: claude,
         CLAUDE_ROOM_PORT: '1',
       },
       stdio: 'ignore',
@@ -77,5 +93,8 @@ describe('dist/office.mjs (the office copy that runs in the background)', () => 
     const body = await waitForHealth(port, 10_000);
     expect(body.background).toBe(true);
     expect(body.version).toBe(pkg.version);
+    // The background office never installs hooks: no settings written, no emitter copied.
+    expect(existsSync(join(claude, 'settings.json'))).toBe(false);
+    expect(existsSync(join(home, 'emit.mjs'))).toBe(false);
   }, 20_000);
 });
