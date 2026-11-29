@@ -1,5 +1,6 @@
 import type { Agent, RoomState } from '../../../src/shared/state';
 import type { Layout, Point, SpotKind } from './layout';
+import { idleWander } from './wander';
 
 export type Pose =
   | 'sit-type'
@@ -14,7 +15,9 @@ export type Pose =
   | 'nap'
   | 'coffee'
   | 'error'
-  | 'leave';
+  | 'leave'
+  /** Standing next to the senior for a subagent hand-off. */
+  | 'handoff';
 
 export interface Target {
   readonly point: Point;
@@ -66,7 +69,13 @@ export function wantFor(agent: Agent): Want {
 const pointKey = (t: Point) => `${t.x},${t.y}`;
 
 /** Decide where every agent should stand, without two agents sharing a spot. */
-export function assignTargets(state: RoomState, layout: Layout): Map<string, Target> {
+/** `now` and `wander` drive idle breaks (coffee, window, …); wander=false keeps everyone put. */
+export function assignTargets(
+  state: RoomState,
+  layout: Layout,
+  now = Date.now(),
+  wander = true,
+): Map<string, Target> {
   const taken = new Set<string>();
   const result = new Map<string, Target>();
   const agents = Object.values(state.agents).sort(
@@ -85,7 +94,7 @@ export function assignTargets(state: RoomState, layout: Layout): Map<string, Tar
   };
 
   for (const a of agents) {
-    const want = wantFor(a);
+    const want = idleWander(a, now, wander) ?? wantFor(a);
     const desk = layout.desks[a.deskIndex];
     let point: Point;
     if (want.place === 'door') point = layout.door;

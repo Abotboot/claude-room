@@ -37,6 +37,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 13px/1.45 var(--mono);
+  /* Pixelify Sans has a broken "fi" ligature ("first" shows as "Arst"). */
+  font-variant-ligatures: none;
 }
 button {
   font: inherit;
@@ -83,6 +85,15 @@ button {
   margin: 6px 0;
   font-size: 15px;
 }
+.empty .steps {
+  margin: 8px 0 10px;
+  padding-left: 22px;
+  text-align: left;
+  font-size: 15px;
+}
+.empty .steps li {
+  margin: 6px 0;
+}
 .empty .hint {
   font-size: 14px;
   color: #7a5a44;
@@ -104,7 +115,7 @@ button {
   bottom: 14px;
   display: flex;
   flex-wrap: wrap-reverse;
-  gap: 8px;
+  gap: 6px;
   /* Spans the stage so it wraps instead of running under the sidebar; only the groups take clicks. */
   pointer-events: none;
 }
@@ -121,7 +132,7 @@ button {
   font-family: var(--pixel);
   font-size: 13px;
   white-space: nowrap;
-  padding: 4px 10px;
+  padding: 4px 8px;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -187,6 +198,8 @@ button {
   box-shadow: 3px 3px 0 var(--ink);
   padding: 12px 14px 14px;
   font-family: var(--pixel);
+  max-height: calc(100% - 72px);
+  overflow: auto;
   z-index: 5;
 }
 .settings header {
@@ -505,6 +518,82 @@ h1 {
   margin-top: 6px;
   overflow-wrap: anywhere;
 }
+.queue-detail {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  /* No height cap: everything the boss approves is on screen, nothing hides below a fold. */
+  overflow-x: auto;
+  background: var(--ink);
+  color: var(--cream);
+  border: 2px solid var(--ink);
+  font: 12px/1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.queue-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.btn {
+  font-family: var(--pixel);
+  font-size: 14px;
+  padding: 4px 16px;
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--ink);
+  cursor: pointer;
+}
+.btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+.btn-allow {
+  background: var(--ok);
+}
+.btn-deny {
+  background: var(--cream);
+}
+.queue-note {
+  margin-top: 6px;
+  color: var(--warn);
+  font-size: 12px;
+}
+.queue-lines {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.queue-lines:empty {
+  display: none;
+}
+.queue-card.flash {
+  animation: queue-flash 0.6s steps(3) 2;
+}
+@keyframes queue-flash {
+  50% {
+    outline: 3px solid var(--warn);
+  }
+}
+.queue-count {
+  margin-top: 8px;
+  color: var(--warn);
+  font-size: 12px;
+}
+.queue-count:empty {
+  display: none;
+}
+.queue-note:empty {
+  display: none;
+}
 .queue-tip {
   margin-top: 10px;
   color: var(--muted);
@@ -761,4 +850,345 @@ body.overlay .stage {
   * {
     scroll-behavior: auto;
   }
+}
+
+/* Hats key: the first frame of each hat sheet, cropped to the hat and shown at 2x. */
+.hat-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.hat-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hat-ico {
+  display: inline-block;
+  width: 40px;
+  height: 26px;
+  background-repeat: no-repeat;
+  background-size: 384px 1824px;
+  background-position: -12px 0;
+  image-rendering: pixelated;
+}
+.hat-crown {
+  background-image: url('/assets/sprites/hat-crown.png');
+}
+.hat-cap {
+  background-image: url('/assets/sprites/hat-cap.png');
+}
+.hat-headband {
+  background-image: url('/assets/sprites/hat-headband.png');
+  background-position: -12px -10px;
+}
+
+/* Toasts when an agent starts waiting for you (top right of the office). */
+.toasts {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(360px, calc(100% - 32px));
+  pointer-events: none;
+  z-index: 5;
+}
+.toast {
+  pointer-events: auto;
+  font-family: var(--pixel);
+  font-size: 13px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  border-left: 6px solid var(--accent);
+  padding: 6px 10px;
+  cursor: pointer;
+  animation: toast-in 0.2s ease-out;
+}
+.toast:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+body.overlay .toasts {
+  display: none;
+}
+
+/* Mini window (Document Picture-in-Picture): counters and the boss queue only. */
+body.compact {
+  padding: 12px;
+  overflow: auto;
+}
+.compact-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.compact .chip.ask.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.compact-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.compact-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.compact-name {
+  font-family: var(--pixel);
+  font-size: 14px;
+}
+.compact-wait {
+  color: var(--muted);
+}
+.compact-q {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.compact-empty {
+  color: var(--muted);
+}
+
+/* Settings: the General section above the character editor. */
+.settings-general {
+  border-bottom: 1px dashed rgba(42, 29, 26, 0.35);
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+}
+.settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.settings .switch {
+  min-width: 52px;
+  font-family: var(--pixel);
+  font-size: 12px;
+  padding: 2px 10px;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+.settings .switch[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--cream);
+}
+.settings-hint {
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #7a5a44;
+}
+.settings-sub {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.chip.cost.over {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.settings-office {
+  border-bottom: 1px dashed rgba(42, 29, 26, 0.35);
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+}
+.office-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.office-grid label {
+  margin: 0;
+  font-size: 11px;
+}
+.office-grid select {
+  font-size: 12px;
+}
+
+/* Desk zoom: the card beside the zoomed-in desk (bottom sheet on narrow screens). */
+.desk-view {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  bottom: 64px;
+  width: 348px;
+  overflow: auto;
+  background: var(--cream);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 12px 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  z-index: 6;
+}
+.desk-view[hidden] {
+  display: none;
+}
+.desk-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.desk-title {
+  margin: 0;
+  font-family: var(--pixel);
+  font-size: 17px;
+  font-weight: 500;
+}
+.desk-meta {
+  color: #7a5a44;
+  margin-top: 2px;
+}
+.desk-close {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.desk-doing {
+  margin: 10px 0 8px;
+  font-family: var(--pixel);
+  font-size: 14px;
+}
+.desk-screen {
+  background: #16120f;
+  color: var(--text);
+  border: 2px solid var(--ink);
+  padding: 8px;
+}
+.desk-screen-title {
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.desk-code {
+  margin: 0;
+  font: 11px/1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 210px;
+  overflow: auto;
+}
+.desk-code .ln-add {
+  color: var(--ok);
+}
+.desk-code .ln-del {
+  color: var(--bad);
+}
+.desk-full {
+  margin-top: 8px;
+  font-family: var(--pixel);
+  font-size: 13px;
+  padding: 4px 12px;
+  color: var(--ink);
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  cursor: pointer;
+}
+.desk-sub {
+  margin: 14px 0 6px;
+  font-family: var(--pixel);
+  font-size: 14px;
+  font-weight: 500;
+}
+.desk-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.desk-note {
+  background: #f6dd8a;
+  border: 1px solid rgba(42, 29, 26, 0.4);
+  padding: 5px 6px;
+  font-size: 11px;
+  box-shadow: 1px 2px 0 rgba(42, 29, 26, 0.25);
+}
+.desk-note-in_progress {
+  background: #f3b98f;
+}
+.desk-note-completed {
+  background: #c9e3a8;
+  text-decoration: line-through;
+}
+.desk-note-col {
+  display: block;
+  font-family: var(--pixel);
+  font-size: 11px;
+  opacity: 0.7;
+  text-decoration: none;
+}
+.desk-recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.desk-recent .time {
+  color: #7a5a44;
+  margin-right: 6px;
+}
+.desk-close:focus-visible,
+.desk-full:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  .desk-view {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 48%;
+  }
+}
+body.kiosk .desk-view,
+body.overlay .desk-view {
+  display: none;
 }

@@ -111,7 +111,7 @@ describe('assignTargets', () => {
   it('puts working agents at their own desk', () => {
     const s = build([hooks.editStart]);
     expect(assignTargets(s, LAYOUT).get('sess-1')).toEqual({
-      point: LAYOUT.desks[0]?.chair,
+      point: LAYOUT.desks[s.agents['sess-1']?.deskIndex ?? -1]?.chair,
       pose: 'sit-type',
       seated: true,
       urgent: false,
@@ -139,6 +139,8 @@ describe('theme', async () => {
   it('is night late and early, evening otherwise', () => {
     expect(autoTheme(new Date(2026, 0, 1, 22))).toBe('night');
     expect(autoTheme(new Date(2026, 0, 1, 3))).toBe('night');
-    expect(autoTheme(new Date(2026, 0, 1, 14))).toBe('evening');
+    expect(autoTheme(new Date(2026, 0, 1, 14))).toBe('day');
+    expect(autoTheme(new Date(2026, 0, 1, 18))).toBe('evening');
+    expect(autoTheme(new Date(2026, 0, 1, 7))).toBe('morning');
   });
 });

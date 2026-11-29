@@ -1,4 +1,9 @@
 import {
+  approvalsForAgent,
+  type Decision,
+  type PendingApproval,
+} from '../../../src/shared/approvals';
+import {
   displayName,
   emptyConfig,
   resolveLook,
@@ -7,6 +12,7 @@ import {
 } from '../../../src/shared/config';
 import type { LogEntry } from '../../../src/shared/log';
 import { PRICE_NOTE, formatUsd } from '../../../src/shared/pricing';
+import type { ApprovalTarget, DecideResult } from '../net/approver';
 import type { Agent, RoomState } from '../../../src/shared/state';
 import { SHIRTS, pickBy } from '../scene/palette';
 import { ALL_ROOMS, type RoomView } from '../scene/rooms';
@@ -64,6 +70,21 @@ const DOT: Record<Agent['status'], string> = {
   lounging: '',
 };
 
+export type DecideFn = (target: ApprovalTarget, decision: Decision) => Promise<DecideResult>;
+
+const NOTE: Record<DecideResult, string> = {
+  ok: '',
+  gone: 'Already answered or timed out.',
+  error: 'Could not send. Answer in the terminal.',
+};
+/** How long Allow / Deny stay disabled after another request appears on the card. */
+export const ARM_DELAY_MS = 400;
+const linesLabel = (detail: string) => {
+  const n = detail.split('\n').length;
+  return n === 1 ? '1 line' : `${n} lines, all shown`;
+};
+const TOO_LONG = 'Too long to review here. Deny, or answer in the terminal.';
+
 export class Sidebar {
   private state: RoomState | null = null;
   /** Time used for the boss-queue wait clock (replay shows its own time). */
@@ -72,8 +93,20 @@ export class Sidebar {
   private room = ALL_ROOMS;
   private view: RoomView | undefined;
   private config: RoomConfig = emptyConfig();
+  private approvals: readonly PendingApproval[] = [];
+  /** The approval the Allow / Deny buttons currently act on. */
+  private shownApproval: string | null = null;
+  private shownTruncated = false;
+  /** Told whenever the card starts showing another approval (bubbles follow the card). */
+  private cardListener: (id: string | null) => void = () => undefined;
+  private armTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly onPick: (agentId: string) => void = () => undefined) {
+  constructor(
+    private readonly onPick: (agentId: string) => void = () => undefined,
+    private readonly decideFn: DecideFn = () => Promise.resolve('error'),
+  ) {
+    $('queue-allow').addEventListener('click', () => void this.decide('allow'));
+    $('queue-deny').addEventListener('click', () => void this.decide('deny'));
     const tick = () => {
       $('clock').textContent = new Date().toLocaleString([], {
         weekday: 'short',
@@ -176,6 +209,34 @@ export class Sidebar {
     if (this.state) this.setState(this.state, this.view);
   }
 
+  onCardChange(listener: (id: string | null) => void): void {
+    this.cardListener = listener;
+    listener(this.shownApproval);
+  }
+
+  setApprovals(items: readonly PendingApproval[]): void {
+    this.approvals = items;
+    this.renderQueue();
+  }
+
+  /** Same entry point for the queue card buttons and the ask bubble buttons. */
+  async decide(decision: Decision, id = this.shownApproval): Promise<void> {
+    // The nonce of this exact request goes along, so the answer can only apply to it.
+    const target = id ? this.approvals.find((a) => a.id === id) : undefined;
+    if (!target) return;
+    // Allow only for what the card shows in full; the server refuses it too.
+    if (decision === 'allow' && (id !== this.shownApproval || this.shownTruncated)) return;
+    const buttons = [$('queue-allow'), $('queue-deny')] as HTMLButtonElement[];
+    const mine = id === this.shownApproval;
+    if (mine) buttons.forEach((b) => (b.disabled = true));
+    const result = await this.decideFn(target, decision);
+    if (id === this.shownApproval) {
+      $('queue-note').textContent = NOTE[result];
+      buttons.forEach((b) => (b.disabled = result === 'ok'));
+      if (this.shownTruncated && result !== 'ok') $('queue-note').textContent = TOO_LONG;
+    }
+  }
+
   addLog(entries: readonly LogEntry[]): void {
     const log = $('log');
     for (const e of entries) {
@@ -202,12 +263,13 @@ export class Sidebar {
     const firstId = s.bossQueue[0];
     const first = firstId ? s.agents[firstId] : undefined;
     box.hidden = !first;
-    if (!first) return;
+    if (!first) return void this.renderApproval(null);
     $('queue-pos').textContent = `1 of ${s.bossQueue.length}`;
     const now = this.now();
     $('queue-wait').textContent = clock(now - (first.waitingSince ?? now));
     $('queue-who').textContent = `${this.nameOf(first)} · ${first.project}`;
     $('queue-question').textContent = first.question ?? '';
+    this.renderApproval(first.id);
     $('queue-rest').replaceChildren(
       ...s.bossQueue.slice(1).flatMap((id) => {
         const a = s.agents[id];
@@ -217,5 +279,49 @@ export class Sidebar {
         return [el('li', other ? 'other-room' : '', `${who}: ${a.question ?? ''}`)];
       }),
     );
+  }
+
+  private renderApproval(agentId: string | null): void {
+    const mine = agentId ? approvalsForAgent(this.approvals, agentId) : [];
+    const pending = mine[0];
+    const id = pending?.id ?? null;
+    $('queue-approve').hidden = !pending;
+    $('queue-tip').textContent = pending
+      ? 'Answer here or in the terminal. No click: the terminal asks as usual.'
+      : "Answer it in that agent's Claude Code terminal.";
+    $('queue-count').textContent =
+      mine.length > 1 ? `Request 1 of ${mine.length} from this agent` : '';
+    $('queue-lines').textContent = pending ? linesLabel(pending.detail) : '';
+    if (id === this.shownApproval) return;
+    this.shownApproval = id;
+    this.shownTruncated = pending?.truncated ?? false;
+    $('queue-detail').textContent = pending ? `${pending.tool}: ${pending.detail}` : '';
+    $('queue-note').textContent = this.shownTruncated ? TOO_LONG : '';
+    $('queue-allow').hidden = this.shownTruncated;
+    this.armButtons(id);
+    this.cardListener(id);
+  }
+
+  /**
+   * A request that just swapped in under the cursor must not take a click meant for the one
+   * before it: the buttons wake up only after a short pause (clickjacking, double clicks).
+   */
+  private armButtons(id: string | null): void {
+    const buttons = [$('queue-allow'), $('queue-deny')] as HTMLButtonElement[];
+    buttons.forEach((b) => (b.disabled = true));
+    clearTimeout(this.armTimer);
+    if (!id) return;
+    this.armTimer = setTimeout(() => {
+      if (this.shownApproval === id) buttons.forEach((b) => (b.disabled = false));
+    }, ARM_DELAY_MS);
+  }
+
+  /** Bring the boss to the card (the bubble's Review button). */
+  review(): void {
+    const card = $('queue-box');
+    card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    card.classList.remove('flash');
+    void card.offsetWidth;
+    card.classList.add('flash');
   }
 }

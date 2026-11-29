@@ -119,6 +119,15 @@ syntax highlighting and the changed lines marked, or the command it last ran.
 
 <p align="center"><img src="docs/screenshots/monitor.png" alt="Monitor zoom showing a real Edit with the added line highlighted" width="720"></p>
 
+### Desk zoom
+
+Click a desk (not the person on it) and the camera glides in. The card beside it shows who
+works there, their model, cost and context left, what they are doing, the real code or
+command on their screen, their todos as sticky notes and their latest actions. Esc or a click
+on the floor zooms back out.
+
+<p align="center"><img src="docs/screenshots/desk-zoom.png" alt="Desk zoom: one desk up close with a card showing the agent, its terminal command and latest actions" width="720"></p>
+
 ### Energy, cost and hats
 
 Read from each session's transcript in `~/.claude/projects`. The bar over a character is the
@@ -146,8 +155,13 @@ Press **Replay** (or open `http://localhost:4777/?replay`) to scrub through the 
 ### Day stats and recording
 
 **Stats** opens today's wall: files changed, tests passed and failed, commits, estimated cost,
-boss visits, average wait, the busiest agent and activity by hour. **Record 10s** saves a WebM
-clip of the office.
+boss visits, average wait, the busiest agent and activity by hour.
+
+**Record 10s** saves a clip of the office. The button next to it switches between **WebM**
+video and **GIF** (480 px wide, easy to drop into a chat or a pull request). To record an
+earlier moment, open **Replay**, move the timeline to where you want to start, pick a speed
+and press **Record replay**: it records what plays until you click again or the replay stops
+(up to 60 s of WebM or 20 s of GIF).
 
 <p align="center"><img src="docs/screenshots/stats.png" alt="Today's stats: files changed, tests, commits, cost, boss visits and an hourly heatmap" width="720"></p>
 
@@ -155,6 +169,16 @@ clip of the office.
 
 The gear button gives each project a display name, a shirt color and a hat. Settings are saved
 in `~/.claude-room/config.json`, so every open tab shows the same office.
+
+The same panel has sound and privacy switches and an optional **daily cost limit**: when
+today's estimated cost passes it, the cost chip turns red and you get one note that day. The
+limit is remembered in this browser.
+
+Some hours it rains on the office window (add `?rain` to the address to see it now). With
+reduced motion turned on in your system settings, it never rains.
+
+**Mini** (Chrome and Edge) opens a small always-on-top window with only the boss queue and the
+counters, for when the office tab is hidden behind other windows.
 
 ### Privacy, kiosk and stream overlay
 
@@ -165,7 +189,19 @@ in `~/.claude-room/config.json`, so every open tab shows the same office.
   the mouse pointer hides after 3 seconds. Good for a spare screen or a TV.
 - `http://localhost:4777/?overlay=1`: transparent background with only the characters and
   their bubbles, for an OBS browser source.
-- Lighting: **Auto** follows the clock, or pick **Evening** or **Night**.
+- Lighting: **Auto** follows the clock (morning, day, evening, night), or pick one. An empty
+  office always shows at night.
+- Office look (gear button): choose the lounge rug, the three floor plants and the item on each
+  desk. Rugs, plants and some desk items are unlocked by achievements (see **Stats**).
+- Seasons: autumn (leaves, a scarf on the coat rack, a pumpkin) from 22 September to 30
+  November, winter (pine tree, string lights, wreath, snow) from 1 December to 6 January. Pick
+  one or turn them off under the gear button.
+- The office grows with your work: a trophy shelf, a bigger bookshelf, a deluxe coffee machine
+  and a big plant on the boss desk appear as you reach milestones. Desks get messy with open
+  tasks (paper piles) and long sessions (mugs); finishing tasks clears them.
+- Visitors drop by now and then: the office cat naps on the sofa, a pigeon lands on the window
+  ledge and, in daylight, the window cleaner comes past. Add `?visitors` to see them all now.
+  Focus mode (gear button) turns visitors, idle breaks, rain and effects off.
 
 ### Sounds
 
@@ -185,14 +221,34 @@ npx claude-room --lan
 It prints a one-time link and a QR code. Phones get a read-only mobile layout with privacy mode
 always on. To preview that layout on your computer, open `http://localhost:4777/?phone=1`.
 
+### Approve from the screen (opt-in)
+
+Off by default. Turn it on to get **Allow / Deny** buttons on the boss queue card, showing the
+full command or file. The agent's speech bubble offers **Review** (jumps to the card) and
+**Deny**, never Allow:
+
+```bash
+npx claude-room install --approve-from-screen      # turn on (asks first, backup made)
+npx claude-room install --no-approve-from-screen   # turn off
+```
+
+It adds one extra `PermissionRequest` hook (`~/.claude-room/permission.mjs`) that waits up to
+55 seconds for your click. With no click, the server down, or any error it prints nothing and
+Claude asks in the terminal as usual. Nothing is ever approved automatically. See
+[Approve from the screen security](#approve-from-the-screen-security) for how it is protected.
+
 ## Screenshots
 
-|                                                                                                  |                                                                                                                          |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| <img src="docs/screenshots/night.png" alt="The office at night" width="420">                     | <img src="docs/screenshots/privacy.png" alt="Privacy mode: bubbles only say what kind of work is happening" width="420"> |
-| Night lighting                                                                                   | Privacy mode                                                                                                             |
-| <img src="docs/screenshots/kiosk.png" alt="Kiosk mode: only the office, no sidebar" width="420"> | <img src="docs/screenshots/characters.png" alt="Character editor with name, shirt color and hat" width="420">            |
-| Kiosk mode                                                                                       | Character editor                                                                                                         |
+|                                                                                                                                                |                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/night.png" alt="The office at night" width="420">                                                                   | <img src="docs/screenshots/privacy.png" alt="Privacy mode: bubbles only say what kind of work is happening" width="420">      |
+| Night lighting                                                                                                                                 | Privacy mode                                                                                                                  |
+| <img src="docs/screenshots/kiosk.png" alt="Kiosk mode: only the office, no sidebar" width="420">                                               | <img src="docs/screenshots/characters.png" alt="Character editor with name, shirt color and hat" width="420">                 |
+| Kiosk mode                                                                                                                                     | Character editor                                                                                                              |
+| <img src="docs/screenshots/morning.png" alt="The office in morning light" width="420">                                                         | <img src="docs/screenshots/day.png" alt="The office in daylight" width="420">                                                 |
+| Morning light                                                                                                                                  | Daylight                                                                                                                      |
+| <img src="docs/screenshots/visitors.png" alt="Daylight in autumn with the office cat, a pigeon on the window ledge and a courier" width="420"> | <img src="docs/screenshots/achievements.png" alt="Achievements on the stats wall with progress bars and unlocks" width="420"> |
+| Autumn and visitors                                                                                                                            | Achievements                                                                                                                  |
 
 <p align="center"><img src="docs/screenshots/phone.png" alt="Phone view: agents and the boss queue first, the office below" width="260"><br>Phone view</p>
 
@@ -200,9 +256,12 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
 
 ## Privacy & safety
 
-- **Local only.** The server listens on `127.0.0.1` and checks the `Host` and `Origin` of every
-  request, so other websites can't talk to it (DNS rebinding guard). The only exception is the
-  opt-in `--lan` phone view.
+- **Local only.** The server listens on `127.0.0.1` and checks the `Host` header of every
+  request (DNS rebinding guard). Hook posts (`/event`) must be JSON with no `Origin` at all, and
+  settings changes and the live feed accept only the exact origin of the page this server
+  served, so other websites, including pages on other localhost ports, can't talk to it. Every
+  response forbids framing (`X-Frame-Options: DENY`, `frame-ancestors 'none'`) and content
+  sniffing. The only exception is the opt-in `--lan` phone view.
 - **No telemetry**, no accounts, no network calls besides your own browser to localhost.
 - **The hooks can't change what Claude does.** The hook prints nothing, gives up after one
   second and always exits 0, so Claude Code works normally with the office closed.
@@ -228,6 +287,84 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
   read the replay history, and the server redacts their feed too.
 - Anyone who scans the QR code first gets in, so only show it to your own phone, and use it on
   networks you trust.
+
+### Approve from the screen security
+
+- **Off by default, never automatic.** Only an explicit click answers. A timeout (55 s), the
+  server being down, a missing secret, too many waiting requests, a rate limit or any error
+  means the hook prints nothing and Claude asks in the terminal as usual. Questions
+  (`AskUserQuestion`) and plan approval (`ExitPlanMode`) always stay in the terminal.
+- **The hook and the server prove who they are to each other.** At every start the server
+  writes a fresh random secret, its port and its process id to `~/.claude-room/server.json`
+  (mode 0600, folder forced to 0700).
+  - The hook trusts only the `server.json` next to its own installed script. It ignores
+    `CLAUDE_ROOM_HOME` and `CLAUDE_ROOM_PORT`, which a repo's `.claude/settings.json` could set
+    for hooks, and takes the port only from `server.json`. If that file is missing or its server
+    process is gone (a stale file after a crash), it prints nothing.
+  - Before sending anything, the hook asks the server to prove it knows the secret
+    (`/api/hook-hello`, a fresh challenge answered with an HMAC). Only then does it send the
+    request, so whatever squats on the port never sees your command.
+  - The request carries a new challenge and an HMAC over it and the sha256 of the exact body;
+    the server refuses any request without a valid, unused proof, so nobody else can open or
+    fake a request, and nobody in between can swap the text you will see.
+  - The server signs its answer with HMAC-SHA256 over the challenge, the decision, the request
+    id and the body's sha256, and the hook prints a decision only if that checks out
+    (constant-time compare). Anything else listening on the port can never make it print an
+    allow.
+- **What you see is what you approve.** Allow is only on the queue card, which shows the full
+  Bash command with every field but the description (sandbox, background and timeout flags
+  too), or every field of other tools, with the line count and no height limit. Only letters,
+  digits, punctuation, symbols, spaces and newlines are shown as they are; everything else
+  (controls, tabs, bidi and zero-width marks, odd spaces, blank-looking symbols) appears as
+  `[U+XXXX]`, also in the tool name. Runs of blank lines and long runs of spaces are shown as a
+  count. Anything too long to show in full can only be denied on the screen. The bubble only
+  offers Review and Deny. After a new request appears on the card, Allow and Deny wake up only
+  after 0.4 s, so a request that swaps in under the cursor can't take your click.
+- **Only this page can answer.** The page gets a per-launch token from `/api/bootstrap`, which
+  answers only a same-origin `fetch()` (`Sec-Fetch-Site: same-origin`, `Sec-Fetch-Dest: empty`,
+  so never a frame), with no CORS headers. Each decision sends the token back (constant-time
+  compare) and needs the exact `Origin` of this server, a local `Host`, a JSON body and the
+  same fetch metadata. No page can frame the office (`X-Frame-Options: DENY`,
+  `frame-ancestors 'none'`). We chose this bootstrap over putting the token in the URL fragment:
+  a fragment is kept in browser history and is visible in the process list of the command that
+  opens the browser, and it would only work in the one tab the CLI opened. Browsers cannot fake
+  fetch metadata, and a program that can forge headers could read `server.json` anyway (see the
+  threat model).
+- **Pending requests go only to that page.** The live feed with pending requests is sent only to
+  websocket connections whose `Origin` is exactly this server; local tools without an `Origin`
+  get the room but no requests, and pages on other localhost ports are refused. The
+  `/api/approvals` list needs the same checks as a click (same-origin fetch, exact `Origin`, the
+  page token).
+- **One answer, one request.** Every waiting request has its own random nonce. A decision must
+  name the request and its nonce, so it applies to that exact request only, and only once.
+- **One request per agent at a time.** Answering one request leaves the agent's other waiting
+  requests open (parallel tool calls). If you answer in the terminal instead, the finished tool
+  ends only its own screen request. When the agent clearly moved on (a new prompt, a different
+  tool, the session ended), its remaining requests are cancelled: nothing then waits for a click
+  that can no longer matter, and Claude falls back to the terminal.
+- **Rate limited, without locking you out.** The permission, bootstrap and decision routes answer
+  `429` to floods (60 requests a minute, 30 page loads a minute, 30 clicks per 10 s), and at most
+  32 requests wait at once. Callers that fail authentication are refused before they are
+  counted, so they cannot use up your clicks.
+- **Phones are read-only.** With `--lan`, phones never see pending requests and can never fetch
+  the token or answer. Privacy mode and replay hide the buttons too.
+- **Audit log.** Every outcome is one JSON line in `~/.claude-room/approvals.log` (or
+  `$CLAUDE_ROOM_HOME`): allow, deny, timeout, cancel (with the reason), `late` (a click after the
+  hook gave up, which changes nothing), and fallbacks such as `busy` or `server-down` (the hook
+  logs that one itself). Each line has the time, agent, tool, a short summary with secrets
+  masked, and the sha256 and length of the full input, never the input itself. The folder is
+  forced to 0700, the file is 0600 and never written through a symlink, and it rotates to
+  `approvals.log.1` at 5 MB. A click that cannot be logged is refused (fail closed).
+  Rate-limited requests are not logged, so a flood cannot fill the disk.
+- **Threat model.** Other programs running as **your user** on this machine are trusted, just
+  like they are for your `~/.claude` settings: they can read `server.json` and the token.
+  Machines shared by several OS users are **not supported** for this opt-in feature: another
+  user can reach the local port, so leave it off there.
+- While the hook waits, the terminal prompt may appear only after it gives up, so answer on the
+  screen or turn the feature off if you prefer the terminal.
+- `install --no-approve-from-screen` and `uninstall` remove only Claude Room's own hook objects
+  (your hooks in the same entry stay) and delete `permission.mjs`. If you edited our entry by
+  hand, install tells you and asks before replacing it.
 
 ## Uninstall
 
@@ -295,8 +432,8 @@ settings or a running office.
 
 ## Credits
 
-- Pixel-art office, characters, hats and courier: original artwork designed for Claude Room
-  (`web/public/assets`).
+- Pixel-art office (four times of day), customisation items, winter decorations, characters,
+  hats and courier: original artwork designed for Claude Room (`web/public/assets`).
 - Sounds and the lo-fi loop: synthesized in the browser with the Web Audio API
   (`web/src/audio`). No recorded samples, so there is nothing third-party to credit.
 - Fonts: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) and

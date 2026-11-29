@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { toRoomEvent, type RoomEvent } from '../src/shared/events';
-import { createRoom, reduce, tick, LEAVE_MS, STALE_MS, GONE_MS } from '../src/shared/reducer';
+import {
+  agentKey,
+  createRoom,
+  homeDesk,
+  reduce,
+  resolveAsk,
+  tick,
+  LEAVE_MS,
+  STALE_MS,
+  GONE_MS,
+} from '../src/shared/reducer';
 import type { RoomState } from '../src/shared/state';
 import { hooks, withSession } from './fixtures/hooks';
 
@@ -22,14 +32,14 @@ const deepFreeze = <T>(o: T): T => {
 };
 
 describe('reduce', () => {
-  it('creates an agent on session start at the first desk', () => {
+  it("creates an agent on session start at the project's home desk", () => {
     const s = run([hooks.sessionStart]);
     expect(s.agents['sess-1']).toMatchObject({
       id: 'sess-1',
       name: 'shop',
       project: 'shop',
       status: 'idle',
-      deskIndex: 0,
+      deskIndex: homeDesk('shop', 6),
       parentId: null,
     });
   });
@@ -52,7 +62,7 @@ describe('reduce', () => {
   it('numbers agents in the same project', () => {
     const s = run([hooks.sessionStart, withSession(hooks.sessionStart, 'sess-2')]);
     expect(s.agents['sess-2']?.name).toBe('shop #2');
-    expect(s.agents['sess-2']?.deskIndex).toBe(1);
+    expect(s.agents['sess-2']?.deskIndex).toBe((homeDesk('shop', 6) + 1) % 6);
   });
 
   it('prompt sets thinking', () => {
@@ -122,7 +132,7 @@ describe('reduce', () => {
       name: 'code-reviewer',
       status: 'working',
       activity: { kind: 'reading' },
-      deskIndex: 1,
+      deskIndex: (homeDesk('shop', 6) + 1) % 6,
     });
     const after = reduce(s, ev(hooks.subStop, 2_000));
     expect(after.agents['sess-1:agent-a1']?.status).toBe('leaving');
@@ -175,7 +185,7 @@ describe('reduce', () => {
     let s = run([hooks.sessionStart, withSession(hooks.sessionStart, 'sess-2'), hooks.sessionEnd]);
     s = tick(s, 1_000 + LEAVE_MS + 100);
     s = reduce(s, ev(withSession(hooks.sessionStart, 'sess-3'), 9_000));
-    expect(s.agents['sess-3']?.deskIndex).toBe(0);
+    expect(s.agents['sess-3']?.deskIndex).toBe(homeDesk('shop', 6));
   });
 });
 
@@ -233,5 +243,39 @@ describe('tick', () => {
   it('returns the same object when nothing changes', () => {
     const s = run([hooks.sessionStart]);
     expect(tick(s, 1_001)).toBe(s);
+  });
+});
+
+describe('resolveAsk (answered from the screen)', () => {
+  it('sends an allowed agent back to work on the tool it asked for', () => {
+    const before = deepFreeze(run([hooks.sessionStart, hooks.bashStart, hooks.permission]));
+    const s = resolveAsk(before, 'sess-1', 'allow', 5_000);
+    expect(s.bossQueue).toEqual([]);
+    expect(s.agents['sess-1']).toMatchObject({
+      status: 'working',
+      question: null,
+      waitingSince: null,
+      updatedAt: 5_000,
+    });
+    expect(s.agents['sess-1']?.activity?.label).toBe(before.agents['sess-1']?.activity?.label);
+  });
+
+  it('sends a denied agent back to thinking', () => {
+    const s = resolveAsk(run([hooks.sessionStart, hooks.permission]), 'sess-1', 'deny', 5_000);
+    expect(s.bossQueue).toEqual([]);
+    expect(s.agents['sess-1']?.activity?.kind).toBe('thinking');
+  });
+
+  it('ignores agents that are not asking', () => {
+    const before = run([hooks.sessionStart]);
+    expect(resolveAsk(before, 'sess-1', 'allow', 5_000)).toBe(before);
+    expect(resolveAsk(before, 'nobody', 'allow', 5_000)).toBe(before);
+  });
+});
+
+describe('agentKey', () => {
+  it('keys subagents by session and agent id', () => {
+    expect(agentKey(ev(hooks.permission))).toBe('sess-1');
+    expect(agentKey({ ...ev(hooks.permission), agentId: 'x' })).toBe('sess-1:x');
   });
 });

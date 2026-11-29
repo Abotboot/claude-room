@@ -20,7 +20,7 @@ const feed = (lines: string[], acc: TranscriptAcc = emptyTranscript()): Transcri
 
 describe('transcript accumulator', () => {
   it('starts empty', () => {
-    expect(metaOf(emptyTranscript())).toEqual({ model: null, usage: null, todos: [] });
+    expect(metaOf(emptyTranscript())).toEqual({ model: null, usage: null, todos: null });
   });
 
   it('ignores null infos', () => {
@@ -51,7 +51,7 @@ describe('transcript accumulator', () => {
     expect(metaOf(acc)).toEqual({
       model: 'claude-opus-4-5',
       usage: { input: 11, output: 22, cacheRead: 33, cacheWrite: 44, contextTokens: 80 },
-      todos: [],
+      todos: null,
     });
   });
 
@@ -80,6 +80,14 @@ describe('transcript accumulator', () => {
       }),
     ]);
     expect(metaOf(acc).todos).toEqual([{ content: 'two', status: 'completed' }]);
+  });
+
+  it('an emptied TodoWrite list is a real clear, not "no list yet"', () => {
+    const acc = feed([
+      assistantLine({ id: 'a', content: [todoWriteUse([{ content: 'one', status: 'pending' }])] }),
+      assistantLine({ id: 'b', content: [todoWriteUse([])] }),
+    ]);
+    expect(metaOf(acc).todos).toEqual([]);
   });
 
   it('TaskCreate appends with sequential ids and TaskUpdate edits or deletes', () => {

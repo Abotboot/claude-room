@@ -105,12 +105,13 @@ describe('roomView', () => {
 
   it("shows only the project's agents at desks 1..n among themselves", () => {
     const s = mixed();
+    const before = JSON.stringify(s);
     const v = roomView(s, 'blog');
     expect(Object.keys(v.state.agents).sort()).toEqual(['b1', 'b2']);
     expect(v.state.agents.b1?.deskIndex).toBe(0);
     expect(v.state.agents.b2?.deskIndex).toBe(1);
     // the source state is not mutated
-    expect(s.agents.b1?.deskIndex).toBe(1);
+    expect(JSON.stringify(s)).toBe(before);
   });
 
   it('keeps the full boss queue and adds askers from other rooms as guests', () => {

@@ -1,8 +1,9 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { nextCourierPhase, type CourierPhase } from './fx';
+import { nextCourierPhase, type CourierPhase, packageLabel } from './fx';
 import type { Point } from './layout';
 import { C } from './palette';
 import { COURIER_ANIMS, type CourierAnim, type CourierFrames } from './sprites';
+import { pixelText } from './glyphs';
 
 const SCALE = 2;
 const SPEED_PX_PER_SEC = 170;
@@ -26,6 +27,9 @@ export class Courier extends Container {
   private frameT = 0;
   private readonly body = new Sprite();
   private readonly tag = new Container();
+  private packages = 1;
+  /** The service name on the package, e.g. "linear". */
+  readonly service: string | null;
 
   constructor(
     readonly agentId: string,
@@ -42,6 +46,7 @@ export class Courier extends Container {
     this.body.scale.set(SCALE);
     this.body.roundPixels = true;
     this.addChild(this.body);
+    this.service = label;
     if (label) this.buildTag(label);
     this.alpha = 0;
     this.applyFrame();
@@ -78,9 +83,17 @@ export class Courier extends Container {
     if (phase === 'out') this.tag.visible = false;
   }
 
+  /** Another call to the same service while walking in: one more package ("linear ×2"). */
+  addPackage(): void {
+    if (!this.service) return;
+    this.packages += 1;
+    for (const child of this.tag.removeChildren()) child.destroy();
+    this.buildTag(packageLabel(this.service, this.packages));
+  }
+
   private buildTag(label: string): void {
     const text = new Text({
-      text: label,
+      text: pixelText(label),
       resolution: 3,
       style: { fontFamily: "'Pixelify Sans', monospace", fontSize: 10, fill: C.ink },
     });

@@ -33,6 +33,8 @@ export function openSqliteStore(sqlite: SqliteModule, file: string): EventStore 
   mkdirSync(dirname(file), { recursive: true });
   const db = new sqlite.DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL;');
+  // WAL + NORMAL is the usual pairing: safe after a crash, without a disk sync per event.
+  db.exec('PRAGMA synchronous = NORMAL;');
   db.exec(SCHEMA);
   const insert = db.prepare('INSERT INTO events (at, data) VALUES (?, ?)');
   const select = db.prepare(

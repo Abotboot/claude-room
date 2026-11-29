@@ -1,3 +1,4 @@
+import type { Decision } from './approvals';
 import type { RoomEvent } from './events';
 import type { Activity } from './labels';
 import type { Agent, RoomState } from './state';
@@ -26,9 +27,22 @@ export function createRoom(deskCount = DEFAULT_DESKS): RoomState {
 export const agentKey = (e: RoomEvent): string =>
   e.agentId ? `${e.sessionId}:${e.agentId}` : e.sessionId;
 
-function freeDesk(state: RoomState): number {
+/** A project's own desk: the same one every session, so its worker feels like "theirs". */
+export function homeDesk(project: string, deskCount: number): number {
+  if (deskCount <= 0) return 0;
+  let h = 0x811c9dc5; // FNV-1a
+  for (let i = 0; i < project.length; i++) h = Math.imul(h ^ project.charCodeAt(i), 0x01000193);
+  return (h >>> 0) % deskCount;
+}
+
+/** The project's home desk if free, else the next free one after it, else -1 (the lounge). */
+function freeDesk(state: RoomState, project: string): number {
   const used = new Set(Object.values(state.agents).map((a) => a.deskIndex));
-  for (let i = 0; i < state.deskCount; i++) if (!used.has(i)) return i;
+  const home = homeDesk(project, state.deskCount);
+  for (let k = 0; k < state.deskCount; k++) {
+    const i = (home + k) % state.deskCount;
+    if (!used.has(i)) return i;
+  }
   return -1;
 }
 
@@ -49,7 +63,7 @@ function newAgent(state: RoomState, e: RoomEvent, id: string): Agent {
     status: 'idle',
     activity: null,
     question: null,
-    deskIndex: freeDesk(state),
+    deskIndex: freeDesk(state, e.project),
     createdAt: e.at,
     updatedAt: e.at,
     waitingSince: null,
@@ -164,14 +178,29 @@ const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON
 export function applyMeta(state: RoomState, sessionId: string, meta: AgentMeta): RoomState {
   const agent = state.agents[sessionId];
   if (!agent || agent.status === 'leaving') return state;
-  // Hook events keep the list live; an empty transcript list (not yet flushed) never wipes it.
-  const todos = meta.todos.length > 0 ? todosFromMeta(meta.todos) : agent.todos;
+  // Hook events keep the list live; a transcript with no list yet (null) never wipes it,
+  // but a list the agent really emptied clears the board.
+  const todos = meta.todos === null ? agent.todos : todosFromMeta(meta.todos);
   const next: Agent = { ...agent, model: meta.model ?? agent.model, usage: meta.usage, todos };
   const same =
     agent.model === next.model &&
     sameJson(agent.usage, next.usage) &&
     sameJson(agent.todos, next.todos);
   return same ? state : withAgent(state, next);
+}
+
+/** The boss answered from the screen: the agent leaves the queue and gets back to work. */
+export function resolveAsk(
+  state: RoomState,
+  id: string,
+  decision: Decision,
+  at: number,
+): RoomState {
+  const agent = state.agents[id];
+  if (!agent || agent.status !== 'asking') return state;
+  const activity = decision === 'allow' ? agent.activity : THINKING;
+  const next: Agent = { ...agent, ...back({ status: 'working', activity }), updatedAt: at };
+  return leaveQueue(withAgent(state, next), id);
 }
 
 /** Time-based cleanup: finish exits, idle quiet agents, drop dead sessions. */

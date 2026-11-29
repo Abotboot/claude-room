@@ -1,0 +1,70 @@
+/** What the zoomed-in desk card shows. Pure: works on the state and log already on screen. */
+import type { LogEntry } from '../../../src/shared/log';
+import type { Agent, RoomState } from '../../../src/shared/state';
+import type { Todo } from '../../../src/shared/todos';
+import { monitorScreen } from '../monitor/view';
+import type { Screen } from '../monitor/screen';
+import { metaText } from './sidebar-meta';
+
+export const RECENT_MAX = 6;
+
+export interface DeskCard {
+  readonly title: string;
+  readonly agentId: string | null;
+  readonly who: string;
+  /** "Opus 4.6 · $0.42 · 62% context left" */
+  readonly meta: string;
+  readonly doing: string;
+  readonly screen: Screen;
+  readonly todos: readonly Todo[];
+  readonly recent: readonly { readonly at: number; readonly text: string }[];
+}
+
+const STATUS_TEXT: Record<Agent['status'], string> = {
+  idle: 'At the desk, idle',
+  working: 'Working',
+  asking: 'Waiting for you at the boss desk',
+  error: 'Hit an error',
+  done: 'Done, taking a break',
+  break: 'Coffee break',
+  lounging: 'Resting on the sofa',
+  leaving: 'Heading out',
+};
+
+export function deskCard(
+  state: RoomState,
+  desk: number,
+  log: readonly LogEntry[],
+  isPrivate: boolean,
+): DeskCard {
+  const agent = Object.values(state.agents).find(
+    (a) => a.deskIndex === desk && a.status !== 'leaving',
+  );
+  const title = `Desk ${desk + 1}`;
+  if (!agent)
+    return {
+      title,
+      agentId: null,
+      who: 'Free desk',
+      meta: '',
+      doing: 'Nobody works here right now.',
+      screen: monitorScreen({ detail: null }, isPrivate),
+      todos: [],
+      recent: [],
+    };
+  const recent = log
+    .filter((e) => e.agentId === agent.id)
+    .slice(-RECENT_MAX)
+    .reverse()
+    .map((e) => ({ at: e.at, text: e.text }));
+  return {
+    title,
+    agentId: agent.id,
+    who: agent.name,
+    meta: metaText(agent),
+    doing: agent.activity?.label ?? STATUS_TEXT[agent.status],
+    screen: monitorScreen(agent, isPrivate),
+    todos: agent.todos,
+    recent,
+  };
+}

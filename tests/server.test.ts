@@ -95,7 +95,8 @@ describe('server', () => {
 
   it('rejects bad JSON and invalid payloads', async () => {
     server = await startServer({ port: 0 });
-    expect((await http(server.port, 'POST', '/event', '{nope')).status).toBe(400);
+    const json = { 'content-type': 'application/json' };
+    expect((await http(server.port, 'POST', '/event', '{nope', json)).status).toBe(400);
     expect((await post(server.port, { hello: 1 })).status).toBe(400);
   });
 

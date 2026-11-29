@@ -20,6 +20,7 @@ const EFFECT_TEXT: Partial<Record<EffectKind, string>> = {
   commit: 'Committed',
   push: 'Pushed',
   build_ok: 'Build passed',
+  party: 'Merged! Office party',
 };
 
 const TEXT: Partial<Record<RoomEventKind, (e: RoomEvent) => string>> = {

@@ -71,5 +71,8 @@ export function redactEvent(e: RoomEvent): RoomEvent {
 
 /** Return a copy of transcript meta with todo text redacted (todos come straight from transcripts). */
 export function redactMeta(meta: AgentMeta): AgentMeta {
-  return { ...meta, todos: meta.todos.map((t) => ({ ...t, content: redactSecrets(t.content) })) };
+  return {
+    ...meta,
+    todos: meta.todos?.map((t) => ({ ...t, content: redactSecrets(t.content) })) ?? null,
+  };
 }

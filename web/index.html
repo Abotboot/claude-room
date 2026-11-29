@@ -17,11 +17,15 @@
     <main class="app">
       <section class="stage" aria-label="Animated office">
         <div id="canvas"></div>
+        <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
         <div id="empty" class="empty" hidden>
-          <h2>The office is empty</h2>
-          <p>Start or use <b>Claude Code</b> in any project. Your agents will walk in here.</p>
+          <h2>Connect your first agent</h2>
+          <ol class="steps">
+            <li>Run <code>npx claude-room</code> once. It adds the hooks and opens this page.</li>
+            <li>Start or use <b>Claude Code</b> in any project. Your agents walk in here.</li>
+          </ol>
           <p class="hint">
-            Hooks not installed? Run <code>npx claude-room install</code><br />
+            Already set up? Run <code>npx claude-room doctor</code> to check.<br />
             Just looking? <a href="?demo">Open the demo</a>
           </p>
         </div>
@@ -49,6 +53,8 @@
           </div>
           <div class="seg" role="group" aria-label="Lighting">
             <button type="button" data-theme="auto">Auto</button>
+            <button type="button" data-theme="morning">Morning</button>
+            <button type="button" data-theme="day">Day</button>
             <button type="button" data-theme="evening">Evening</button>
             <button type="button" data-theme="night">Night</button>
           </div>
@@ -104,9 +110,20 @@
               type="button"
               id="record-toggle"
               aria-pressed="false"
-              title="Record the office for 10 seconds (WebM)"
+              title="Record the office for 10 seconds"
             >
               Record 10s
+            </button>
+            <button type="button" id="record-format" title="Recording format (click to switch)">
+              WebM
+            </button>
+            <button
+              type="button"
+              id="compact-toggle"
+              aria-pressed="false"
+              title="Mini window: the boss queue, always on top"
+            >
+              Mini
             </button>
           </div>
           <div class="seg">
@@ -150,11 +167,59 @@
           <span id="replay-time" class="replay-time">--:--:--</span>
           <span id="replay-note" class="replay-note" role="status"></span>
         </div>
-        <section id="settings" class="settings" role="dialog" aria-label="Character editor" hidden>
+        <section id="settings" class="settings" role="dialog" aria-label="Settings" hidden>
           <header>
-            <h2>Characters</h2>
+            <h2>Settings</h2>
             <button type="button" id="settings-close" class="close" aria-label="Close">×</button>
           </header>
+          <div class="settings-general">
+            <div class="settings-row">
+              <span>Sound</span>
+              <button type="button" id="settings-sound" class="switch" aria-pressed="false">
+                Off
+              </button>
+            </div>
+            <div class="settings-row">
+              <span>Focus mode</span>
+              <button type="button" id="settings-focus" class="switch" aria-pressed="false">
+                Off
+              </button>
+            </div>
+            <div class="settings-row">
+              <span>Privacy mode</span>
+              <button type="button" id="settings-privacy" class="switch" aria-pressed="false">
+                Off
+              </button>
+            </div>
+            <label for="settings-limit">Daily cost limit (USD)</label>
+            <input
+              id="settings-limit"
+              type="text"
+              inputmode="decimal"
+              placeholder="No limit"
+              autocomplete="off"
+            />
+            <p class="settings-hint">
+              The cost chip turns red and you get one note when today's estimate passes it.
+            </p>
+          </div>
+          <h3 class="settings-sub">Office</h3>
+          <div class="settings-office">
+            <label for="office-rug">Lounge rug</label>
+            <select id="office-rug"></select>
+            <span class="label">Floor plants</span>
+            <div class="office-grid" id="office-plants"></div>
+            <span class="label">Desk items</span>
+            <div class="office-grid" id="office-desks"></div>
+            <label for="office-season">Season decorations</label>
+            <select id="office-season">
+              <option value="auto">Auto (autumn, then winter)</option>
+              <option value="autumn">Autumn</option>
+              <option value="winter">Winter</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <h3 class="settings-sub">Characters</h3>
           <p id="settings-empty" class="settings-empty">
             No projects yet. Settings appear once an agent walks in.
           </p>
@@ -209,7 +274,19 @@
           </div>
           <div id="queue-who" class="queue-who"></div>
           <div id="queue-question" class="queue-q"></div>
-          <div class="queue-tip">Answer it in that agent's Claude Code terminal.</div>
+          <div id="queue-approve" class="queue-approve" hidden>
+            <div id="queue-count" class="queue-count"></div>
+            <div id="queue-lines" class="queue-lines"></div>
+            <pre id="queue-detail" class="queue-detail"></pre>
+            <div class="queue-actions">
+              <button type="button" id="queue-allow" class="btn btn-allow">Allow</button>
+              <button type="button" id="queue-deny" class="btn btn-deny">Deny</button>
+            </div>
+            <div id="queue-note" class="queue-note" role="status" aria-live="polite"></div>
+          </div>
+          <div id="queue-tip" class="queue-tip">
+            Answer it in that agent's Claude Code terminal.
+          </div>
           <ul id="queue-rest" class="queue-rest"></ul>
         </section>
         <section id="tasks" class="tasks" hidden>
@@ -225,6 +302,11 @@
         <section class="room">
           <h2>IN THE ROOM · <span id="room-count">0</span></h2>
           <ul id="room"></ul>
+          <p class="hat-key" aria-label="Hats show the model">
+            <span><i class="hat-ico hat-crown" aria-hidden="true"></i>Opus</span>
+            <span><i class="hat-ico hat-cap" aria-hidden="true"></i>Sonnet</span>
+            <span><i class="hat-ico hat-headband" aria-hidden="true"></i>Haiku</span>
+          </p>
         </section>
         <section class="activity">
           <h2>ACTIVITY</h2>

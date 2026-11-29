@@ -1,15 +1,16 @@
 import { Application, Container } from 'pixi.js';
 import { SoundBoard } from './audio/SoundBoard';
+import type { PendingApproval } from '../../src/shared/approvals';
 import type { RoomConfig } from '../../src/shared/config';
 import type { LogEntry } from '../../src/shared/log';
 import { privateLog, privateState } from '../../src/shared/privacy';
 import type { RoomState } from '../../src/shared/state';
 import { MonitorModal } from './monitor/MonitorModal';
+import { createApprover } from './net/approver';
 import { putConfig } from './net/config';
 import { startDemo } from './net/demo';
 import { connectLive, type FeedHandlers } from './net/socket';
 import { Director } from './scene/Director';
-import { LAYOUT } from './scene/layout';
 import { Office } from './scene/Office';
 import { Whiteboard } from './scene/Whiteboard';
 import { C } from './scene/palette';
@@ -32,6 +33,21 @@ import { bindMetersToggle } from './ui/meters';
 import { bindFxToggle } from './ui/fxToggle';
 import { phoneView } from './ui/phone';
 import { bindPrivacyToggle } from './ui/privacy';
+import { Toasts } from './ui/Toasts';
+import { RoomDecor } from './scene/RoomDecor';
+import { Rain } from './scene/Rain';
+import { Visitors } from './scene/Visitors';
+import { LAYOUT, walkableGrid } from './scene/layout';
+import { konamiStep } from './scene/rare';
+import { cameraFor, deskRect, stepCamera, type Camera } from './scene/camera';
+import { deskCard } from './ui/desk-card';
+import { DeskView } from './ui/DeskView';
+import { CompactWindow } from './ui/CompactWindow';
+import { GeneralSettings } from './ui/GeneralSettings';
+import { OfficeSettings } from './ui/OfficeSettings';
+import { clutterFor } from './scene/office-look';
+import { AchievementTracker } from './ui/AchievementTracker';
+import { emptyProgress } from '../../src/shared/achievements';
 import { loadRoom, saveRoom } from './ui/room-choice';
 import { RoomPicker } from './ui/rooms';
 import { SettingsPanel } from './ui/settings';
@@ -74,21 +90,57 @@ async function boot(): Promise<void> {
   actors.sortableChildren = true;
   const bubbles = new Container();
   // The stream overlay shows only characters and bubbles, so the whiteboard stays out of it.
-  world.addChild(office, ...(view.overlay ? [] : [whiteboard]), actors, bubbles);
+  const decor = new RoomDecor();
+  const rain = new Rain(params.has('rain'));
+  const visitors = new Visitors(
+    actors,
+    sprites.visitors,
+    walkableGrid(LAYOUT),
+    params.has('visitors'),
+  );
+  world.addChild(
+    office,
+    ...(view.overlay ? [] : [visitors.outside, rain, decor, whiteboard]),
+    actors,
+    bubbles,
+  );
   app.stage.addChild(world);
 
-  const fit = () => {
-    const raw = Math.min(app.screen.width / LAYOUT.width, app.screen.height / LAYOUT.height);
-    // Whole or half steps keep pixel art crisp.
-    const scale = raw >= 1 ? Math.floor(raw * 2) / 2 : raw;
-    world.scale.set(scale);
-    world.position.set(
-      Math.round((app.screen.width - LAYOUT.width * scale) / 2),
-      Math.round((app.screen.height - LAYOUT.height * scale) / 2),
+  // Camera: fits the whole office, or glides into one desk (click a desk to zoom in).
+  const NARROW = 900;
+  const DESK_CARD_W = 380;
+  let focusDesk: number | null = null;
+  // Worked out only when the window size or the zoomed desk changes.
+  let cachedTarget: { key: string; cam: Camera } | null = null;
+  const cameraTarget = (): Camera => {
+    const key = `${app.screen.width}x${app.screen.height}:${focusDesk}`;
+    if (cachedTarget?.key === key) return cachedTarget.cam;
+    const cam = computeTarget();
+    cachedTarget = { key, cam };
+    return cam;
+  };
+  const computeTarget = (): Camera => {
+    const narrow = app.screen.width < NARROW;
+    const view = {
+      w: app.screen.width,
+      h: narrow && focusDesk !== null ? app.screen.height * 0.5 : app.screen.height,
+    };
+    return cameraFor(
+      view,
+      focusDesk === null ? null : deskRect(focusDesk),
+      narrow ? 0 : DESK_CARD_W,
     );
   };
-  app.renderer.on('resize', fit);
-  fit();
+  let camera = cameraTarget();
+  const applyCamera = (c: Camera) => {
+    world.scale.set(c.scale);
+    world.position.set(Math.round(c.x), Math.round(c.y));
+  };
+  app.renderer.on('resize', () => {
+    camera = cameraTarget();
+    applyCamera(camera);
+  });
+  applyCamera(camera);
 
   // Clicking a character selects it (tasks panel, whiteboard) and opens the monitor zoom
   // with its real code. The monitor reads the state on screen (privacy-filtered, or the
@@ -107,10 +159,80 @@ async function boot(): Promise<void> {
   };
   const director = new Director(actors, bubbles, office, sprites, pick);
   world.addChildAt(director.fx.layer, world.getChildIndex(bubbles));
-  bindFxToggle((on) => director.fx.setEnabled(on));
+  // The OBS overlay is transparent: a dark flicker box would show on stream.
+  if (!view.overlay) world.addChildAt(director.fx.flicker, world.getChildIndex(bubbles));
+  // Focus mode: no effects, rare moments, idle breaks or rain (the Effects choice is kept).
+  let fxOn = true;
+  // `?focus` turns the extras off for this page only (tests, demos), without saving it.
+  let focus = params.has('focus') || loadFocus();
+  // Replay shows the past: idle breaks, desk clutter and rare moments follow the real clock,
+  // so they pause while replaying.
+  let inReplay = false;
+  const applyExtras = () => {
+    director.fx.setEnabled(fxOn && !focus);
+    director.setWander(!focus && !inReplay);
+    director.fx.setLive(!inReplay);
+    rain.setEnabled(!focus);
+    visitors.setEnabled(!focus);
+    const sw = document.getElementById('settings-focus');
+    sw?.setAttribute('aria-pressed', String(focus));
+    if (sw) sw.textContent = focus ? 'On' : 'Off';
+  };
+  bindFxToggle((on) => {
+    fxOn = on;
+    applyExtras();
+  });
+  document.getElementById('settings-focus')?.addEventListener('click', () => {
+    focus = !focus;
+    saveFocus(focus);
+    applyExtras();
+  });
+  // The secret: ↑ ↑ ↓ ↓ ← → ← → B A throws an office party.
+  let konami = 0;
+  document.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    const r = konamiStep(konami, e.key);
+    konami = r.pos;
+    if (r.done) director.party();
+  });
   office.setBackdrop(!view.overlay);
-  const sidebar = new Sidebar(select);
+  // Phones are read-only: they never get an approver (the server refuses them anyway).
+  const approver = phone.phone ? null : createApprover((url, init) => fetch(url, init));
+  const sidebar = new Sidebar(select, (target, decision) =>
+    approver ? approver.decide(target, decision) : Promise.resolve('error'),
+  );
+  let approvals: readonly PendingApproval[] = [];
+  let cardApproval: string | null = null;
+  // Set once privacy and replay exist below; until then nothing is hidden.
+  let approvalsHidden = () => false;
+  // The bubble never allows: Review brings the boss to the full request on the card.
+  const onBubble = (id: string, choice: 'review' | 'deny') =>
+    choice === 'review' ? sidebar.review() : void sidebar.decide('deny', id);
+  /**
+   * Allow / Deny only on the live office with full detail: never on a phone, in privacy mode
+   * (the detail is hidden) or during replay (the scene is not the present).
+   */
+  const refreshApprovals = () => {
+    const visible = approver && !approvalsHidden() ? approvals : [];
+    sidebar.setApprovals(visible);
+    director.setApprovals(visible, cardApproval, onBubble);
+  };
+  sidebar.onCardChange((id) => {
+    cardApproval = id;
+    director.setApprovals(approver && !approvalsHidden() ? approvals : [], cardApproval, onBubble);
+  });
   const notifier = new WaitNotifier();
+  const compact = new CompactWindow(
+    document.getElementById('compact-toggle') as HTMLButtonElement,
+    () => privacy || phone.forcePrivacy || view.kiosk,
+    (id) => selection.set(id),
+  );
+  const toasts = new Toasts(document.getElementById('toasts') as HTMLElement, (id) =>
+    selection.set(id),
+  );
+  const general = new GeneralSettings((text) => toasts.note(text));
+  // Phones have no event history; achievements live on this computer's browser.
+  const achievements = phone.phone ? null : new AchievementTracker((text) => toasts.note(text));
   const tasks = new TasksPanel();
   const showTasks = () => {
     if (!latest || !roomState) return;
@@ -120,21 +242,49 @@ async function boot(): Promise<void> {
     whiteboard.show(wall?.id ?? null, wall?.todos ?? []);
     tasks.render(owner, owner !== null && owner.id === selection.id);
   };
+  // Clicking the wall whiteboard picks its owner and brings the Tasks panel into view.
+  whiteboard.onOpen = (ownerId) => {
+    selection.set(ownerId);
+    const panel = document.getElementById('tasks');
+    if (!panel || panel.hidden) return;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    panel.classList.remove('flash');
+    void panel.offsetWidth; // restart the animation
+    panel.classList.add('flash');
+  };
   selection.subscribe((id) => {
     director.select(id);
     sidebar.setSelected(id);
     showTasks();
   });
-  bindThemeButtons((theme) => office.setTheme(theme));
+  const officeLook = new OfficeSettings((theme, layers) => void office.setScene(theme, layers));
+  achievements?.onChange((p) => officeLook.setProgress(p));
+  director.fx.onDecor = (name, ms) => officeLook.showEvent(name, ms);
+  const setOfficeEmpty = bindThemeButtons((theme) => {
+    officeLook.setTheme(theme);
+    visitors.setTheme(theme);
+  });
   bindMetersToggle((on) => director.setEnergyVisible(on));
-  const rooms = createRooms(director, sidebar, view.kiosk || view.overlay, (s) => {
+  let shownRoom: string | null = null;
+  const rooms = createRooms(director, sidebar, decor, view.kiosk || view.overlay, (s, room) => {
     roomState = s;
+    // Desk numbers are the room's own: a zoomed desk means a different desk in another room.
+    if (shownRoom !== null && room !== shownRoom && focusDesk !== null) zoomDesk(null);
+    shownRoom = room;
+    // Desk numbers here are the room's own, so clutter lands on the right desks.
+    officeLook.setClutter(
+      inReplay ? [] : clutterFor(Object.values(s.agents), Date.now(), officeLook.currentClutter),
+    );
     showTasks();
   });
   const costToday = new CostToday();
   let costTodayUsd: number | null = null;
-  new StatsPanel(document.getElementById('stats-toggle') as HTMLElement, () => costTodayUsd);
-  new CanvasRecorder(app.canvas, document.getElementById('record-toggle') as HTMLButtonElement);
+  new StatsPanel(
+    document.getElementById('stats-toggle') as HTMLElement,
+    () => costTodayUsd,
+    () => achievements?.progress ?? emptyProgress(),
+    () => privacy || phone.forcePrivacy,
+  );
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
   // Replay owns the scene while active; the live feed is remembered and restored on exit.
@@ -148,12 +298,42 @@ async function boot(): Promise<void> {
     if (!s) return;
     const v = privacy ? privateState(s) : s;
     latest = v;
+    setOfficeEmpty(Object.keys(v.agents).length === 0);
     rooms.show(v);
+    renderDesk();
   };
   const showLog = (entries: readonly LogEntry[]) => {
     shownLog = entries;
     sidebar.setLog(viewLog(entries));
+    renderDesk();
   };
+
+  // Desk zoom: click a desk to glide in and see the whole workspace beside it.
+  const deskView = new DeskView(
+    host.closest('.stage') ?? document.body,
+    () => zoomDesk(null),
+    (id) => pick(id),
+  );
+  function renderDesk(): void {
+    if (focusDesk === null || !latest) return;
+    // The room's own state: in a project room, desks are numbered within that room.
+    deskView.show(deskCard(roomState ?? latest, focusDesk, viewLog(shownLog), privacy));
+  }
+  function zoomDesk(desk: number | null): void {
+    focusDesk = desk;
+    document.body.classList.toggle('desk-zoom', desk !== null);
+    // Bubbles are huge at desk zoom and the card says the same thing.
+    bubbles.visible = desk === null;
+    if (desk === null) deskView.hide();
+    else renderDesk();
+  }
+  office.onDesk = (desk) => zoomDesk(desk === focusDesk ? null : desk);
+  office.onFloor = () => {
+    if (focusDesk !== null) zoomDesk(null);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && focusDesk !== null && !monitor.isOpen) zoomDesk(null);
+  });
   let sound: SoundBoard | null = null;
   const prefs = bindSoundControls((p) => sound?.setPrefs(p));
   sound = new SoundBoard(prefs);
@@ -162,23 +342,41 @@ async function boot(): Promise<void> {
     monitor.refresh();
     showState(shownState);
     sidebar.setLog(viewLog(shownLog));
+    refreshApprovals();
   }, phone.forcePrivacy);
   const replay = new ReplayMode({
     showState: (s, at) => {
+      if (!inReplay) {
+        inReplay = true;
+        applyExtras();
+      }
       sidebar.setNow(() => at);
       showState(s);
+      refreshApprovals();
     },
     showLog,
     restoreLive: () => {
+      inReplay = false;
+      applyExtras();
       sidebar.setNow(Date.now);
       showLog(liveLog);
       showState(liveState);
+      refreshApprovals();
     },
   });
+  approvalsHidden = () => privacy || replay.active;
+  const recorder = new CanvasRecorder(
+    app,
+    document.getElementById('record-toggle') as HTMLButtonElement,
+    document.getElementById('record-format') as HTMLButtonElement,
+    () => replay,
+  );
 
   const demo = params.has('demo');
   const applyConfig = (config: RoomConfig) => {
     director.setConfig(config);
+    // Room colours and names come from the character editor: refresh the bunting and plate.
+    if (latest) rooms.show(latest);
     sidebar.setConfig(config);
     settings.setConfig(config);
   };
@@ -193,8 +391,12 @@ async function boot(): Promise<void> {
       liveState = s;
       costTodayUsd = costToday.update(s);
       sidebar.setCostToday(costTodayUsd);
+      general.setCost(costTodayUsd);
       sound?.onState(s);
       notifier.setState(s);
+      // A kiosk is a wall display: never show permission questions there.
+      toasts.update(s, privacy || phone.forcePrivacy || view.kiosk);
+      compact.update(s);
       settings.setState(s);
       if (!replay.active) showState(s);
     },
@@ -207,6 +409,10 @@ async function boot(): Promise<void> {
     onNote: (note) => director.sendNote(note),
     onConfig: applyConfig,
     onStatus: (s) => sidebar.setStatus(s),
+    onApprovals: (items) => {
+      approvals = items;
+      refreshApprovals();
+    },
   };
 
   if (params.has('test')) {
@@ -214,7 +420,12 @@ async function boot(): Promise<void> {
     let frames = 0;
     app.ticker.add(() => void frames++);
     Object.assign(window, {
-      __claudeRoom: { chars: () => director.snapshot(), frames: () => frames },
+      __claudeRoom: {
+        chars: () => director.snapshot(),
+        frames: () => frames,
+        planes: () => director.planesInFlight,
+        camera: () => ({ ...camera }),
+      },
     });
   }
   if (demo) startDemo(handlers);
@@ -223,11 +434,19 @@ async function boot(): Promise<void> {
   if (params.has('replay') && !phone.phone) void replay.enter();
 
   app.ticker.add((t) => {
+    const target = cameraTarget();
+    if (target !== camera) {
+      camera = stepCamera(camera, target, t.deltaMS);
+      applyCamera(camera);
+    }
     office.update(t.deltaMS);
+    rain.update(t.deltaMS);
+    if (!view.overlay) visitors.update(t.deltaMS);
     whiteboard.update(t.deltaMS);
     director.update(t.deltaMS);
     sound?.tick(() => director.snapshot());
     replay.frame(t.deltaMS);
+    recorder.refresh();
   });
 }
 
@@ -235,9 +454,10 @@ async function boot(): Promise<void> {
 function createRooms(
   director: Director,
   sidebar: Sidebar,
+  decor: RoomDecor,
   /** Kiosk and overlay have no room tabs, so they always show the whole office. */
   allOnly: boolean,
-  onRoomState: (state: RoomState) => void,
+  onRoomState: (state: RoomState, room: string) => void,
 ) {
   const storage = (): Storage | null => {
     try {
@@ -258,9 +478,14 @@ function createRooms(
     if (view && view.room !== room) director.reset();
     view = roomView(state, room, view);
     director.sync(view.state, view.guests);
+    if (room === ALL_ROOMS) decor.show(null, 0);
+    else {
+      const look = director.roomLook(room);
+      decor.show(look.name, look.color);
+    }
     sidebar.setState(state, view);
     picker.render(roomSummaries(state), room);
-    onRoomState(roomMembers(view));
+    onRoomState(roomMembers(view), room);
   };
   const picker = new RoomPicker((room) => {
     selected = room;
@@ -269,6 +494,22 @@ function createRooms(
     if (last) show(last);
   });
   return { show };
+}
+
+const FOCUS_KEY = 'claude-room.focus';
+function loadFocus(): boolean {
+  try {
+    return localStorage.getItem(FOCUS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function saveFocus(on: boolean): void {
+  try {
+    localStorage.setItem(FOCUS_KEY, on ? '1' : '0');
+  } catch {
+    // Not remembered in a private window.
+  }
 }
 
 boot().catch((err: unknown) => {

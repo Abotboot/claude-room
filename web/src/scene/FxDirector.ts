@@ -1,14 +1,35 @@
 import type { Container } from 'pixi.js';
 import type { Agent, AgentEffect } from '../../../src/shared/state';
+import { newlyDone, type Todo } from '../../../src/shared/todos';
 import { Celebrations } from './Celebrations';
 import type { Character } from './Character';
 import { Courier } from './Courier';
-import { canDispatchCourier, courierStop, freshEffects } from './fx';
+import { Flicker } from './Flicker';
+import { dayKey, flickerOnArrival, pizzaDue } from './rare';
+import { canDispatchCourier, courierStop, freshEffects, queueDelivery } from './fx';
 import { LAYOUT, tileCenter, toTile, type Point } from './layout';
 import { findPath } from './pathfinding';
 import type { SpriteSet } from './sprites';
 
 const CELEBRATE_MS = 1_800;
+const PIZZA_KEY = 'claude-room.pizza-day';
+const PARTY_DECOR_MS = 2 * 60_000;
+const PIZZA_BOX_MS = 60 * 60_000;
+
+function readPizzaDay(): string | null {
+  try {
+    return localStorage.getItem(PIZZA_KEY);
+  } catch {
+    return null;
+  }
+}
+function writePizzaDay(day: string): void {
+  try {
+    localStorage.setItem(PIZZA_KEY, day);
+  } catch {
+    // Not remembered: at most one extra pizza.
+  }
+}
 const ERROR_MS = 1_600;
 /** Re-plan a courier's walk when the agent's spot moves at least this far. */
 const REROUTE_PX = 30;
@@ -21,7 +42,17 @@ export class FxDirector {
   readonly layer = new Celebrations();
   private seen = new Map<string, number>();
   private readonly couriers = new Map<string, Courier>();
+  /** Deliveries waiting until the agent's current courier has left. */
+  private queued = new Map<string, string[]>();
+  private todosOf = new Map<string, readonly Todo[]>();
   private enabled = true;
+  private live = true;
+  /** Power flicker overlay; add it to the scene above the actors. */
+  readonly flicker = new Flicker();
+  /** Asks the office to put up an event's decorations (party, pizza box) for a while. */
+  onDecor: (name: 'party' | 'pizza-box', ms: number) => void = () => {};
+  private known = new Set<string>();
+  private pizzaDay: string | null = readPizzaDay();
 
   constructor(
     private readonly actors: Container,
@@ -31,7 +62,12 @@ export class FxDirector {
 
   setEnabled(on: boolean): void {
     this.enabled = on;
-    if (on) return;
+    if (!on) this.clear();
+  }
+
+  /** Remove everything on screen now (effects off, or the view switched to another room). */
+  clear(): void {
+    this.queued.clear();
     this.layer.clear();
     for (const c of this.couriers.values()) c.destroy({ children: true });
     this.couriers.clear();
@@ -49,22 +85,80 @@ export class FxDirector {
   ): void {
     const r = freshEffects(this.seen, agents, firstSync);
     this.seen = r.seen;
+    const finished = this.finishedTasks(agents, firstSync);
+    const arrived = this.arrivals(agents, firstSync);
     if (!this.enabled) return;
+    for (const agentId of finished) {
+      const char = chars.get(agentId);
+      if (char) this.layer.confetti(char.headPoint);
+    }
     for (const { agentId, effect } of r.fire) {
       const char = chars.get(agentId);
-      if (char) this.show(agentId, effect, char, spotOf(agentId) ?? char.point);
+      if (effect.kind === 'party') this.party(chars);
+      else if (char) this.show(agentId, effect, char, spotOf(agentId) ?? char.point);
     }
+    if (this.live) this.rareMoments(agents, arrived);
+  }
+
+  /** Replay shows the past: no flickers or pizza then (they belong to the real now). */
+  setLive(on: boolean): void {
+    this.live = on;
+  }
+
+  /** New main agents since the last sync; kept up to date even while effects are off. */
+  private arrivals(agents: readonly Agent[], firstSync: boolean): Agent[] {
+    const arrived = firstSync ? [] : agents.filter((a) => !this.known.has(a.id) && !a.parentId);
+    this.known = new Set(agents.map((a) => a.id));
+    return arrived;
+  }
+
+  /** Agents that just moved a task into Done (a small confetti moment each). */
+  private finishedTasks(agents: readonly Agent[], firstSync: boolean): string[] {
+    const prev = this.todosOf;
+    this.todosOf = new Map(agents.map((a) => [a.id, a.todos]));
+    if (firstSync) return [];
+    return agents.filter((a) => newlyDone(prev.get(a.id) ?? [], a.todos) > 0).map((a) => a.id);
   }
 
   /** `spotOf` lets couriers follow an agent that moved while they were walking in. */
   update(dtMs: number, spotOf: (agentId: string) => Point | undefined): void {
     this.layer.update(dtMs);
+    this.flicker.update(dtMs);
     for (const [id, c] of this.couriers) {
       this.steer(c, spotOf(id));
       if (c.update(dtMs)) continue;
       c.destroy({ children: true });
       this.couriers.delete(id);
+      // The next queued delivery for this agent comes now.
+      const [next, ...rest] = this.queued.get(id) ?? [];
+      if (rest.length > 0) this.queued.set(id, rest);
+      else this.queued.delete(id);
+      const spot = spotOf(id);
+      if (next && spot && this.enabled) this.dispatch(id, next, spot);
     }
+  }
+
+  /** Office party (a merge, or the secret code): everyone celebrates under confetti. */
+  party(chars: ReadonlyMap<string, Character>): void {
+    if (!this.enabled) return;
+    for (const char of chars.values()) {
+      this.layer.confetti(char.headPoint);
+      char.play('celebrate', CELEBRATE_MS);
+    }
+    this.onDecor('party', PARTY_DECOR_MS);
+  }
+
+  /** The power flicker on a rare arrival, and pizza night. */
+  private rareMoments(agents: readonly Agent[], arrived: readonly Agent[]): void {
+    if (arrived.some((a) => flickerOnArrival(a.id))) this.flicker.start();
+    const now = Date.now();
+    if (!pizzaDue(agents, now, this.pizzaDay)) return;
+    const boss = LAYOUT.queue[0];
+    // Tonight's pizza only counts once a courier is really on its way.
+    if (!boss || !this.dispatch('pizza', 'pizza', boss)) return;
+    this.pizzaDay = dayKey(now);
+    writePizzaDay(this.pizzaDay);
+    this.onDecor('pizza-box', PIZZA_BOX_MS);
   }
 
   private show(agentId: string, effect: AgentEffect, char: Character, spot: Point): void {
@@ -87,9 +181,18 @@ export class FxDirector {
       case 'push':
         this.layer.rocket();
         return;
-      case 'courier':
-        this.dispatch(agentId, effect.label, spot);
+      case 'courier': {
+        const current = this.couriers.get(agentId);
+        const label = effect.label ?? 'mcp';
+        if (!current) {
+          this.dispatch(agentId, label, spot);
+          return;
+        }
+        // Already on the way with this service: one more package. Otherwise, come again after.
+        if (current.phase === 'in' && current.service === label) current.addPackage();
+        else this.queued.set(agentId, queueDelivery(this.queued.get(agentId) ?? [], label));
         return;
+      }
     }
   }
 
@@ -110,14 +213,16 @@ export class FxDirector {
     return [...tiles.slice(0, -1).map((t) => tileCenter(t)), to];
   }
 
-  private dispatch(agentId: string, label: string | null, target: Point): void {
-    if (!canDispatchCourier(new Set(this.couriers.keys()), agentId)) return;
+  /** Sends a courier; false when none could go (limit reached, or no path). */
+  private dispatch(agentId: string, label: string | null, target: Point): boolean {
+    if (!canDispatchCourier(new Set(this.couriers.keys()), agentId)) return false;
     const stop = courierStop(target, LAYOUT.width);
     const tiles = findPath(this.grid, toTile(LAYOUT.door), toTile(stop));
-    if (!tiles) return;
+    if (!tiles) return false;
     const path = [LAYOUT.door, ...tiles.slice(0, -1).map((t) => tileCenter(t)), stop];
     const courier = new Courier(agentId, this.sprites.courier, label, path);
     this.couriers.set(agentId, courier);
     this.actors.addChild(courier);
+    return true;
   }
 }

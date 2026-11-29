@@ -1,0 +1,251 @@
+import {
+  DESK_ITEMS,
+  PLANTS,
+  PLANT_SPOTS,
+  RUGS,
+  officeLayers,
+  seasonFor,
+  upgradesFor,
+  parseLook,
+  type DeskItem,
+  type OfficeLook,
+  type Plant,
+  type PlantSpot,
+  type Rug,
+  type Theme,
+  type SeasonChoice,
+} from '../scene/office-look';
+import {
+  emptyProgress,
+  isUnlocked,
+  unlockFor,
+  type Progress,
+  type UnlockKind,
+} from '../../../src/shared/achievements';
+
+const LOOK_KEY = 'claude-room.office';
+const SEASON_KEY = 'claude-room.season';
+/** Before seasons there was only a winter switch: on/off/auto. */
+const OLD_WINTER_KEY = 'claude-room.winter';
+
+function loadSeason(): SeasonChoice {
+  const v = read(SEASON_KEY);
+  if (v === 'auto' || v === 'autumn' || v === 'winter' || v === 'off') return v;
+  const old = read(OLD_WINTER_KEY);
+  return old === 'on' ? 'winter' : old === 'off' ? 'off' : 'auto';
+}
+const RECHECK_MS = 60 * 60 * 1000;
+const REBUILD_DELAY_MS = 1_000;
+
+const read = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const write = (key: string, value: string): void => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private window: the look still applies for this visit.
+  }
+};
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const SPOT_LABEL: Record<PlantSpot, string> = {
+  'left-upper': 'Left, top',
+  'left-lower': 'Left, bottom',
+  right: 'Right',
+};
+
+function select<T extends string>(
+  id: string,
+  values: readonly T[],
+  label: (v: T) => string,
+  current: T,
+  onChange: (v: T) => void,
+  locked: (v: T) => string | null = () => null,
+): HTMLSelectElement {
+  const s = document.createElement('select');
+  s.id = id;
+  for (const v of values) {
+    const o = document.createElement('option');
+    o.value = v;
+    // An item already in use stays pickable, even if it is locked now.
+    const lock = v === current ? null : locked(v);
+    o.textContent = lock ? `${label(v)} (unlock: ${lock})` : label(v);
+    o.disabled = lock !== null;
+    s.append(o);
+  }
+  s.value = current;
+  s.addEventListener('change', () => onChange(s.value as T));
+  return s;
+}
+
+function labelled(text: string, field: HTMLSelectElement): HTMLElement {
+  const wrap = document.createElement('label');
+  wrap.htmlFor = field.id;
+  wrap.textContent = text;
+  wrap.append(field);
+  return wrap;
+}
+
+/**
+ * Office part of the settings panel: rug, floor plants, desk items and season decorations.
+ * It also paints what the office earned (upgrades), what is happening (party, pizza) and
+ * how busy the desks are (clutter). The image is rebuilt only when the layers change.
+ * Saved in this browser; `apply` gets the kit layers to paint over the background.
+ */
+export class OfficeSettings {
+  private look: OfficeLook = parseLook(read(LOOK_KEY));
+  private season: SeasonChoice = loadSeason();
+  private progress: Progress = emptyProgress();
+  private clutter: readonly string[] = [];
+  private readonly events = new Map<string, number>();
+  private shown = '';
+  private pending = 0;
+  private theme: Theme = 'evening';
+  private earned: readonly string[] = [];
+
+  constructor(private readonly apply: (theme: Theme, layers: string[]) => void) {
+    this.buildForm();
+    this.bindSeason();
+    // Seasons and events start and end on their own, even if the page stays open for days.
+    setInterval(() => this.render(), RECHECK_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) this.render();
+    });
+  }
+
+  /** Achievements unlock rugs, plants and desk items; rebuild the choices when that changes. */
+  setEarned(earned: readonly string[]): void {
+    if (earned.length === this.earned.length) return;
+    this.earned = earned;
+    this.buildForm();
+  }
+
+  /** The achievement title that still has to unlock this item, else null. */
+  private lockFor(kind: UnlockKind, item: string): string | null {
+    return isUnlocked(kind, item, this.earned) ? null : (unlockFor(kind, item)?.title ?? 'later');
+  }
+
+  /** Achievement progress: unlocks and office upgrades. */
+  setProgress(p: Progress): void {
+    this.progress = p;
+    this.setEarned(p.earned);
+    this.render();
+  }
+
+  get currentClutter(): readonly string[] {
+    return this.clutter;
+  }
+
+  /** Desk clutter from the live room (papers for open tasks, mugs for long sessions). */
+  setClutter(clutter: readonly string[]): void {
+    if (clutter.join() === this.clutter.join()) return;
+    this.clutter = clutter;
+    this.render();
+  }
+
+  /** A rare event's decoration (party, pizza box) for a while. */
+  showEvent(name: string, ms: number): void {
+    this.events.set(name, Date.now() + ms);
+    this.render();
+    setTimeout(() => this.render(), ms + 50);
+  }
+
+  setTheme(theme: Theme): void {
+    this.theme = theme;
+    this.render();
+  }
+
+  private render(): void {
+    const now = Date.now();
+    for (const [name, until] of this.events) if (until <= now) this.events.delete(name);
+    const layers = officeLayers(this.theme, this.look, {
+      season: seasonFor(this.season, new Date(now)),
+      upgrades: upgradesFor(this.progress),
+      events: [...this.events.keys()].sort(),
+      clutter: this.clutter,
+    });
+    const key = `${this.theme}|${layers.join(',')}`;
+    if (key === this.shown) return;
+    // Rebuilding the office image costs a few frames: never while hidden, and clutter or event
+    // changes are batched so a busy room rebuilds at most about once a second.
+    window.clearTimeout(this.pending);
+    const theme = this.theme;
+    const run = () => {
+      if (document.hidden) return;
+      this.shown = key;
+      this.apply(theme, layers);
+    };
+    if (this.shown === '' || this.shown.split('|')[0] !== theme) run();
+    else this.pending = window.setTimeout(run, REBUILD_DELAY_MS);
+  }
+
+  private update(look: OfficeLook): void {
+    this.look = look;
+    write(LOOK_KEY, JSON.stringify(look));
+    this.render();
+  }
+
+  private buildForm(): void {
+    document.getElementById('office-rug')?.replaceWith(
+      select<Rug>(
+        'office-rug',
+        RUGS,
+        cap,
+        this.look.rug,
+        (v) => this.update({ ...this.look, rug: v }),
+        (v) => this.lockFor('rug', v),
+      ),
+    );
+    document.getElementById('office-plants')?.replaceChildren(
+      ...PLANT_SPOTS.map((spot) =>
+        labelled(
+          SPOT_LABEL[spot],
+          select<Plant>(
+            `office-plant-${spot}`,
+            PLANTS,
+            cap,
+            this.look.plants[spot],
+            (v) => this.update({ ...this.look, plants: { ...this.look.plants, [spot]: v } }),
+            (v) => this.lockFor('plant', v),
+          ),
+        ),
+      ),
+    );
+    document.getElementById('office-desks')?.replaceChildren(
+      ...this.look.desks.map((item, i) =>
+        labelled(
+          `Desk ${i + 1}`,
+          select<DeskItem>(
+            `office-desk-${i + 1}`,
+            DESK_ITEMS,
+            cap,
+            item,
+            (v) =>
+              this.update({
+                ...this.look,
+                desks: this.look.desks.map((d, j) => (j === i ? v : d)),
+              }),
+            (v) => this.lockFor('desk', v),
+          ),
+        ),
+      ),
+    );
+  }
+
+  private bindSeason(): void {
+    const select = document.getElementById('office-season') as HTMLSelectElement | null;
+    if (!select) return;
+    select.value = this.season;
+    select.addEventListener('change', () => {
+      const v = select.value;
+      this.season = v === 'autumn' || v === 'winter' || v === 'off' ? v : 'auto';
+      write(SEASON_KEY, this.season);
+      this.render();
+    });
+  }
+}

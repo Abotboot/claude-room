@@ -1,5 +1,13 @@
 import pkg from '../../package.json';
-import { DEFAULT_PORT, doctor, install, start, uninstall, type Flags } from './commands';
+import {
+  DEFAULT_PORT,
+  doctor,
+  install,
+  setApproveFromScreen,
+  start,
+  uninstall,
+  type Flags,
+} from './commands';
 import { red } from './ui';
 
 const HELP = `
@@ -19,6 +27,10 @@ Options:
   --port <n>     Port (default ${DEFAULT_PORT}; hooks read CLAUDE_ROOM_PORT)
   --lan          Phone view on the same Wi-Fi: prints a one-time link and QR code.
                  Phones are read-only and always private. Off by default.
+
+Approve from the screen (off by default):
+  npx claude-room install --approve-from-screen      Allow / Deny buttons on the boss desk
+  npx claude-room install --no-approve-from-screen   Turn them off again
 `;
 
 function parse(argv: string[]): { command: string; flags: Flags } {
@@ -36,6 +48,11 @@ function parse(argv: string[]): { command: string; flags: Flags } {
       open: !argv.includes('--no-open'),
       port,
       lan: argv.includes('--lan'),
+      approve: argv.includes('--no-approve-from-screen')
+        ? false
+        : argv.includes('--approve-from-screen')
+          ? true
+          : null,
     },
   };
 }
@@ -49,7 +66,9 @@ async function main(): Promise<void> {
     case 'start':
       return start(flags, pkg.version);
     case 'install':
-      return void (await install(flags));
+      if (flags.approve === false) return void (await setApproveFromScreen(flags, false));
+      if ((await install(flags)) && flags.approve) await setApproveFromScreen(flags, true);
+      return;
     case 'uninstall':
       return uninstall(flags);
     case 'doctor':

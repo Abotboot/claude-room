@@ -11,14 +11,16 @@ export default defineConfig([
     banner: { js: '#!/usr/bin/env node' },
   },
   {
-    // Standalone hook emitter: zero dependencies, copied to ~/.claude-room/emit.mjs
-    entry: { emit: 'src/cli/emit.ts' },
+    // Standalone hooks: zero dependencies, copied to ~/.claude-room/ (emit.mjs, permission.mjs)
+    entry: { emit: 'src/cli/emit.ts', permission: 'src/cli/permission.ts' },
     format: ['esm'],
     platform: 'node',
     target: 'node18',
     outDir: 'dist',
     outExtension: () => ({ js: '.mjs' }),
     clean: false,
+    // Each hook file is copied alone, so it must not import a shared chunk.
+    splitting: false,
     noExternal: [/.*/],
   },
 ]);

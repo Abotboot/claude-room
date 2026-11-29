@@ -1,10 +1,13 @@
-import { Container, Graphics, Sprite, Text } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
+import { deskRect } from './camera';
 import { LAYOUT } from './layout';
 import { C } from './palette';
 import { cut, type SpriteSet } from './sprites';
 
-export type Theme = 'evening' | 'night';
-type MonitorMode = 'off' | 'idle' | 'code';
+import type { Theme } from './office-look';
+
+export type { Theme };
+import type { MonitorMode } from './screen-mode';
 
 /** Painted office background plus the few things that move: monitors, LEDs, steam, desk fronts. */
 export class Office extends Container {
@@ -13,8 +16,19 @@ export class Office extends Container {
   private readonly bg = new Sprite();
   private readonly screens: Graphics[] = [];
   private readonly modes: MonitorMode[] = [];
+  private readonly screenKeys: string[] = [];
   private readonly fx = new Graphics();
   private elapsed = 0;
+  /** The background with patches and overlays painted in (null: the plain background). */
+  private composed: Texture | null = null;
+  private composeSeq = 0;
+  private readonly images = new Map<string, Promise<HTMLImageElement | null>>();
+  /** Each kit layer's painted box (from the kit manifest): only that part is drawn. */
+  private bounds: Promise<Readonly<Record<string, readonly number[]>>> | null = null;
+  /** Called with a desk index when someone clicks a desk (not a person on it). */
+  onDesk: (desk: number) => void = () => {};
+  /** Called when someone clicks the floor (anything that isn't a desk or a person). */
+  onFloor: () => void = () => {};
 
   constructor(private readonly sprites: SpriteSet) {
     super();
@@ -31,6 +45,21 @@ export class Office extends Container {
       this.addChild(screen);
     });
     this.addChild(this.fx);
+    // Clicks: each desk is a target; the rest of the room counts as "floor".
+    this.eventMode = 'static';
+    this.hitArea = new Rectangle(0, 0, LAYOUT.width, LAYOUT.height);
+    this.on('pointertap', (e) => {
+      if (e.target === this) this.onFloor();
+    });
+    LAYOUT.desks.forEach((_, i) => {
+      const r = deskRect(i);
+      const hit = new Container();
+      hit.eventMode = 'static';
+      hit.cursor = 'zoom-in';
+      hit.hitArea = new Rectangle(r.x, r.y, r.w, r.h);
+      hit.on('pointertap', () => this.onDesk(i));
+      this.addChild(hit);
+    });
     const boss = new Text({
       text: 'BOSS',
       resolution: 3,
@@ -48,13 +77,87 @@ export class Office extends Container {
   }
 
   setTheme(theme: Theme): void {
-    const tex = this.sprites.office[theme];
+    void this.setScene(theme, []);
+  }
+
+  /**
+   * Show the room at this time of day with these kit layers (patches, then seasonal overlays,
+   * all from the same time of day) painted in. Desk fronts are cut from the result, so a
+   * customised desk item still covers seated agents correctly.
+   */
+  async setScene(theme: Theme, layers: readonly string[]): Promise<void> {
+    const seq = ++this.composeSeq;
+    const base = this.sprites.office[theme];
+    if (layers.length === 0) return this.show(base, null);
+    this.forgetOtherThemes(theme);
+    const [images, bounds] = await Promise.all([
+      Promise.all([`office-${theme}.png`, ...layers].map((f) => this.image(f))),
+      this.layerBounds(),
+    ]);
+    if (seq !== this.composeSeq) return;
+    const [bg, ...rest] = images;
+    if (!bg) return this.show(base, null);
+    const canvas = document.createElement('canvas');
+    canvas.width = bg.naturalWidth;
+    canvas.height = bg.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return this.show(base, null);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(bg, 0, 0);
+    rest.forEach((img, i) => {
+      if (!img) return;
+      // Most layers are a small item on a transparent 1080×810 canvas: draw just its box.
+      const b = bounds[layers[i] ?? ''];
+      if (!b || b.length !== 4) return ctx.drawImage(img, 0, 0);
+      const x = Math.max(0, (b[0] ?? 0) - 2);
+      const y = Math.max(0, (b[1] ?? 0) - 2);
+      const w = Math.min(img.naturalWidth - x, (b[2] ?? 0) - x + 2);
+      const h = Math.min(img.naturalHeight - y, (b[3] ?? 0) - y + 2);
+      if (w > 0 && h > 0) ctx.drawImage(img, x, y, w, h, x, y, w, h);
+    });
+    const tex = Texture.from(canvas);
+    tex.source.scaleMode = 'nearest';
+    this.show(tex, tex);
+  }
+
+  private show(tex: Texture, owned: Texture | null): void {
+    const old = this.composed;
+    this.composed = owned;
     this.bg.texture = tex;
     LAYOUT.desks.forEach((desk, i) => {
       const f = desk.front;
       const sprite = this.deskFronts[i];
       if (sprite) sprite.texture = cut(tex, f.x, f.y, f.w, f.h);
     });
+    old?.destroy(true);
+  }
+
+  /** Decoded images are big (about 3.5 MB each): keep only the current time of day's. */
+  private forgetOtherThemes(theme: Theme): void {
+    for (const file of this.images.keys())
+      if (!file.includes(`/${theme}/`) && file !== `office-${theme}.png`) this.images.delete(file);
+  }
+
+  private layerBounds(): Promise<Readonly<Record<string, readonly number[]>>> {
+    this.bounds ??= fetch('./assets/kit/bounds.json')
+      .then((r) => (r.ok ? (r.json() as Promise<Record<string, readonly number[]>>) : {}))
+      .catch(() => ({}));
+    return this.bounds;
+  }
+
+  /** Loads (once) a file from web/public/assets; a missing file is skipped, not fatal. */
+  private image(file: string): Promise<HTMLImageElement | null> {
+    let p = this.images.get(file);
+    if (!p) {
+      p = new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = `./assets/${file}`;
+      });
+      this.images.set(file, p);
+    }
+    return p;
   }
 
   /** Show or hide the painted room (hidden in the OBS overlay, where only people are drawn). */
@@ -69,8 +172,23 @@ export class Office extends Container {
 
   update(dtMs: number): void {
     this.elapsed += dtMs;
-    this.screens.forEach((g, i) => this.drawScreen(g, i, this.modes[i] ?? 'off'));
+    // Screens change a few times a second at most: redraw only when the picture changes.
+    this.screens.forEach((g, i) => {
+      const mode = this.modes[i] ?? 'off';
+      const key = this.screenKey(i, mode);
+      if (key === this.screenKeys[i]) return;
+      this.screenKeys[i] = key;
+      this.drawScreen(g, i, mode);
+    });
     this.drawFx();
+  }
+
+  private screenKey(deskIndex: number, mode: MonitorMode): string {
+    const t = this.elapsed;
+    if (mode === 'off') return 'off';
+    if (mode === 'away') return `away:${Math.floor(t / 120)}`;
+    const scroll = Math.floor(t / (mode === 'code' ? 160 : 900));
+    return `${mode}:${scroll}:${mode === 'code' ? Math.floor(t / 500) % 2 : 0}:${deskIndex}`;
   }
 
   private drawScreen(g: Graphics, deskIndex: number, mode: MonitorMode): void {
@@ -80,6 +198,15 @@ export class Office extends Container {
       .fill(mode === 'off' ? C.screenOff : C.screenOn);
     if (mode === 'off') {
       g.rect(w / 2 - 3, h / 2 - 3, 6, 6).fill(C.screenDot);
+      return;
+    }
+    if (mode === 'away') {
+      // Screensaver: a dark screen with one small dot drifting slowly, so it reads as "nobody here".
+      g.clear().rect(0, 0, w, h).fill(C.screenOff);
+      const t = this.elapsed / 1000 + deskIndex * 3.7;
+      const x = 4 + ((Math.sin(t * 0.7) + 1) / 2) * (w - 12);
+      const y = 4 + ((Math.sin(t * 0.45 + 1.3) + 1) / 2) * (h - 12);
+      g.rect(Math.round(x), Math.round(y), 4, 4).fill(C.code[deskIndex % C.code.length] as number);
       return;
     }
     const scroll = Math.floor(this.elapsed / (mode === 'code' ? 160 : 900)) + deskIndex * 7;

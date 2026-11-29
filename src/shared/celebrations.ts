@@ -11,6 +11,7 @@ export const EFFECT_KINDS = [
   'push',
   'build_ok',
   'courier',
+  'party',
 ] as const;
 export type EffectKind = (typeof EFFECT_KINDS)[number];
 
@@ -23,7 +24,7 @@ export interface RoomEffect {
 /** Which hook a tool event came from: PreToolUse, PostToolUse or PostToolUseFailure. */
 export type ToolPhase = 'start' | 'end' | 'fail';
 
-export type CommandKind = 'push' | 'commit' | 'tests' | 'build';
+export type CommandKind = 'push' | 'commit' | 'merge' | 'tests' | 'build' | 'install' | 'pull';
 
 export interface CommandRule {
   readonly kind: CommandKind;
@@ -33,6 +34,8 @@ export interface CommandRule {
   readonly unless?: RegExp;
   readonly onEnd: EffectKind | null;
   readonly onFail: EffectKind | null;
+  /** Package label for courier effects, from the matching command segment. */
+  readonly labelOf?: (segment: string) => string;
 }
 
 /** Commands are capped before matching so a huge payload can never make this slow. */
@@ -52,6 +55,13 @@ export const COMMAND_RULES: readonly CommandRule[] = [
     patterns: [new RegExp(`^${GIT}push\\b`)],
     unless: /\s(?:--dry-run|-n)\b/,
     onEnd: 'push',
+    onFail: null,
+  },
+  {
+    kind: 'merge',
+    patterns: [/^gh\s+pr\s+merge\b/, new RegExp(`^${GIT}merge(?!\\S)`)],
+    unless: /\s--abort\b/,
+    onEnd: 'party',
     onFail: null,
   },
   {
@@ -84,6 +94,30 @@ export const COMMAND_RULES: readonly CommandRule[] = [
     onEnd: 'build_ok',
     onFail: null,
   },
+  {
+    kind: 'install',
+    patterns: [
+      /^(?:npm|pnpm|yarn|bun)\s+(?:install|i|add|ci)\b/,
+      /^yarn$/,
+      /^(?:pip3?|uv\s+pip)\s+install\b/,
+      /^python3?\s+-m\s+pip\s+install\b/,
+      /^(?:uv|poetry)\s+(?:add|sync|install)\b/,
+      /^cargo\s+(?:add|fetch)\b/,
+      /^go\s+(?:get|mod\s+download)\b/,
+      /^bundle(?:\s+install)?$/,
+      /^gem\s+install\b/,
+    ],
+    onEnd: 'courier',
+    onFail: null,
+    labelOf: (seg) => (/\bpip\b/.test(seg) ? 'pip' : (seg.split(/\s+/)[0] ?? 'pkg')),
+  },
+  {
+    kind: 'pull',
+    patterns: [new RegExp(`^${GIT}pull\\b(?!-)`)],
+    onEnd: 'courier',
+    onFail: null,
+    labelOf: () => 'git',
+  },
 ];
 
 const ENV_PREFIX = /^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/;
@@ -102,10 +136,16 @@ export function splitCommand(command: string): string[] {
 const ruleMatches = (rule: CommandRule, seg: string): boolean =>
   rule.patterns.some((re) => re.test(seg)) && !(rule.unless?.test(seg) ?? false);
 
-function ruleFor(command: string): CommandRule | null {
+function matchFor(command: string): { rule: CommandRule; segment: string } | null {
   const segments = splitCommand(command.slice(0, MAX_COMMAND_SCAN));
-  return COMMAND_RULES.find((rule) => segments.some((seg) => ruleMatches(rule, seg))) ?? null;
+  for (const rule of COMMAND_RULES) {
+    const segment = segments.find((seg) => ruleMatches(rule, seg));
+    if (segment !== undefined) return { rule, segment };
+  }
+  return null;
 }
+
+const ruleFor = (command: string): CommandRule | null => matchFor(command)?.rule ?? null;
 
 /** What kind of notable command this is, if any. */
 export const commandKind = (command: string): CommandKind | null => ruleFor(command)?.kind ?? null;
@@ -126,7 +166,11 @@ export function effectFor(phase: ToolPhase, tool: string, input: unknown): RoomE
     return phase === 'start' ? { kind: 'courier', label: courierLabel(tool) } : null;
   if (tool !== 'Bash' || phase === 'start') return null;
   const command = commandOf(input);
-  const rule = command ? ruleFor(command) : null;
-  const kind = rule ? (phase === 'end' ? rule.onEnd : rule.onFail) : null;
-  return kind ? { kind, label: null } : null;
+  const match = command ? matchFor(command) : null;
+  if (!match) return null;
+  const { rule, segment } = match;
+  const kind = phase === 'end' ? rule.onEnd : rule.onFail;
+  if (!kind) return null;
+  const label = rule.labelOf ? truncate(rule.labelOf(segment), COURIER_LABEL_MAX) : null;
+  return { kind, label };
 }

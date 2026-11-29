@@ -150,3 +150,12 @@ export function boardAgent(state: RoomState): Agent | null {
   }
   return best;
 }
+
+/** How many tasks moved into Done between two lists (new or already-done ones don't count). */
+export function newlyDone(prev: readonly Todo[], next: readonly Todo[]): number {
+  const before = new Map(prev.map((t) => [t.id, t.status]));
+  return next.filter((t) => {
+    const was = before.get(t.id);
+    return t.status === 'completed' && was !== undefined && was !== 'completed';
+  }).length;
+}

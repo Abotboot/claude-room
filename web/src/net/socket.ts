@@ -1,3 +1,4 @@
+import type { PendingApproval } from '../../../src/shared/approvals';
 import { parseConfig, type RoomConfig } from '../../../src/shared/config';
 import type { LogEntry } from '../../../src/shared/log';
 import type { Note } from '../../../src/shared/notes';
@@ -9,10 +10,19 @@ export interface FeedHandlers {
   onNote(note: Note): void;
   onStatus(status: 'live' | 'connecting' | 'offline'): void;
   onConfig(config: RoomConfig): void;
+  /** Pending screen approvals (only when the opt-in permission hook is installed). */
+  onApprovals(items: PendingApproval[]): void;
 }
 
 type Message =
-  | { type: 'hello'; state: RoomState; log: LogEntry[]; config?: unknown }
+  | {
+      type: 'hello';
+      state: RoomState;
+      log: LogEntry[];
+      config?: unknown;
+      approvals?: PendingApproval[];
+    }
+  | { type: 'approvals'; items: PendingApproval[] }
   | { type: 'state'; state: RoomState }
   | { type: 'event'; entry: LogEntry }
   | { type: 'note'; note: Note }
@@ -47,12 +57,15 @@ export function connectLive(handlers: FeedHandlers): () => void {
       if (msg.type === 'hello') {
         handlers.onState(msg.state);
         handlers.onLog(msg.log);
-      } else if (msg.type === 'state') handlers.onState(msg.state);
+        handlers.onApprovals(msg.approvals ?? []);
+      } else if (msg.type === 'approvals') handlers.onApprovals(msg.items);
+      else if (msg.type === 'state') handlers.onState(msg.state);
       else if (msg.type === 'event') handlers.onLog([msg.entry]);
       else if (msg.type === 'note') handlers.onNote(msg.note);
     };
     ws.onclose = () => {
       handlers.onStatus('offline');
+      handlers.onApprovals([]);
       if (stopped) return;
       timer = setTimeout(open, retry);
       retry = Math.min(retry * 2, 5_000);

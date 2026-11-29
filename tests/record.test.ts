@@ -6,6 +6,11 @@ import {
   pickMimeType,
   recordButtonLabel,
   recordingFileName,
+  recordLimitMs,
+  nextFormat,
+  parseFormat,
+  REPLAY_RECORD_MS,
+  GIF_RECORD_MS,
   secondsLeft,
 } from '../web/src/stats/record';
 
@@ -52,5 +57,36 @@ describe('secondsLeft / recordButtonLabel', () => {
     expect(recordButtonLabel({ phase: 'recording', left: 7 })).toBe('Rec 7s');
     expect(recordButtonLabel({ phase: 'saving' })).toBe('Saving…');
     expect(recordButtonLabel({ phase: 'unsupported' })).toBe('No recorder');
+  });
+});
+
+describe('formats and limits', () => {
+  it('names GIF clips .gif', () => {
+    const ms = new Date(2026, 10, 28, 9, 5, 7).getTime();
+    expect(recordingFileName(ms, 'gif')).toBe('claude-room-2026-11-28-090507.gif');
+  });
+
+  it('cycles WebM and GIF and reads saved values safely', () => {
+    expect(nextFormat('webm')).toBe('gif');
+    expect(nextFormat('gif')).toBe('webm');
+    expect(parseFormat('gif')).toBe('gif');
+    expect(parseFormat('mp4')).toBe('webm');
+    expect(parseFormat(null)).toBe('webm');
+  });
+
+  it('records 10s live, longer during replay, and keeps GIFs short', () => {
+    expect(recordLimitMs('webm', false)).toBe(RECORD_MS);
+    expect(recordLimitMs('webm', true)).toBe(REPLAY_RECORD_MS);
+    expect(recordLimitMs('gif', true)).toBe(GIF_RECORD_MS);
+    expect(recordLimitMs('gif', false)).toBe(RECORD_MS);
+    expect(GIF_RECORD_MS).toBeLessThan(REPLAY_RECORD_MS);
+  });
+
+  it('counts down against the given limit', () => {
+    expect(secondsLeft(0, 0, 60_000)).toBe(60);
+  });
+
+  it('labels the idle button for replay', () => {
+    expect(recordButtonLabel({ phase: 'idle', replaying: true })).toBe('Record replay');
   });
 });
