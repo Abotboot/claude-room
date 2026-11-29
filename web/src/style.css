@@ -11,21 +11,9 @@
   font-display: swap;
 }
 :root {
-  --bg: #1c1715;
-  --line: #2e2620;
-  --ink: #2a1d1a;
-  --panel: #241d1a;
-  --text: #ede3d1;
-  --muted: #a8977f;
-  --cream: #fbf3e2;
-  --accent: #d97757;
-  --accent-dark: #a8452a;
-  --ok: #7fcb64;
-  --warn: #d9a441;
-  --bad: #e5534b;
+  /* Colours live in themes.css (page themes). */
   --pixel: 'Pixelify Sans', 'JetBrains Mono', monospace;
   --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
-  color-scheme: dark;
 }
 * {
   box-sizing: border-box;
@@ -67,10 +55,10 @@ button {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  background: var(--cream);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 rgba(42, 29, 26, 0.45);
+  background: var(--card);
+  color: var(--card-ink);
+  border: 2px solid var(--edge);
+  box-shadow: 4px 4px 0 var(--shadow);
   padding: 18px 22px;
   text-align: center;
   max-width: 420px;
@@ -96,12 +84,12 @@ button {
 }
 .empty .hint {
   font-size: 14px;
-  color: #7a5a44;
+  color: var(--card-muted);
 }
 .empty code {
   font-family: var(--mono);
   font-size: 12px;
-  background: #efe2c8;
+  background: var(--card-sunk);
   padding: 1px 5px;
 }
 .empty a {
@@ -124,8 +112,8 @@ button {
 }
 .seg {
   display: flex;
-  background: rgba(28, 23, 21, 0.88);
-  border: 2px solid var(--ink);
+  background: var(--bar);
+  border: 2px solid var(--edge);
   padding: 2px;
 }
 .seg button {
@@ -140,7 +128,7 @@ button {
 }
 .seg button[aria-pressed='true'] {
   background: var(--accent);
-  color: var(--ink);
+  color: var(--on-accent);
 }
 #bell {
   display: inline-flex;
@@ -177,7 +165,7 @@ button {
 }
 #sound-volume:focus-visible,
 .seg button:focus-visible {
-  outline: 2px solid var(--cream);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .seg .gear {
@@ -192,10 +180,10 @@ button {
   left: 16px;
   bottom: 56px;
   width: min(300px, calc(100% - 32px));
-  background: var(--cream);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
+  background: var(--card);
+  color: var(--card-ink);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
   padding: 12px 14px 14px;
   font-family: var(--pixel);
   max-height: calc(100% - 72px);
@@ -216,7 +204,7 @@ button {
 .settings .close {
   border: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--card-ink);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
@@ -231,9 +219,9 @@ button {
 .settings input {
   width: 100%;
   font: 13px var(--mono);
-  color: var(--ink);
-  background: #fff;
-  border: 2px solid var(--ink);
+  color: var(--card-ink);
+  background: var(--field);
+  border: 2px solid var(--field-line);
   padding: 4px 6px;
 }
 .settings-empty {
@@ -263,7 +251,7 @@ button {
 .swatch[aria-pressed='true'] {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
-  box-shadow: 2px 2px 0 var(--ink);
+  box-shadow: 2px 2px 0 var(--edge);
 }
 .settings .hats {
   flex-wrap: wrap;
@@ -282,22 +270,23 @@ button {
   font-family: var(--pixel);
   font-size: 13px;
   padding: 4px 12px;
-  border: 2px solid var(--ink);
-  background: var(--cream);
-  color: var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
+  border: 2px solid var(--edge);
+  background: var(--card);
+  color: var(--card-ink);
+  box-shadow: 3px 3px 0 var(--edge);
   cursor: pointer;
 }
 .settings-actions button.primary {
   background: var(--accent);
+  color: var(--on-accent);
 }
 .settings-actions button:active {
   transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--ink);
+  box-shadow: 1px 1px 0 var(--edge);
 }
 .settings-status {
   font-size: 12px;
-  color: #7a5a44;
+  color: var(--card-muted);
 }
 .settings button:focus-visible,
 .settings select:focus-visible,
@@ -319,10 +308,10 @@ button {
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  background: var(--cream);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
+  background: var(--card);
+  color: var(--card-ink);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
   font-family: var(--pixel);
 }
 .replay[hidden] {
@@ -334,9 +323,9 @@ button {
   min-width: 64px;
   padding: 4px 10px;
   background: var(--accent);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--on-accent);
+  border: 2px solid var(--edge);
+  box-shadow: 2px 2px 0 var(--edge);
   cursor: pointer;
 }
 .replay-play:active {
@@ -411,7 +400,7 @@ button {
 
 .sidebar {
   background: var(--bg);
-  border-left: 4px solid var(--ink);
+  border-left: 4px solid var(--edge);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -539,8 +528,8 @@ h1 {
   font-family: var(--pixel);
   font-size: 14px;
   padding: 4px 16px;
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
   color: var(--ink);
   cursor: pointer;
 }
@@ -553,7 +542,7 @@ h1 {
   cursor: default;
 }
 .btn:focus-visible {
-  outline: 2px solid var(--cream);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .btn-allow {
@@ -672,7 +661,7 @@ ul {
   padding: 8px 20px;
 }
 .log-row.kind-needs_boss {
-  background: #241c19;
+  background: var(--alert-row);
 }
 .log-row .time {
   color: var(--muted);
@@ -750,9 +739,9 @@ body.overlay .stage {
   font-family: var(--pixel);
   font-size: 13px;
   padding: 3px 10px;
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
-  background: rgba(28, 23, 21, 0.88);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
+  background: var(--bar);
   color: var(--text);
   cursor: pointer;
   max-width: 100%;
@@ -768,7 +757,7 @@ body.overlay .stage {
 }
 .room-tabs button:focus-visible,
 .room-card:focus-visible {
-  outline: 2px solid var(--cream);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .wait-dot {
@@ -839,7 +828,7 @@ body.overlay .stage {
   }
   .sidebar {
     border-left: 0;
-    border-top: 4px solid var(--ink);
+    border-top: 4px solid var(--edge);
   }
   .controls {
     right: 16px;
@@ -908,17 +897,17 @@ body.overlay .stage {
   font-family: var(--pixel);
   font-size: 13px;
   text-align: left;
-  color: var(--ink);
-  background: var(--cream);
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--card-ink);
+  background: var(--card);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
   border-left: 6px solid var(--accent);
   padding: 6px 10px;
   cursor: pointer;
   animation: toast-in 0.2s ease-out;
 }
 .toast:focus-visible {
-  outline: 2px solid var(--cream);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 @keyframes toast-in {
@@ -988,7 +977,7 @@ body.compact {
 
 /* Settings: the General section above the character editor. */
 .settings-general {
-  border-bottom: 1px dashed rgba(42, 29, 26, 0.35);
+  border-bottom: 1px dashed var(--card-rule);
   padding-bottom: 10px;
   margin-bottom: 6px;
 }
@@ -1004,20 +993,20 @@ body.compact {
   font-family: var(--pixel);
   font-size: 12px;
   padding: 2px 10px;
-  color: var(--ink);
-  background: var(--cream);
-  border: 2px solid var(--ink);
+  color: var(--card-ink);
+  background: var(--card);
+  border: 2px solid var(--edge);
   cursor: pointer;
 }
 .settings .switch[aria-pressed='true'] {
   background: var(--accent);
-  color: var(--cream);
+  color: var(--on-accent);
 }
 .settings-hint {
   margin: 4px 0 0;
   font-family: var(--mono);
   font-size: 11px;
-  color: #7a5a44;
+  color: var(--card-muted);
 }
 .settings-sub {
   margin: 8px 0 0;
@@ -1029,8 +1018,9 @@ body.compact {
   color: var(--bad);
 }
 
-.settings-office {
-  border-bottom: 1px dashed rgba(42, 29, 26, 0.35);
+.settings-office,
+.settings-look {
+  border-bottom: 1px dashed var(--card-rule);
   padding-bottom: 10px;
   margin-bottom: 6px;
 }
@@ -1055,10 +1045,10 @@ body.compact {
   bottom: 64px;
   width: 348px;
   overflow: auto;
-  background: var(--cream);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
+  background: var(--card);
+  color: var(--card-ink);
+  border: 2px solid var(--edge);
+  box-shadow: 4px 4px 0 var(--edge);
   padding: 12px 14px;
   font-family: var(--mono);
   font-size: 12px;
@@ -1080,13 +1070,13 @@ body.compact {
   font-weight: 500;
 }
 .desk-meta {
-  color: #7a5a44;
+  color: var(--card-muted);
   margin-top: 2px;
 }
 .desk-close {
   border: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--card-ink);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
@@ -1099,7 +1089,7 @@ body.compact {
 .desk-screen {
   background: #16120f;
   color: var(--text);
-  border: 2px solid var(--ink);
+  border: 2px solid var(--edge);
   padding: 8px;
 }
 .desk-screen-title {
@@ -1125,10 +1115,10 @@ body.compact {
   font-family: var(--pixel);
   font-size: 13px;
   padding: 4px 12px;
-  color: var(--ink);
-  background: var(--cream);
-  border: 2px solid var(--ink);
-  box-shadow: 2px 2px 0 var(--ink);
+  color: var(--card-ink);
+  background: var(--card);
+  border: 2px solid var(--edge);
+  box-shadow: 2px 2px 0 var(--edge);
   cursor: pointer;
 }
 .desk-sub {
@@ -1146,7 +1136,9 @@ body.compact {
   gap: 6px;
 }
 .desk-note {
+  /* Paper sticky notes: always light, so always dark ink. */
   background: #f6dd8a;
+  color: var(--ink);
   border: 1px solid rgba(42, 29, 26, 0.4);
   padding: 5px 6px;
   font-size: 11px;
@@ -1174,7 +1166,7 @@ body.compact {
   gap: 4px;
 }
 .desk-recent .time {
-  color: #7a5a44;
+  color: var(--card-muted);
   margin-right: 6px;
 }
 .desk-close:focus-visible,
@@ -1207,7 +1199,7 @@ body.overlay .desk-view {
 
 .desk-thought {
   margin: -4px 0 8px;
-  color: #5a4232;
+  color: var(--card-muted);
   font-style: italic;
   font-size: 12px;
 }
@@ -1250,10 +1242,10 @@ body.overlay .desk-view {
   bottom: 12px;
   width: min(460px, calc(100vw - 24px));
   overflow: auto;
-  background: var(--cream);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
+  background: var(--card);
+  color: var(--card-ink);
+  border: 2px solid var(--edge);
+  box-shadow: 4px 4px 0 var(--edge);
   padding: 0 14px 14px;
   font-family: var(--mono);
   font-size: 12px;
@@ -1272,8 +1264,8 @@ body.overlay .desk-view {
   align-items: center;
   gap: 8px;
   padding: 12px 0 6px;
-  background: var(--cream);
-  border-bottom: 2px solid var(--ink);
+  background: var(--card);
+  border-bottom: 2px solid var(--edge);
 }
 .conv-title {
   margin: 0;
@@ -1287,7 +1279,7 @@ body.overlay .desk-view {
   font: 18px/1 var(--pixel);
   background: none;
   border: 0;
-  color: var(--ink);
+  color: var(--card-ink);
   cursor: pointer;
 }
 .conv-note {
@@ -1304,13 +1296,13 @@ body.overlay .desk-view {
 }
 .conv-msg {
   padding: 6px 8px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--edge);
 }
 .conv-you {
-  background: #f3dcc6;
+  background: var(--bubble-you);
 }
 .conv-claude {
-  background: #fffaf0;
+  background: var(--paper);
 }
 .conv-who {
   display: block;
@@ -1325,7 +1317,7 @@ body.overlay .desk-view {
 }
 .conv-tool {
   padding: 0 8px;
-  color: #6b5a4a;
+  color: var(--card-muted);
 }
 .conv-tool-line {
   display: flex;
@@ -1334,7 +1326,7 @@ body.overlay .desk-view {
 .conv-error {
   margin: 1px 0 0 calc(1em + 6px);
   font-size: 11px;
-  color: #a8452a;
+  color: var(--card-bad);
   overflow-wrap: anywhere;
 }
 .conv-status {
@@ -1342,18 +1334,18 @@ body.overlay .desk-view {
   text-align: center;
 }
 .conv-ok .conv-status {
-  color: #3f7a3a;
+  color: var(--card-ok);
 }
 .conv-fail .conv-status,
 .conv-fail {
-  color: #a8452a;
+  color: var(--card-bad);
 }
 .conv-empty {
-  color: #6b5a4a;
+  color: var(--card-muted);
   padding: 8px 0;
 }
 .conv-sent {
-  background: #e4ecd8;
+  background: var(--bubble-sent);
   align-self: flex-end;
   max-width: 90%;
 }
@@ -1364,9 +1356,9 @@ body.overlay .desk-view {
   margin-top: 4px;
   font: 11px/1 var(--pixel);
   background: none;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--edge);
   padding: 3px 6px;
-  color: var(--ink);
+  color: var(--card-ink);
   cursor: pointer;
 }
 .conv-compose {
@@ -1377,8 +1369,8 @@ body.overlay .desk-view {
   margin-right: -14px;
   margin-bottom: -14px;
   padding: 8px 14px 12px;
-  background: var(--cream);
-  border-top: 2px solid var(--ink);
+  background: var(--card);
+  border-top: 2px solid var(--edge);
 }
 .conv-compose[hidden] {
   display: none;
@@ -1395,16 +1387,16 @@ body.overlay .desk-view {
   resize: vertical;
   font: inherit;
   padding: 6px;
-  border: 2px solid var(--ink);
-  background: #fffaf0;
-  color: var(--ink);
+  border: 2px solid var(--field-line);
+  background: var(--paper);
+  color: var(--card-ink);
 }
 .conv-send {
   font: 12px/1 var(--pixel);
   padding: 10px 12px;
-  border: 2px solid var(--ink);
-  background: var(--accent, #d97757);
-  color: #fff;
+  border: 2px solid var(--edge);
+  background: var(--accent);
+  color: var(--on-accent);
   cursor: pointer;
 }
 .conv-send:disabled {
@@ -1414,7 +1406,7 @@ body.overlay .desk-view {
 .conv-hint {
   margin: 6px 0 0;
   font-size: 12px;
-  color: #6b5a4a;
+  color: var(--card-muted);
 }
 .conv-find {
   display: flex;
@@ -1427,18 +1419,18 @@ body.overlay .desk-view {
   min-width: 0;
   font: inherit;
   padding: 4px 6px;
-  border: 2px solid var(--ink);
-  background: #fffaf0;
-  color: var(--ink);
+  border: 2px solid var(--field-line);
+  background: var(--paper);
+  color: var(--card-ink);
 }
 .conv-found {
   font-size: 11px;
-  color: #6b5a4a;
+  color: var(--card-muted);
   white-space: nowrap;
 }
 .conv-mark {
   background: #f6d365;
-  color: inherit;
+  color: var(--ink);
 }
 /* Claude's formatted replies: line breaks come from the blocks, not pre-wrap. */
 .conv-md {
@@ -1488,17 +1480,17 @@ ol.md-list {
 }
 .md-table th,
 .md-table td {
-  border: 1px solid #c9b8a4;
+  border: 1px solid var(--card-line);
   padding: 3px 6px;
   text-align: left;
   vertical-align: top;
 }
 .md-table th {
-  background: #f0e4d4;
+  background: var(--card-sunk);
 }
 .md-icode {
   font-family: var(--mono);
-  background: #f0e4d4;
+  background: var(--card-sunk);
   padding: 0 3px;
 }
 .md-code {
@@ -1512,8 +1504,8 @@ ol.md-list {
 }
 .md-quote {
   padding-left: 8px;
-  border-left: 3px solid #c9b8a4;
-  color: #6b5a4a;
+  border-left: 3px solid var(--card-line);
+  color: var(--card-muted);
 }
 /* A long message shows its start until "Show all". */
 .conv-folded {
@@ -1526,13 +1518,13 @@ ol.md-list {
   margin-top: 4px;
   font: 11px/1 var(--pixel);
   background: none;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--edge);
   padding: 3px 6px;
-  color: var(--ink);
+  color: var(--card-ink);
   cursor: pointer;
 }
 .conv-cut {
   margin: 4px 0 0;
   font-size: 11px;
-  color: #6b5a4a;
+  color: var(--card-muted);
 }

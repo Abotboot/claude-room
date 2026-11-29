@@ -66,6 +66,8 @@ import { TasksPanel } from './ui/tasks';
 import { ConversationPanel } from './ui/ConversationPanel';
 import { EmployeePortrait } from './scene/EmployeePortrait';
 import { bindThemeButtons, loadChoice } from './ui/theme';
+import { applySavedPageTheme, bindLookSettings } from './look/PageLook';
+import { MoodFilter } from './look/mood-filter';
 import { mountItems, windowView, type MountedItems } from './ui/mountItems';
 import { formatUsd } from '../../src/shared/pricing';
 import type { Theme } from './scene/office-look';
@@ -75,6 +77,7 @@ const LOG_KEEP = 200;
 
 async function boot(): Promise<void> {
   const host = document.getElementById('canvas') as HTMLElement;
+  applySavedPageTheme();
   const params = new URLSearchParams(location.search);
   const view = parseViewMode(location.search);
   applyViewMode(view);
@@ -111,13 +114,16 @@ async function boot(): Promise<void> {
     walkableGrid(LAYOUT),
     params.has('visitors'),
   );
-  world.addChild(
+  // The scene (room and people) takes the colour mood as one filter; bubbles stay true colour.
+  const scene = new Container();
+  scene.addChild(
     office,
     ...(view.overlay ? [] : [visitors.outside, rain, decor, whiteboard]),
     actors,
-    bubbles,
   );
+  world.addChild(scene, bubbles);
   app.stage.addChild(world);
+  const mood = new MoodFilter(scene);
 
   // The weekly newspaper on the boss desk (not on phones, which have no history, or the overlay).
   let openPaper: (weeksBack: number) => void = () => {};
@@ -131,7 +137,7 @@ async function boot(): Promise<void> {
     prop.setUnread(paper.unread());
     openPaper = (weeksBack) => void paper.open(weeksBack);
     paperOpen = () => paper.isOpen;
-    world.addChildAt(prop, world.getChildIndex(actors));
+    scene.addChildAt(prop, scene.getChildIndex(actors));
     setInterval(() => prop.setUnread(paper.unread()), 60 * 60_000);
   }
 
@@ -333,7 +339,7 @@ async function boot(): Promise<void> {
   let employee: string | null = null;
   const showEmployee = () => portrait?.setLook(employee ? director.projectLook(employee) : null);
   if (portrait) {
-    world.addChildAt(portrait, world.getChildIndex(actors));
+    scene.addChildAt(portrait, scene.getChildIndex(actors));
     officeLook.onFrame = (framed) => portrait.setFramed(framed);
     const pickEmployee = async () => {
       if (document.hidden) return;
@@ -358,6 +364,7 @@ async function boot(): Promise<void> {
     portrait?.setTheme(theme);
   });
   bindMetersToggle((on) => director.setEnergyVisible(on));
+  bindLookSettings((m) => mood.set(m));
   let shownRoom: string | null = null;
   const rooms = createRooms(director, sidebar, decor, view.kiosk || view.overlay, (s, room) => {
     roomState = s;
@@ -570,7 +577,7 @@ async function boot(): Promise<void> {
     );
     // Under the whiteboard: while a list is pinned up, clicking it still picks its owner and
     // shows the Tasks panel; the Whiteboard card opens from its frame and the Items menu.
-    world.addChildAt(mounted.layer, world.getChildIndex(whiteboard));
+    scene.addChildAt(mounted.layer, scene.getChildIndex(whiteboard));
     mounted.setLayers(sceneLayers);
     const items = mounted.items;
     window.setInterval(() => items.refresh(), 5_000);
@@ -625,6 +632,7 @@ async function boot(): Promise<void> {
         item: () => mounted?.items.openId ?? null,
         selected: () => selection.id,
         wall: () => whiteboard.owner,
+        mood: () => ({ mood: mood.mood, matrix: mood.matrix }),
       },
     });
   }
