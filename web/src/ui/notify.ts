@@ -1,4 +1,4 @@
-import { redactSecrets } from '../../../src/shared/redact';
+import { MASK, redactSecrets } from '../../../src/shared/redact';
 import type { Agent, RoomState } from '../../../src/shared/state';
 
 /** Pure rules for the "someone waits for the boss" browser notification and favicon badge. */
@@ -27,8 +27,28 @@ export interface NoticePlan {
   readonly seen: ReadonlySet<string>;
 }
 
-/** The question on one line with secrets masked (the same rules as everywhere else). */
-export const noticeText = (text: string): string => redactSecrets(text).replace(/\s+/g, ' ').trim();
+/**
+ * Extra, broader rules for notifications only. A notification can show on a lock screen or a
+ * shared or streamed screen, so it hides more than the shared rules do: any key=/auth= pair,
+ * any Bearer value, short sk-/pk-/rk- keys, GitLab and other gh* tokens and long base64 runs.
+ */
+const NOTICE_RULES: readonly (readonly [RegExp, string])[] = [
+  [
+    /\b([A-Za-z_]*(?:key|token|secret|password|passwd|pwd|auth)[A-Za-z_]*)(\s*[=:]\s*)\S+/gi,
+    `$1$2${MASK}`,
+  ],
+  [/\b(Bearer\s+)\S+/gi, `$1${MASK}`],
+  [/\b(?:sk|pk|rk)-[A-Za-z0-9_-]{8,}/g, MASK],
+  [/\b(?:ghp|gho|ghu|ghs|ghr|github_pat|xox[abpr]|glpat|AKIA)[A-Za-z0-9_-]{8,}/g, MASK],
+  [/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9._-]+/g, MASK],
+  [/\b[A-Za-z0-9+/_-]{40,}={0,2}/g, MASK],
+];
+
+/** The question on one line: the shared secret rules, then the stricter notification rules. */
+export const noticeText = (text: string): string =>
+  NOTICE_RULES.reduce((s, [re, to]) => s.replace(re, to), redactSecrets(text))
+    .replace(/\s+/g, ' ')
+    .trim();
 
 const cap = (text: string, max: number): string =>
   text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
