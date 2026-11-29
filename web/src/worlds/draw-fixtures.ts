@@ -5,6 +5,7 @@
 import { C } from '../scene/palette';
 import { bevel, dot, highlight, mix, outline, rect, shade, type Pixels } from './pixels';
 import { floorShadow } from './draw-furniture';
+import type { Rect } from '../scene/layout';
 import { art, PLACES } from './places';
 import type { World } from './recipe';
 
@@ -24,7 +25,9 @@ function board(p: Pixels, w: World): void {
   const b = art(PLACES.board);
   const s = art(PLACES.boardSurface);
   bevel(p, b.x, b.y, b.w, b.h, w.board.frame, INK);
-  rect(p, s.x, s.y, s.w, s.h, C.board); // the notes are drawn over this by the whiteboard
+  // The whiteboard draws the notes over this, on the same surface colour.
+  rect(p, s.x, s.y, s.w, s.h, w.board.surface);
+  rect(p, s.x, s.y, s.w, 1, shade(w.board.surface, 0.15));
   rect(p, b.x + 8, b.y + b.h - 2, b.w - 16, 2, shade(w.board.frame, 0.3));
   for (const [i, c] of [C.notes.todo, C.notes.doing, C.notes.done].entries())
     rect(p, b.x + 12 + i * 5, b.y + b.h - 3, 3, 1, c);
@@ -76,6 +79,7 @@ function coffee(p: Pixels, w: World): void {
 
 function rack(p: Pixels, w: World): void {
   const r = art(PLACES.serverRack);
+  if (w.machines.rack === 'wood') return cabinet(p, w, r);
   const body = w.machines.body;
   bevel(p, r.x + 2, r.y + 1, r.w - 4, r.h - 3, shade(body, 0.3), INK);
   for (let y = r.y + 5; y < r.y + r.h - 6; y += 6) {
@@ -83,6 +87,22 @@ function rack(p: Pixels, w: World): void {
     rect(p, r.x + 5, y, r.w - 10, 1, highlight(body, 0.2));
     for (let x = r.x + 7; x < r.x + r.w - 14; x += 3) dot(p, x, y + 2, shade(body, 0.45));
   }
+  floorShadow(p, r.x + 2, r.y + r.h - 2, r.w - 2, 2);
+}
+
+/** The rack as a tall wooden cabinet: two panelled doors, knobs and a small vent of lights. */
+function cabinet(p: Pixels, w: World, r: Rect): void {
+  const wood = w.shelves.wood;
+  bevel(p, r.x + 2, r.y + 1, r.w - 4, r.h - 3, wood, INK);
+  rect(p, r.x + 2, r.y + 1, r.w - 4, 3, shade(wood, 0.3));
+  const doorH = Math.floor((r.h - 12) / 2);
+  for (const y of [r.y + 6, r.y + 8 + doorH]) {
+    outline(p, r.x + 5, y, r.w - 10, doorH - 2, shade(wood, 0.35));
+    outline(p, r.x + 7, y + 2, r.w - 14, doorH - 6, highlight(wood, 0.12));
+    rect(p, r.x + r.w - 9, y + Math.floor(doorH / 2) - 1, 2, 2, w.door.handle);
+  }
+  rect(p, r.x + 8, r.y + 3, r.w - 16, 1, shade(wood, 0.5));
+  for (let x = r.x + 9; x < r.x + r.w - 9; x += 4) dot(p, x, r.y + 3, w.machines.light);
   floorShadow(p, r.x + 2, r.y + r.h - 2, r.w - 2, 2);
 }
 

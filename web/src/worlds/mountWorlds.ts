@@ -3,6 +3,7 @@ import type { Director } from '../scene/Director';
 import type { Office } from '../scene/Office';
 import { SHIRTS } from '../scene/palette';
 import type { SpriteSet } from '../scene/sprites';
+import { CLASSIC_BOARD, type Whiteboard } from '../scene/Whiteboard';
 import type { Sidebar } from '../ui/sidebar';
 import type { WorldEntry } from './index';
 import { WorldPeople } from './people-sheets';
@@ -17,6 +18,8 @@ export interface WorldDeps {
   /** The painted people, which a world with its own people is drawn from. */
   readonly sprites: SpriteSet;
   readonly sidebar: Sidebar;
+  /** The live to-do board, repainted in each world's board colours. */
+  readonly whiteboard: Whiteboard;
   /** The stream overlay draws no room, so no extras either. */
   readonly overlay: boolean;
   readonly phone: boolean;
@@ -49,6 +52,7 @@ export function mountWorlds(d: WorldDeps): MountedWorlds {
     dressPeople(entry);
     d.office.setWorld(entry.world);
     fx.setWorld(entry.world);
+    d.whiteboard.setLook(entry.world?.board ?? CLASSIC_BOARD);
     const shirts = entry.world?.people.shirts ?? SHIRTS;
     d.director.setShirts(shirts);
     document.documentElement.dataset.world = entry.id;

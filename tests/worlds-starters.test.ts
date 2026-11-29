@@ -5,6 +5,7 @@ import { LAYOUT, type Rect } from '../web/src/scene/layout';
 import { THEMES } from '../web/src/scene/office-look';
 import { ALIEN_BULBS, drawDecor } from '../web/src/worlds/draw-decor';
 import { forest, stars } from '../web/src/worlds/draw-outside';
+import { DESK_LIP } from '../web/src/worlds/draw-furniture';
 import { drawRoom, drawRoomArt } from '../web/src/worlds/draw-room';
 import { signBoxes, statusLeds } from '../web/src/worlds/draw-signs';
 import { glassBox } from '../web/src/worlds/draw-window';
@@ -68,7 +69,7 @@ describe('the three starter worlds', () => {
       const p = drawRoom(w, 'day');
       for (const d of LAYOUT.desks) {
         expect(get(p, d.screen.x + 4, d.screen.y + 4)).not.toBe(w.floor.base);
-        expect(get(p, d.front.x + 4, d.front.y + 8)).toBe(w.desks.front);
+        expect(get(p, d.front.x + 4, d.front.y + DESK_LIP * 2 + 8)).toBe(w.desks.front);
       }
     }
   });

@@ -219,6 +219,7 @@ async function boot(): Promise<void> {
     director,
     sprites,
     sidebar,
+    whiteboard,
     overlay: view.overlay,
     phone: phone.phone,
     changed: (classic) => {

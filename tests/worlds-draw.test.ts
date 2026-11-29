@@ -3,6 +3,7 @@ import { BASE_ITEMS } from '../web/src/scene/hotspots';
 import { LAYOUT } from '../web/src/scene/layout';
 import { THEMES } from '../web/src/scene/office-look';
 import { DEFAULT_WORLD } from '../web/src/worlds/defaults';
+import { DESK_LIP } from '../web/src/worlds/draw-furniture';
 import { drawRoom, drawRoomArt } from '../web/src/worlds/draw-room';
 import { seeded } from '../web/src/worlds/draw-window';
 import { bulbs, hearth, screens, steamVents } from '../web/src/worlds/extras';
@@ -164,11 +165,13 @@ describe('drawn worlds line up with the office', () => {
       'day',
     );
 
-  it('keeps every desk front an opaque panel in the desk colour', () => {
+  it('keeps every desk front an opaque panel in the desk colour, under the desk-top lip', () => {
     for (const w of drawn) {
       const p = day(w);
       for (const d of LAYOUT.desks) {
-        const midY = d.front.y + 8;
+        // The lip (the front of the desk top) is solid too: it covers the worker's lap.
+        expect(get(p, d.front.x + 4, d.front.y + 2)).not.toBe(w.floor.base);
+        const midY = d.front.y + DESK_LIP * 2 + 8;
         expect(get(p, d.front.x + 4, midY)).toBe(w.desks.front);
         expect(get(p, d.front.x + d.front.w - 4, midY)).toBe(w.desks.front);
       }

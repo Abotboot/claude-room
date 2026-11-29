@@ -112,7 +112,16 @@ export function visor(c: FrameCtx, colour: Rgb, solid: boolean): void {
   }
 }
 
-/** A glass bubble round the head (drawn behind it), a visor and a glass collar. */
+/** Is (x, y) on the rim of a rounded box (two pixels cut off each corner, so it reads as a dome)? */
+function onDome(x: number, y: number, x0: number, y0: number, x1: number, y1: number): boolean {
+  const dx = Math.min(x - x0, x1 - x);
+  const dy = Math.min(y - y0, y1 - y);
+  if (dx < 0 || dy < 0) return false;
+  if (dx + dy < 2) return false; // the cut corners
+  return dx === 0 || dy === 0 || dx + dy === 2;
+}
+
+/** A glass dome round the head (drawn behind it) with a glint top left, a visor and a collar. */
 export function helmet(c: FrameCtx): void {
   const { hair, shirt } = c.geo;
   if (!hair) return;
@@ -122,13 +131,19 @@ export function helmet(c: FrameCtx): void {
   const y1 = hair.y0 + 15;
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
-      const corner = (x === x0 || x === x1) && (y === y0 || y === y1);
-      const edge = x === x0 || x === x1 || y === y0 || y === y1;
-      if (!edge || corner) continue;
-      const lit = x <= x0 + 2 || y === y0;
+      if (!onDome(x, y, x0, y0, x1, y1)) continue;
+      const lit = y - y0 + (x - x0) < 6 || y === y0;
       putBehind(c.body, x, y, lit ? GLASS : GLASS_EDGE);
     }
-  putBehind(c.body, x0 + 1, y0 + 1, 0xffffff);
+  // A white glint arc just inside the top-left of the glass.
+  for (const [dx, dy] of [
+    [3, 1],
+    [4, 1],
+    [2, 2],
+    [1, 3],
+    [1, 4],
+  ] as const)
+    putBehind(c.body, x0 + dx, y0 + dy, 0xffffff);
   visor(c, c.look.accent, false);
   if (!shirt) return;
   for (let x = shirt.x0; x <= shirt.x1; x++)
@@ -143,7 +158,8 @@ export function winter(c: FrameCtx): void {
     for (let y = hair.y0; y <= hair.y0 + 3; y++)
       for (let x = hair.x0; x <= hair.x1; x++)
         if (isHair(rgbAt(c.base, x, y)))
-          put(c.body, x, y, y === hair.y0 + 3 ? shade(wool, 0.25) : wool);
+          // A dark cuff row keeps the hat apart from the face and hair under it.
+          put(c.body, x, y, y === hair.y0 + 3 ? shade(wool, 0.45) : wool);
     blobBehind(c, centre(hair) - 1, hair.y0 - 3, 3, 2, highlight(wool, 0.55));
   }
   if (!shirt) return;

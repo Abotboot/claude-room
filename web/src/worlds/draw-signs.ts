@@ -1,7 +1,7 @@
 /**
  * The still parts of three extras: a status panel of lights (a space station's wall), neon signs
- * (a big one on the free wall, a thin one beside the bookshelf) and cables (hanging along the
- * wall, and across the floor to the terminal desk). The animation lights and blinks them. Pure.
+ * (a big one on the free wall, a thin one beside the bookshelf) and cables hanging along the top
+ * of the wall. The animation lights and blinks them. Pure.
  */
 import type { Point, Rect } from '../scene/layout';
 import { bevel, dot, highlight, mix, outline, rect, shade, type Pixels } from './pixels';
@@ -84,7 +84,7 @@ export function neonSigns(p: Pixels, w: World): void {
   }
 }
 
-/** Cables sag along the top of the wall to the rack, and one runs across the floor. */
+/** Cables sag along the top of the wall to the rack (none across the floor). */
 export function cables(p: Pixels, w: World): void {
   const rack = art(PLACES.serverRack);
   const win = art(PLACES.window);
@@ -98,14 +98,34 @@ export function cables(p: Pixels, w: World): void {
       dot(p, x, 2 + i + Math.round(Math.sin(t * Math.PI) * sag), c);
     }
   });
-  // One more along the floor from the nearest desk to the terminal desk.
-  const desk = PLACES.desks[2];
-  if (!desk) return;
-  const term = art(PLACES.terminalDesk);
-  const from = art(desk.front);
-  const y = from.y - 2;
-  const x1 = term.x + Math.floor(term.w / 2);
-  rect(p, from.x + from.w, y, x1 - from.x - from.w, 1, colours[0] ?? INK);
-  rect(p, x1, term.y + term.h, 1, y - term.y - term.h, colours[0] ?? INK);
-  for (let x = from.x + from.w + 4; x < x1; x += 9) dot(p, x, y, colours[1] ?? INK);
+}
+
+const HAZARD = 0xf0c030;
+const HAZARD_INK = 0x1a1a1e;
+const STATUS = [0xe04848, 0x58d068, 0xf0a040] as const;
+
+/** Yellow and black warning stripes (diagonal, 4 art pixels each) over a box. */
+function stripes(p: Pixels, x: number, y: number, w: number, h: number): void {
+  for (let yy = y; yy < y + h; yy++)
+    for (let xx = x; xx < x + w; xx++)
+      dot(p, xx, yy, Math.floor((xx + yy) / 4) % 2 === 0 ? HAZARD : HAZARD_INK);
+}
+
+/**
+ * Warning-stripe trim: along the skirting board and round the door, plus small coloured status
+ * lights on the wall panels (things in front of the wall cover the ones behind them).
+ */
+export function hazardTrim(p: Pixels, w: World): void {
+  const wall = art(PLACES.wall);
+  stripes(p, wall.x, wall.h - 5, wall.w, 3);
+  const d = art(PLACES.door);
+  stripes(p, d.x - 3, d.y - 3, d.w + 6, 3);
+  stripes(p, d.x - 3, d.y, 3, d.h);
+  stripes(p, d.x + d.w, d.y, 3, d.h);
+  for (let x = 14, i = 0; x < wall.w - 8; x += 56, i++) {
+    const c = STATUS[i % STATUS.length] ?? HAZARD;
+    rect(p, x - 1, 9, 6, 4, shade(w.wall.accent, 0.4));
+    rect(p, x, 10, 2, 2, c);
+    rect(p, x + 3, 10, 1, 2, i % 2 ? STATUS[1] : shade(c, 0.5));
+  }
 }

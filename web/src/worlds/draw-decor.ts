@@ -2,7 +2,7 @@
 import type { Rect } from '../scene/layout';
 import { bevel, dot, highlight, mix, outline, pattern, rect, shade, type Pixels } from './pixels';
 import { floorShadow } from './draw-furniture';
-import { cables, neonSigns, statusPanel } from './draw-signs';
+import { cables, hazardTrim, neonSigns, statusPanel } from './draw-signs';
 import { bulbs, hearth, screens } from './extras';
 import { art, EXTRA_PLACES, PLACES } from './places';
 import type { World } from './recipe';
@@ -146,6 +146,7 @@ export function drawExtras(p: Pixels, w: World): void {
   if (w.extras.includes('status-lights')) statusPanel(p, w);
   if (w.extras.includes('neon-signs')) neonSigns(p, w);
   if (w.extras.includes('cables')) cables(p, w);
+  if (w.extras.includes('hazard-trim')) hazardTrim(p, w);
   if (w.extras.includes('floating-screens')) floatingScreens(p, w);
   if (w.extras.includes('steam')) radiator(p, w);
   if (w.extras.includes('blinking-lights')) lights(p, w);

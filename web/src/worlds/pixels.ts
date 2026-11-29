@@ -180,6 +180,63 @@ export function glow(
   });
 }
 
+/**
+ * A round pool of light in stepped rings: solid in the middle, then a fainter solid ring, then
+ * a 2x2 checker, then a sparse 4x4 ordered dither at the edge (pixel-art falloff).
+ */
+export function halo(
+  p: Pixels,
+  cx: number,
+  cy: number,
+  radius: number,
+  colour: Rgb,
+  strength: number,
+  squash = 1,
+): void {
+  if (strength <= 0 || radius <= 0) return;
+  recolour(p, cx - radius, cy - radius * squash, radius * 2, radius * 2 * squash, (c, x, y) => {
+    const d = Math.hypot(x - cx + 0.5, (y - cy + 0.5) / squash) / radius;
+    const k = ringStrength(d, x, y);
+    return k > 0 ? mix(c, screen(c, colour), strength * k) : c;
+  });
+}
+
+/** How much light each ring of a halo gets at distance d (0 centre, 1 edge). */
+function ringStrength(d: number, x: number, y: number): number {
+  if (d >= 1) return 0;
+  if (d < 0.35) return 1;
+  if (d < 0.6) return 0.6;
+  if (d < 0.8) return (x + y) % 2 === 0 ? 0.45 : 0;
+  return bayer(x, y) < 0.25 ? 0.35 : 0;
+}
+
+/**
+ * Light spilling forward from a screen: a wedge `rows` tall that widens one pixel a side per
+ * row and fades in three ordered-dither steps.
+ */
+export function wedge(
+  p: Pixels,
+  cx: number,
+  y: number,
+  halfWidth: number,
+  rows: number,
+  colour: Rgb,
+  strength: number,
+): void {
+  if (strength <= 0 || rows <= 0) return;
+  for (let i = 0; i < rows; i++) {
+    const half = halfWidth + i;
+    const fade = 1 - i / rows;
+    recolour(p, cx - half, y + i, half * 2, 1, (c, x, yy) => {
+      const edge = Math.abs(x - cx + 0.5) / half;
+      const k = fade * (edge > 0.8 ? 0.5 : 1);
+      if (k < 0.34 && bayer(x, yy) > 0.25) return c;
+      if (k < 0.67 && (x + yy) % 2 === 1) return c;
+      return mix(c, screen(c, colour), strength * Math.max(0.34, k));
+    });
+  }
+}
+
 /** Twice the size, each pixel a 2×2 block (crisp, no smoothing). */
 export function upscale2(p: Pixels): Pixels {
   const out = createPixels(p.w * 2, p.h * 2);

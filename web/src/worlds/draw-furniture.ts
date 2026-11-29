@@ -1,12 +1,21 @@
 /** Desks, chairs, monitors, the boss desk and the bookshelf. Pure (writes a pixel buffer). */
 import type { Desk } from '../scene/layout';
 import { bevel, highlight, mix, outline, rect, recolour, shade, type Pixels } from './pixels';
+import { deskProp } from './draw-props';
 import { art, ART_SCALE, PLACES } from './places';
 import type { World } from './recipe';
 
 const INK = 0x1c1715;
 /** Art pixels of desk legs under each desk's front panel. */
-const LEGS = 8;
+export const LEGS = 8;
+/**
+ * How far (art pixels) the desk top runs down into the desk front box. That box is drawn over
+ * seated people, so the keyboard and the desk prop there sit in front of the worker's hands,
+ * as they do in Classic.
+ */
+export const DESK_LIP = 6;
+
+type Box = { x: number; y: number; w: number; h: number };
 
 /** A soft dithered shadow on the floor under furniture. */
 export function floorShadow(p: Pixels, x: number, y: number, w: number, h: number): void {
@@ -15,29 +24,38 @@ export function floorShadow(p: Pixels, x: number, y: number, w: number, h: numbe
   );
 }
 
-/** A chair seen from behind: a padded back in a frame, on a short post. */
+/** A chair back behind the worker: a dark rounded frame with a padded cushion in the seat colour. */
 function chair(p: Pixels, w: World, cx: number, top: number, width = 18, height = 20): void {
   const x = cx - Math.floor(width / 2);
-  bevel(p, x, top, width, height, w.chairs.frame, INK);
-  bevel(p, x + 2, top + 2, width - 4, height - 5, w.chairs.seat);
-  rect(p, x + 4, top + 4, width - 8, 1, highlight(w.chairs.seat, 0.3));
-  rect(p, x + 4, top + height - 6, width - 8, 1, shade(w.chairs.seat, 0.2));
-  rect(p, cx - 1, top + height, 2, 3, w.chairs.frame);
+  const frame = w.chairs.frame;
+  const pad = mix(w.chairs.seat, frame, 0.4);
+  rect(p, x + 1, top - 1, width - 2, 1, INK);
+  rect(p, x - 1, top + 1, 1, height - 1, INK);
+  rect(p, x + width, top + 1, 1, height - 1, INK);
+  rect(p, x + 1, top, width - 2, height, frame);
+  rect(p, x, top + 1, width, height - 1, frame);
+  rect(p, x + 1, top, width - 2, 1, highlight(frame, 0.25));
+  rect(p, x + 3, top + 3, width - 6, height - 7, pad);
+  rect(p, x + 3, top + 3, width - 6, 1, highlight(pad, 0.25));
+  rect(p, x + 3, top + height - 5, width - 6, 1, shade(pad, 0.3));
+  rect(p, cx - 1, top + height, 2, 3, frame);
 }
 
-/** Under the panel: legs, or (a hovering console) a light strip and a glow on the floor. */
-function deskBase(p: Pixels, w: World, front: { x: number; y: number; w: number }, panelH: number) {
+/** Under the panel: legs, or (a hovering console) a light strip and a glow right under it. */
+function deskBase(p: Pixels, w: World, panel: Box): void {
+  const bottom = panel.y + panel.h;
   if (w.desks.style === 'hover') {
-    rect(p, front.x + 4, front.y + panelH - 3, front.w - 8, 1, w.desks.glow);
-    const y = front.y + panelH + 3;
-    recolour(p, front.x + 6, y, front.w - 12, 3, (c, x, yy) =>
-      (x + yy) % 2 === 0 || yy === y + 1 ? mix(c, w.desks.glow, 0.45) : mix(c, w.desks.glow, 0.2),
+    rect(p, panel.x + 4, bottom - 2, panel.w - 8, 1, w.desks.glow);
+    // Floor light right under the desk body: two rows, the lower one dithered.
+    recolour(p, panel.x + 6, bottom, panel.w - 12, 1, (c) => mix(c, w.desks.glow, 0.4));
+    recolour(p, panel.x + 12, bottom + 1, panel.w - 24, 1, (c, x) =>
+      x % 2 === 0 ? mix(c, w.desks.glow, 0.3) : mix(c, w.desks.glow, 0.12),
     );
     return;
   }
-  for (const lx of [front.x + 2, front.x + front.w - 5]) {
-    rect(p, lx, front.y + panelH, 3, LEGS - 2, shade(w.desks.front, 0.3));
-    rect(p, lx, front.y + panelH, 1, LEGS - 2, INK);
+  for (const lx of [panel.x + 2, panel.x + panel.w - 5]) {
+    rect(p, lx, bottom, 3, LEGS - 2, shade(w.desks.front, 0.3));
+    rect(p, lx, bottom, 1, LEGS - 2, INK);
   }
 }
 
@@ -51,50 +69,61 @@ function monitor(p: Pixels, w: World, desk: Desk): void {
   rect(p, mid - 6, s.y + s.h + 5, 12, 1, f);
 }
 
-function desk(p: Pixels, w: World, d: Desk): void {
+/** The desk top box (art pixels): from behind the monitor down into the front box by the lip. */
+export function deskTop(d: Desk): Box {
   const front = art(d.front);
   const topH = Math.round((d.front.y - d.screen.y - d.screen.h + 14) / ART_SCALE);
-  const top = { x: front.x, y: front.y - topH, w: front.w, h: topH };
+  return { x: front.x, y: front.y - topH, w: front.w, h: topH + DESK_LIP };
+}
+
+function desk(p: Pixels, w: World, d: Desk, index: number): void {
+  const front = art(d.front);
+  const top = deskTop(d);
   const chairAt = { x: Math.round(d.chair.x / ART_SCALE), y: Math.round(d.chair.y / ART_SCALE) };
   chair(p, w, chairAt.x, chairAt.y - 20);
   if (w.desks.style === 'legs') floorShadow(p, front.x + 2, front.y + front.h - 3, front.w, 3);
   bevel(p, top.x, top.y, top.w, top.h, w.desks.top, INK);
   // The desk front is cut out and drawn over seated people: an opaque panel, then legs.
-  const panelH = front.h - LEGS;
-  rect(p, front.x, front.y, front.w, panelH, w.desks.front);
-  rect(p, front.x, front.y, front.w, 2, shade(w.desks.top, 0.25));
-  outline(p, front.x, front.y, front.w, panelH, INK);
-  for (const dx of [6, front.w - 26]) {
-    outline(p, front.x + dx, front.y + 5, 20, panelH - 9, shade(w.desks.front, 0.3));
-    rect(p, front.x + dx + 8, front.y + 8, 4, 1, highlight(w.desks.front, 0.35));
+  const panel = { x: front.x, y: front.y + DESK_LIP, w: front.w, h: front.h - LEGS - DESK_LIP };
+  rect(p, panel.x, panel.y, panel.w, panel.h, w.desks.front);
+  rect(p, panel.x, panel.y, panel.w, 1, shade(w.desks.top, 0.35));
+  outline(p, panel.x, panel.y - 1, panel.w, panel.h + 1, INK);
+  for (const dx of [6, panel.w - 26]) {
+    outline(p, panel.x + dx, panel.y + 3, 20, panel.h - 6, shade(w.desks.front, 0.3));
+    rect(p, panel.x + dx + 8, panel.y + 5, 4, 1, highlight(w.desks.front, 0.35));
   }
-  deskBase(p, w, front, panelH);
+  deskBase(p, w, panel);
   monitor(p, w, d);
-  // Keyboard in front of the chair, a mug at the far end.
-  rect(p, chairAt.x - 8, top.y + 4, 16, 4, shade(w.monitors.frame, 0.1));
-  for (let k = 0; k < 7; k++)
-    rect(p, chairAt.x - 7 + k * 2, top.y + 5, 1, 1, highlight(w.monitors.frame, 0.4));
-  mug(p, w, top.x + top.w - 11, top.y + 2);
+  keyboard(p, w, chairAt.x, front.y + 1);
+  const prop = w.desks.props[index % w.desks.props.length];
+  if (prop) deskProp(p, w, prop, chairAt.x + 12, front.y + 4);
 }
 
-/** A mug at the far end of the desk, with a handle. */
-function mug(p: Pixels, w: World, x: number, y: number): void {
-  const c = mix(w.plants.pot, 0xfbf3e2, 0.35);
-  rect(p, x, y, 4, 5, c);
-  rect(p, x, y, 4, 1, shade(c, 0.4));
-  rect(p, x + 4, y + 1, 1, 3, shade(c, 0.2));
-  rect(p, x, y + 4, 4, 1, shade(c, 0.25));
+/** The keyboard in front of the worker's hands, on the desk lip. */
+function keyboard(p: Pixels, w: World, cx: number, y: number): void {
+  const body = mix(w.monitors.frame, 0xe8e4dc, 0.7);
+  outline(p, cx - 10, y - 1, 20, 6, mix(w.monitors.frame, INK, 0.4));
+  rect(p, cx - 9, y, 18, 4, body);
+  rect(p, cx - 9, y + 3, 18, 1, shade(body, 0.3));
+  for (let k = 0; k < 8; k++) rect(p, cx - 8 + k * 2, y + 1, 1, 1, shade(body, 0.25));
+  rect(p, cx - 4, y + 2, 8, 1, shade(body, 0.2));
+}
+
+/** Where the boss desk's top sits (art pixels). */
+function bossTop(): Box {
+  const b = art(PLACES.bossDesk);
+  return { x: b.x + 2, y: b.y + 34, w: b.w - 4, h: 20 };
 }
 
 function bossDesk(p: Pixels, w: World): void {
   const b = art(PLACES.bossDesk);
   const cx = b.x + Math.floor(b.w / 2);
   chair(p, w, cx, b.y + 8, 28, 28);
-  rect(p, cx - 10, b.y + 6, 20, 3, highlight(w.chairs.seat, 0.3));
-  const topY = b.y + 34;
+  rect(p, cx - 10, b.y + 6, 20, 3, highlight(w.chairs.frame, 0.3));
+  const top = bossTop();
   floorShadow(p, b.x + 6, b.y + b.h - 1, b.w - 8, 3);
-  bevel(p, b.x + 2, topY, b.w - 4, 20, w.desks.top, INK);
-  const frontY = topY + 20;
+  bevel(p, top.x, top.y, top.w, top.h, w.desks.top, INK);
+  const frontY = top.y + top.h;
   rect(p, b.x + 2, frontY, b.w - 4, b.y + b.h - frontY - 2, w.desks.front);
   outline(p, b.x + 2, frontY, b.w - 4, b.y + b.h - frontY - 2, INK);
   rect(p, b.x + 2, frontY, b.w - 4, 2, shade(w.desks.top, 0.25));
@@ -105,6 +134,16 @@ function bossDesk(p: Pixels, w: World): void {
   };
   rect(p, label.x - 18, label.y - 6, 36, 11, shade(w.desks.front, 0.35));
   outline(p, label.x - 18, label.y - 6, 36, 11, mix(w.door.handle, INK, 0.3));
+}
+
+/** A thin light along each desk top's front edge, drawn after the lighting so it stays lit. */
+export function deskRims(p: Pixels, w: World): void {
+  const rim = w.desks.rim;
+  if (rim === null) return;
+  for (const top of [...PLACES.desks.map(deskTop), bossTop()]) {
+    rect(p, top.x, top.y + top.h - 1, top.w, 1, rim);
+    rect(p, top.x + 1, top.y, top.w - 2, 1, mix(rim, w.desks.top, 0.6));
+  }
 }
 
 function bookshelf(p: Pixels, w: World): void {
@@ -134,5 +173,5 @@ function bookshelf(p: Pixels, w: World): void {
 export function drawFurniture(p: Pixels, w: World): void {
   bookshelf(p, w);
   bossDesk(p, w);
-  PLACES.desks.forEach((d) => desk(p, w, d));
+  PLACES.desks.forEach((d, i) => desk(p, w, d, i));
 }
