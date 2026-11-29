@@ -234,7 +234,13 @@ function openStoreSafely(): EventStore | null {
   }
 }
 
-export async function start(f: Flags, version: string): Promise<void> {
+export interface StartOptions {
+  /** Started by the hook or a login item: no hook setup, no questions, no browser. */
+  background?: boolean;
+}
+
+/** Copies the hook and offers to install it when no hook or plugin is set up yet. */
+async function ensureInstalled(f: Flags): Promise<void> {
   ensureEmitter();
   const global = readSettings(globalSettingsPath()).settings;
   const installed =
@@ -242,6 +248,11 @@ export async function start(f: Flags, version: string): Promise<void> {
     hasHooks(global, ownCommand()) ||
     hasHooks(readSettings(projectSettingsPath()).settings, ownCommand());
   if (!installed) await install(f);
+}
+
+export async function start(f: Flags, version: string, opts: StartOptions = {}): Promise<void> {
+  const background = opts.background === true;
+  if (!background) await ensureInstalled(f);
 
   const url = `http://localhost:${f.port}`;
   // 0.0.0.0 can bind next to an office already on 127.0.0.1:port, so ask first.
@@ -257,6 +268,7 @@ export async function start(f: Flags, version: string): Promise<void> {
       port: f.port,
       webDir: here('./web'),
       version,
+      background,
       transcripts: { root: projectsDir() },
       store,
       configFile: configPath(),
@@ -276,7 +288,7 @@ export async function start(f: Flags, version: string): Promise<void> {
       dim('  Start or keep using Claude Code; your agents will walk in. Ctrl+C to stop.\n'),
     );
     if (token) printLanBanner(f.port, token);
-    if (f.open) openBrowser(url);
+    if (f.open && !background) openBrowser(url);
     // A server left running for weeks keeps pruning, not only when it starts.
     const prune = setInterval(() => store?.prune(Date.now() - RETENTION_MS), PRUNE_EVERY_MS);
     prune.unref();

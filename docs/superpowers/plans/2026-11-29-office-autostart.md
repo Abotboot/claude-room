@@ -46,13 +46,13 @@
 - Produces: `start(f: Flags, version: string, opts?: { background?: boolean }): Promise<void>`. When `background` is true, it skips `ensureEmitter`, the install check and `openBrowser`, and passes `background: true` to `startServer`.
 - Produces: `startServer({ ..., background?: boolean })`. `/health` replies `{ ok, name, version, background }`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/office-bundle.test.ts`:
+- [x] **Step 1: Write the failing tests** in `tests/office-bundle.test.ts`:
   - `dist/office.mjs has no bare imports`: read the file and expect it not to match `/from ["'](ws|zod)["']/`.
   - `runs from a folder with no node_modules`: copy `dist/office.mjs`, `dist/web/`, `dist/emit.mjs`, `dist/permission.mjs` and `dist/message.mjs` into a temp dir. Pick a free port with `net` (listen on 0, read it, close), spawn `node office.mjs --port <that port>`, and set `CLAUDE_ROOM_HOME` to a temp dir. Poll `/health` until it answers. Expect `background === true` and `version === pkg.version`. Kill the process.
-- [ ] **Step 2: Run** `pnpm exec vitest run tests/office-bundle.test.ts`. Expected: FAIL, because `dist/office.mjs` is missing.
-- [ ] **Step 3: Implement.** Add the tsup entry `{ entry: { office: 'src/cli/office.ts' }, noExternal: [/.*/], splitting: false, platform: 'node', format: ['esm'], target: 'node18', outExtension: () => ({ js: '.mjs' }) }`. In `office.ts`, parse only `--port` (fall back to `CLAUDE_ROOM_PORT`, then `DEFAULT_PORT`), then call `start({...defaults, open:false, yes:true}, pkg.version, { background: true })`. Thread `background` through to `/health`.
-- [ ] **Step 4: Run** `pnpm build && pnpm exec vitest run tests/office-bundle.test.ts tests/server.test.ts`. Expected: PASS.
-- [ ] **Step 5: Commit** with `feat: a self-contained office bundle that runs in the background`.
+- [x] **Step 2: Run** `pnpm exec vitest run tests/office-bundle.test.ts`. Expected: FAIL, because `dist/office.mjs` is missing.
+- [x] **Step 3: Implement.** Add the tsup entry `{ entry: { office: 'src/cli/office.ts' }, noExternal: [/.*/], splitting: false, platform: 'node', format: ['esm'], target: 'node18', outExtension: () => ({ js: '.mjs' }) }`. In `office.ts`, parse only `--port` (fall back to `CLAUDE_ROOM_PORT`, then `DEFAULT_PORT`), then call `start({...defaults, open:false, yes:true}, pkg.version, { background: true })`. Thread `background` through to `/health`.
+- [x] **Step 4: Run** `pnpm build && pnpm exec vitest run tests/office-bundle.test.ts tests/server.test.ts`. Expected: PASS.
+- [x] **Step 5: Commit** with `feat: a self-contained office bundle that runs in the background`.
 
 ### Task 2: The app copy and the autostart setting
 
