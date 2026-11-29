@@ -28,7 +28,10 @@ const FLAG: Record<OptInKey, string> = {
 };
 /** What turning it on or off needs besides the command. */
 const AFTER: Record<OptInKey, string> = {
-  approve: 'New Claude Code sessions pick it up.',
+  approve:
+    'New Claude Code sessions pick it up. This checks your global settings and the folder ' +
+    'Claude Room started in. Turned on with --project in another folder? Run ' +
+    'npx claude-room doctor there.',
   messages: 'Then restart Claude Room and your Claude Code sessions.',
   github: 'Then restart Claude Room.',
 };

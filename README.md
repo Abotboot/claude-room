@@ -230,7 +230,9 @@ recording, mini window). Everything else is in one **Settings** panel (the gear)
   that day.
 - **Opt-ins:** whether approve from the screen, messages from the screen and GitHub in the
   office are on, with the command that turns each one on or off. The page only shows this; the
-  terminal command changes it.
+  terminal command changes it. Approve from the screen is checked in your global settings and
+  the folder Claude Room started in; for a `--project` install in another folder, run
+  `npx claude-room doctor` there.
 - **Characters:** the character editor (below).
 
 Your choices are remembered in this browser, as before.

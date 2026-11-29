@@ -36,6 +36,9 @@ describe('opt-in rows for the settings panel', () => {
     expect(rows[1]?.command).toBe('npx claude-room install --messages-from-screen');
     expect(rows[2]?.command).toBe('npx claude-room install --github');
     expect(rows[2]?.after).toMatch(/restart Claude Room/);
+    // The office cannot see a --project install in another folder; the row says so.
+    expect(rows[0]?.after).toMatch(/--project in another folder/);
+    expect(rows[0]?.after).toMatch(/npx claude-room doctor/);
   });
 
   it('gives both commands while the status is unknown', () => {
