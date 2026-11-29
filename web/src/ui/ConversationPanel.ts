@@ -1,6 +1,7 @@
-import type { ConvEntry, ToolStatus } from '../../../src/shared/conversation';
-import type { InboxItem, InboxStatus, InboxView } from '../../../src/shared/inbox';
+import type { ConvEntry } from '../../../src/shared/conversation';
+import type { InboxView } from '../../../src/shared/inbox';
 import type { Messenger } from '../net/messenger';
+import { el, entryRow, matches, sentRow, type RowOptions } from './conversation-rows';
 import { MessageComposer } from './MessageComposer';
 
 /** How often an open conversation asks for new lines (a poll with no news costs one stat). */
@@ -10,19 +11,6 @@ const STICK_PX = 40;
 
 const NOTE_READ_ONLY = 'Live from the session transcript. Read-only.';
 const NOTE_WRITABLE = 'Live from the session transcript. Write below to message this agent.';
-
-const STATUS: Record<ToolStatus, string> = { running: '…', ok: '✓', fail: '✗' };
-
-/** Text-only element builder: conversation text is agent output and never becomes HTML. */
-const el = (tag: string, cls: string, text?: string): HTMLElement => {
-  const e = document.createElement(tag);
-  e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-};
-
-const time = (at: number) =>
-  at ? new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
 
 /** `inbox` is there only when messages from the screen are on. */
 type Reply = ({ size: number; unchanged: true } | { size: number; entries: ConvEntry[] }) & {
@@ -44,41 +32,6 @@ const isReply = (v: unknown): v is Reply =>
     Array.isArray((v as { entries?: unknown }).entries)) &&
   ((v as { inbox?: unknown }).inbox === undefined || isInbox((v as { inbox?: unknown }).inbox));
 
-const SENT: Record<InboxStatus, string> = {
-  waiting: 'waiting',
-  delivered: 'delivered',
-  cancelled: 'withdrawn',
-};
-
-/** A message you sent from this page; a waiting one can be withdrawn. */
-function sentRow(m: InboxItem, onCancel: (id: string) => void): HTMLElement {
-  const row = el('li', `conv-msg conv-sent conv-sent-${m.status}`);
-  const who = el('span', 'conv-who', `You, from here · ${time(m.at)} · ${SENT[m.status]}`);
-  row.append(who, el('p', 'conv-text', m.text));
-  if (m.status === 'waiting') {
-    const b = el('button', 'conv-withdraw', 'Withdraw') as HTMLButtonElement;
-    b.type = 'button';
-    b.addEventListener('click', () => onCancel(m.id));
-    row.append(b);
-  }
-  return row;
-}
-
-function entryRow(e: ConvEntry): HTMLElement {
-  if (e.kind === 'tool') {
-    const row = el('li', `conv-tool conv-${e.status}`);
-    row.append(el('span', 'conv-status', STATUS[e.status]), el('span', '', e.label));
-    row.title = time(e.at);
-    return row;
-  }
-  const row = el('li', `conv-msg conv-${e.kind}`);
-  row.append(
-    el('span', 'conv-who', `${e.kind === 'you' ? 'You' : 'Claude'} · ${time(e.at)}`),
-    el('p', 'conv-text', e.text),
-  );
-  return row;
-}
-
 /**
  * The conversation drawer: what you asked and what the agent answered and ran, read live from
  * its session transcript. Read-only, this computer only; privacy mode closes it.
@@ -98,6 +51,12 @@ export class ConversationPanel {
   /** Opened from a helper agent: the note says whose conversation this is. */
   private sub = false;
   private readonly composer: MessageComposer | null;
+  private readonly search: HTMLInputElement;
+  private readonly found: HTMLElement;
+  /** Lower-case search words; empty shows everything. */
+  private query = '';
+  /** Long rows opened with "Show all" (kept across polls). */
+  private opened = new Set<string>();
 
   /** `messenger`: null where sending is not allowed (the box never shows). */
   constructor(host: HTMLElement, messenger: Messenger | null = null) {
@@ -113,13 +72,36 @@ export class ConversationPanel {
     close.addEventListener('click', () => this.close());
     head.append(this.title, close);
     this.note = el('p', 'conv-note');
+    this.search = el('input', 'conv-search') as HTMLInputElement;
+    this.search.type = 'search';
+    this.search.placeholder = 'Search this conversation';
+    this.search.setAttribute('aria-label', 'Search this conversation');
+    this.search.addEventListener('input', () => {
+      this.query = this.search.value.trim().toLowerCase();
+      this.render();
+    });
+    this.found = el('span', 'conv-found');
+    this.found.setAttribute('aria-live', 'polite');
+    const find = el('div', 'conv-find');
+    find.append(this.search, this.found);
     this.list = el('ol', 'conv-list');
     this.list.setAttribute('aria-live', 'polite');
     this.composer = messenger ? new MessageComposer(messenger, () => void this.poll()) : null;
-    this.box.append(head, this.note, this.list, ...(this.composer ? [this.composer.root] : []));
+    this.box.append(
+      head,
+      this.note,
+      find,
+      this.list,
+      ...(this.composer ? [this.composer.root] : []),
+    );
     host.append(this.box);
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.isOpen) this.close();
+      if (e.key !== 'Escape' || !this.isOpen) return;
+      // The first Escape clears a search; the next one closes.
+      if (this.query) {
+        this.clearSearch();
+        this.search.focus();
+      } else this.close();
     });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && this.isOpen) void this.poll();
@@ -139,6 +121,8 @@ export class ConversationPanel {
     this.entries = [];
     this.inbox = null;
     this.shownProblem = null;
+    this.opened = new Set();
+    this.clearSearch();
     this.composer?.reset(sessionId);
     this.title.textContent = name;
     this.note.textContent = sub
@@ -211,6 +195,20 @@ export class ConversationPanel {
     this.render();
   }
 
+  private clearSearch(): void {
+    this.search.value = '';
+    this.query = '';
+    this.found.textContent = '';
+    if (this.isOpen) this.render(this.shownProblem ?? undefined);
+  }
+
+  private toggle(key: string): void {
+    const next = new Set(this.opened);
+    if (!next.delete(key)) next.add(key);
+    this.opened = next;
+    this.render();
+  }
+
   /** True if the inbox changed. */
   private setInbox(inbox: InboxView | null): boolean {
     const changed = JSON.stringify(inbox) !== JSON.stringify(this.inbox);
@@ -225,21 +223,30 @@ export class ConversationPanel {
   /** `empty`: what to say when there is nothing to show (a problem, or nothing said yet). */
   private render(empty = 'Nothing said yet.'): void {
     const atBottom = this.box.scrollHeight - this.box.scrollTop - this.box.clientHeight <= STICK_PX;
-    const sent = this.inbox?.items ?? [];
+    const opts: RowOptions = {
+      open: this.opened,
+      onToggle: (key) => this.toggle(key),
+      query: this.query,
+    };
+    const q = this.query;
+    const sent = (this.inbox?.items ?? []).filter((m) => matches(m, q));
+    const entries = this.entries.filter((e) => matches(e, q));
     // Your messages from here sit among the transcript by time (the transcript has no copy).
     const rows = [
-      ...this.entries.map((e) => ({ at: e.at, row: () => entryRow(e) })),
+      ...entries.map((e) => ({ at: e.at, row: () => entryRow(e, opts) })),
       ...sent.map((m) => ({
         at: m.at,
-        row: () => sentRow(m, (id) => void this.composer?.cancel(id)),
+        row: () => sentRow(m, opts, (id) => void this.composer?.cancel(id)),
       })),
     ].sort((a, b) => a.at - b.at);
-    const shown = rows.map((r) => r.row());
+    const n = rows.length;
+    this.found.textContent = q ? (n === 1 ? '1 match' : `${n} matches`) : '';
+    const blank = q ? (n === 0 ? 'No matches.' : null) : this.entries.length === 0 ? empty : null;
     this.list.replaceChildren(
-      ...(this.entries.length === 0 ? [el('li', 'conv-empty', empty)] : []),
-      ...shown,
+      ...(blank ? [el('li', 'conv-empty', blank)] : []),
+      ...rows.map((r) => r.row()),
     );
-    // Follow along like a terminal, unless you scrolled up to read.
-    if (atBottom) this.box.scrollTop = this.box.scrollHeight;
+    // Follow along like a terminal, unless you scrolled up to read or are searching.
+    if (atBottom && !q) this.box.scrollTop = this.box.scrollHeight;
   }
 }
