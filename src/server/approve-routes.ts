@@ -84,7 +84,11 @@ function withinLimit(ctx: ApproveContext, route: ApproveRoute, res: ServerRespon
  * The challenge of an authenticated hook request, or null (refuse it). The proof covers the
  * sha256 of the exact body, so nobody in between can swap the command the boss will see.
  */
-function hookChallenge(ctx: ApproveContext, req: IncomingMessage, bodySha: string): string | null {
+export function hookChallenge(
+  ctx: Pick<ApproveContext, 'hookSecret' | 'challenges'>,
+  req: IncomingMessage,
+  bodySha: string,
+): string | null {
   const secret = ctx.hookSecret;
   const challenge = req.headers[CHALLENGE_HEADER];
   if (!secret || typeof challenge !== 'string') return null;

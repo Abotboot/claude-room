@@ -26,12 +26,20 @@ import {
   configPath,
   emitterPath,
   globalSettingsPath,
+  messageHookPath,
+  messageLogPath,
   permissionHookPath,
   projectSettingsPath,
   projectsDir,
   roomDir,
 } from './paths';
 import { readSettings, writeSettingsWithBackup } from './settings-file';
+import {
+  messagesOn,
+  ownMessageCommand,
+  removeMessageScriptIfUnused,
+  setMessagesFromScreen,
+} from './messages-cmd';
 import { bold, confirm, dim, green, openBrowser, orange, red } from './ui';
 
 /** How often a running server drops events older than RETENTION_MS. */
@@ -46,6 +54,8 @@ export interface Flags {
   lan: boolean;
   /** --approve-from-screen turns it on, --no-approve-from-screen off; null leaves it alone. */
   approve: boolean | null;
+  /** --messages-from-screen turns it on, --no-messages-from-screen off; null leaves it alone. */
+  messages: boolean | null;
 }
 
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
@@ -66,6 +76,11 @@ function ensureScript(name: string, dest: string): string {
 export const ensureEmitter = (): string => ensureScript('emit.mjs', emitterPath());
 export const ensurePermissionHook = (): string =>
   ensureScript('permission.mjs', permissionHookPath());
+export const ensureMessageHook = (): string => ensureScript('message.mjs', messageHookPath());
+
+/** Opt-in: send messages to agents from the page. */
+export const setMessages = (f: Flags, on: boolean): Promise<boolean> =>
+  setMessagesFromScreen({ file: settingsPath(f), yes: f.yes, ensureScript: ensureMessageHook }, on);
 
 export async function install(f: Flags): Promise<boolean> {
   const file = settingsPath(f);
@@ -174,13 +189,19 @@ function removeApproveScriptIfUnused(): void {
 export async function uninstall(f: Flags): Promise<void> {
   const file = settingsPath(f);
   const { exists, settings } = readSettings(file);
-  const { settings: next, removed } = removeHooks(settings, ownCommand(), ownApproveCommand());
+  const { settings: next, removed } = removeHooks(
+    settings,
+    ownCommand(),
+    ownApproveCommand(),
+    ownMessageCommand(),
+  );
   if (!exists || removed === 0) {
     console.log(`No Claude Room hooks found in ${file}`);
     return;
   }
   const backup = writeSettingsWithBackup(file, next);
   removeApproveScriptIfUnused();
+  removeMessageScriptIfUnused();
   console.log(green(`✓ Removed ${removed} Claude Room hooks.`) + dim(` Backup: ${backup}`));
   console.log(dim(`  You can also delete ${roomDir()} if you like.`));
 }
@@ -245,6 +266,8 @@ export async function start(f: Flags, version: string): Promise<void> {
       auditFile: auditLogPath(),
       approvalTimeoutMs: approvalWaitMs(process.env.CLAUDE_ROOM_APPROVAL_WAIT_MS),
       hookSecret,
+      // The hook copy is refreshed at every start, like the emitter, so it never runs old code.
+      messages: messagesOn() && refreshMessageHook() ? { logFile: messageLogPath() } : null,
     });
     publishHookSecret(server.port, hookSecret);
     console.log(`\n  ${bold('Claude Room')} is open at ${green(url)}`);
@@ -276,6 +299,17 @@ export async function start(f: Flags, version: string): Promise<void> {
       );
     }
     throw err;
+  }
+}
+
+/** Keeps the installed message hook in step with this version; false if it cannot. */
+function refreshMessageHook(): boolean {
+  try {
+    ensureMessageHook();
+    return true;
+  } catch (err) {
+    console.log(dim(`  Messages from the screen are off: ${(err as Error).message}`));
+    return false;
   }
 }
 
@@ -339,6 +373,11 @@ export async function doctor(f: Flags): Promise<void> {
   console.log(
     `${dim('·')} Approve from the screen: ${approveOn ? orange('on') : 'off'}` +
       (approveOn ? dim(` (audit log: ${auditLogPath()})`) : ''),
+  );
+  const messages = messagesOn();
+  console.log(
+    `${dim('·')} Messages from the screen: ${messages ? orange('on') : 'off'}` +
+      (messages ? dim(` (log: ${messageLogPath()})`) : ''),
   );
   ok(await health(f.port), `Server reachable on port ${f.port}`, 'Run: npx claude-room');
   console.log(dim(`\nEvents watched: ${HOOK_EVENTS.join(', ')}`));

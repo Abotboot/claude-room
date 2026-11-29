@@ -1,4 +1,5 @@
 /** Pure functions that merge our hook into a Claude Code settings object without touching others. */
+import { MESSAGE_HOOK_TIMEOUT_S } from '../shared/inbox';
 
 export const HOOK_EVENTS = [
   'SessionStart',
@@ -62,6 +63,17 @@ const isApprove =
         (/\.claude-room\/permission\.mjs/.test(h.command) || h.command === command),
     );
 
+/** The opt-in message hook: the default ~/.claude-room/message.mjs, or exactly `command`. */
+const isMessage =
+  (command?: string) =>
+  (entry: HookEntry): boolean =>
+    Array.isArray(entry.hooks) &&
+    entry.hooks.some(
+      (h) =>
+        typeof h.command === 'string' &&
+        (/\.claude-room\/message\.mjs/.test(h.command) || h.command === command),
+    );
+
 type HookPredicate = (entry: HookEntry) => boolean;
 
 /** One hook object as its own entry, to test it with the entry-level predicates above. */
@@ -118,11 +130,12 @@ export function addHooks(settings: unknown, command: string): { settings: Json; 
   return { settings: { ...(settings as Json), hooks: next }, added };
 }
 
-/** Removes our event hooks and the approve hook (uninstall takes everything of ours). */
+/** Removes our event hooks and the opt-in hooks (uninstall takes everything of ours). */
 export function removeHooks(
   settings: unknown,
   command?: string,
   approveCommand?: string,
+  messageCommand?: string,
 ): { settings: Json; removed: number } {
   const current = hooksOf(settings);
   let removed = 0;
@@ -132,7 +145,8 @@ export function removeHooks(
       next[event] = entries;
       continue;
     }
-    const ours = (e: HookEntry) => isOurs(command)(e) || isApprove(approveCommand)(e);
+    const ours = (e: HookEntry) =>
+      isOurs(command)(e) || isApprove(approveCommand)(e) || isMessage(messageCommand)(e);
     const stripped = stripOurs(entries, ours);
     removed += stripped.removed;
     if (stripped.entries.length > 0) next[event] = stripped.entries;
@@ -152,51 +166,117 @@ const APPROVE_EVENT = 'PermissionRequest';
  */
 export const APPROVE_MATCHER = '*';
 
-export function addApproveHook(
+type OptInResult = { settings: Json; added: boolean; differs: boolean };
+
+/** Adds one opt-in hook entry; an entry of ours the user changed by hand is never rewritten silently. */
+function addOptIn(
   settings: unknown,
-  command: string,
-  opts: { replace?: boolean } = {},
-): { settings: Json; added: boolean; differs: boolean } {
+  event: string,
+  ours: HookPredicate,
+  wanted: HookEntry,
+  replace: boolean,
+): OptInResult {
   const current = hooksOf(settings);
-  const entries = Array.isArray(current[APPROVE_EVENT]) ? current[APPROVE_EVENT] : [];
-  const mine = entries.find(isApprove(command));
-  const wanted: HookEntry = {
-    matcher: APPROVE_MATCHER,
-    hooks: [{ type: 'command', command, timeout: APPROVE_TIMEOUT_S }],
-  };
+  const entries = Array.isArray(current[event]) ? current[event] : [];
+  const mine = entries.find(ours);
   if (mine && JSON.stringify(mine) === JSON.stringify(wanted)) {
     return { settings: settings as Json, added: false, differs: false };
   }
   // The user changed our entry (matcher, timeout, extra hooks): never rewrite it silently.
-  if (mine && !opts.replace) return { settings: settings as Json, added: false, differs: true };
-  const hooks = {
-    ...current,
-    [APPROVE_EVENT]: [...stripOurs(entries, isApprove(command)).entries, wanted],
-  };
+  if (mine && !replace) return { settings: settings as Json, added: false, differs: true };
+  const hooks = { ...current, [event]: [...stripOurs(entries, ours).entries, wanted] };
   return { settings: { ...(settings as Json), hooks }, added: !mine, differs: false };
 }
 
-export function removeApproveHook(
+function removeOptIn(
   settings: unknown,
-  command?: string,
+  event: string,
+  ours: HookPredicate,
 ): { settings: Json; removed: number } {
   const current = hooksOf(settings);
-  const entries = Array.isArray(current[APPROVE_EVENT]) ? current[APPROVE_EVENT] : [];
-  const { entries: kept, removed } = stripOurs(entries, isApprove(command));
+  const entries = Array.isArray(current[event]) ? current[event] : [];
+  const { entries: kept, removed } = stripOurs(entries, ours);
   if (removed === 0) return { settings: settings as Json, removed: 0 };
-  const { [APPROVE_EVENT]: _drop, ...others } = current;
-  const hooks = kept.length ? { ...others, [APPROVE_EVENT]: kept } : others;
+  const { [event]: _drop, ...others } = current;
+  const hooks = kept.length ? { ...others, [event]: kept } : others;
   return { settings: { ...(settings as Json), hooks }, removed };
 }
 
-export function hasApproveHook(settings: unknown, command?: string): boolean {
+function hasOptIn(settings: unknown, event: string, ours: HookPredicate): boolean {
   try {
-    const entries = hooksOf(settings)[APPROVE_EVENT];
-    return Array.isArray(entries) && entries.some(isApprove(command));
+    const entries = hooksOf(settings)[event];
+    return Array.isArray(entries) && entries.some(ours);
   } catch {
     return false;
   }
 }
+
+export const addApproveHook = (
+  settings: unknown,
+  command: string,
+  opts: { replace?: boolean } = {},
+): OptInResult =>
+  addOptIn(
+    settings,
+    APPROVE_EVENT,
+    isApprove(command),
+    { matcher: APPROVE_MATCHER, hooks: [{ type: 'command', command, timeout: APPROVE_TIMEOUT_S }] },
+    opts.replace === true,
+  );
+
+export const removeApproveHook = (settings: unknown, command?: string) =>
+  removeOptIn(settings, APPROVE_EVENT, isApprove(command));
+
+export const hasApproveHook = (settings: unknown, command?: string): boolean =>
+  hasOptIn(settings, APPROVE_EVENT, isApprove(command));
+
+/**
+ * The opt-in message hook: after every turn it waits in the background (async) for a message
+ * from the page, and wakes Claude with it (asyncRewake, exit 2).
+ */
+export const MESSAGE_EVENT = 'Stop';
+
+export const messageHookEntry = (command: string): HookEntry => ({
+  hooks: [
+    {
+      type: 'command',
+      command,
+      async: true,
+      asyncRewake: true,
+      timeout: MESSAGE_HOOK_TIMEOUT_S,
+    },
+  ],
+});
+
+export const addMessageHook = (
+  settings: unknown,
+  command: string,
+  opts: { replace?: boolean } = {},
+): OptInResult =>
+  addOptIn(
+    settings,
+    MESSAGE_EVENT,
+    isMessage(command),
+    messageHookEntry(command),
+    opts.replace === true,
+  );
+
+export const removeMessageHook = (settings: unknown, command?: string) =>
+  removeOptIn(settings, MESSAGE_EVENT, isMessage(command));
+
+export const hasMessageHook = (settings: unknown, command?: string): boolean =>
+  hasOptIn(settings, MESSAGE_EVENT, isMessage(command));
+
+/**
+ * Exactly our installed hook (command, async and asyncRewake), as `install` writes it. This turns
+ * the server's message routes on, so a look-alike entry in a repo's settings never does.
+ */
+export const hasOwnMessageHook = (settings: unknown, command: string): boolean =>
+  hasOptIn(settings, MESSAGE_EVENT, (entry) =>
+    (entry.hooks ?? []).some(
+      (h) => h.command === command && h.async === true && h.asyncRewake === true,
+    ),
+  );
 
 export function hasHooks(settings: unknown, command?: string): boolean {
   try {

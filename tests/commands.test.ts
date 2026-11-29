@@ -10,11 +10,12 @@ import {
   ensurePermissionHook,
   install,
   setApproveFromScreen,
+  setMessages,
   start,
   uninstall,
   type Flags,
 } from '../src/cli/commands';
-import { hasApproveHook, HOOK_EVENTS } from '../src/cli/hooks-config';
+import { hasApproveHook, hasMessageHook, HOOK_EVENTS } from '../src/cli/hooks-config';
 import { startServer, type RoomServer } from '../src/server/server';
 
 const flags = (patch: Partial<Flags> = {}): Flags => ({
@@ -23,6 +24,7 @@ const flags = (patch: Partial<Flags> = {}): Flags => ({
   open: false,
   port: 1,
   lan: false,
+  messages: null,
   approve: null,
   ...patch,
 });
@@ -203,6 +205,30 @@ describe('cli commands', () => {
     await uninstall(flags());
     expect(read()).toEqual({});
     expect(existsSync(join(home, '.claude-room', 'permission.mjs'))).toBe(false);
+  });
+
+  it('turns messages from the screen on after consent, off again, and uninstall removes it', async () => {
+    await install(flags());
+    const script = join(home, '.claude-room', 'message.mjs');
+    expect(await setMessages(flags({ yes: false }), true)).toBe(false);
+    expect(hasMessageHook(read())).toBe(false);
+    expect(await setMessages(flags(), true)).toBe(true);
+    expect(hasMessageHook(read())).toBe(true);
+    const stop = read().hooks.Stop as Array<{ hooks: Array<Record<string, unknown>> }>;
+    expect(
+      stop.flatMap((e) => e.hooks).find((h) => String(h.command).includes('message.mjs')),
+    ).toMatchObject({ async: true, asyncRewake: true });
+    expect(existsSync(script)).toBe(true);
+    expect(logs.join('\n')).toMatch(/messages\.log/);
+    expect(await setMessages(flags(), true)).toBe(true);
+    expect(logs.join('\n')).toMatch(/already on/);
+    expect(await setMessages(flags(), false)).toBe(true);
+    expect(hasMessageHook(read())).toBe(false);
+    expect(existsSync(script)).toBe(false);
+    await setMessages(flags(), true);
+    await uninstall(flags());
+    expect(read()).toEqual({});
+    expect(existsSync(script)).toBe(false);
   });
 
   it('turning it off deletes the hook script too', async () => {

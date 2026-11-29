@@ -1258,6 +1258,8 @@ body.overlay .desk-view {
   font-family: var(--mono);
   font-size: 12px;
   z-index: 40;
+  display: flex;
+  flex-direction: column;
 }
 .conv[hidden] {
   display: none;
@@ -1341,4 +1343,68 @@ body.overlay .desk-view {
 .conv-empty {
   color: #6b5a4a;
   padding: 8px 0;
+}
+.conv-sent {
+  background: #e4ecd8;
+  align-self: flex-end;
+  max-width: 90%;
+}
+.conv-sent-cancelled {
+  opacity: 0.6;
+}
+.conv-withdraw {
+  margin-top: 4px;
+  font: 11px/1 var(--pixel);
+  background: none;
+  border: 2px solid var(--ink);
+  padding: 3px 6px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.conv-compose {
+  margin-top: auto;
+  position: sticky;
+  bottom: -14px;
+  margin-left: -14px;
+  margin-right: -14px;
+  margin-bottom: -14px;
+  padding: 8px 14px 12px;
+  background: var(--cream);
+  border-top: 2px solid var(--ink);
+}
+.conv-compose[hidden] {
+  display: none;
+}
+.conv-compose-row {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+.conv-input {
+  flex: 1;
+  min-height: 40px;
+  max-height: 160px;
+  resize: vertical;
+  font: inherit;
+  padding: 6px;
+  border: 2px solid var(--ink);
+  background: #fffaf0;
+  color: var(--ink);
+}
+.conv-send {
+  font: 12px/1 var(--pixel);
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  background: var(--accent, #d97757);
+  color: #fff;
+  cursor: pointer;
+}
+.conv-send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.conv-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #6b5a4a;
 }

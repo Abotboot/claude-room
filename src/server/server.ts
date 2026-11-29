@@ -37,12 +37,28 @@ import { MONTH_MS, topProject } from '../shared/employee';
 import { serveStatic } from './static';
 import { createTranscriptTailer, type TranscriptTailer } from './transcript-tailer';
 import { createConversationReader } from './conversation-reader';
-
-/** Claude Code session ids: letters, digits, dashes and underscores. */
-const SESSION_ID = /^[A-Za-z0-9_-]{1,100}$/;
+import { createInbox } from './inbox';
+import {
+  DEFAULT_INBOX_LIMITS,
+  handleInboxPoll,
+  handleMessage,
+  handleMessageCancel,
+  messageLine,
+  SESSION_ID,
+  type InboxContext,
+  type InboxRoute,
+  type MessageRecord,
+} from './inbox-routes';
+import { INBOX_POLL_MS } from '../shared/inbox';
 import type { EventStore } from './store/types';
 
 export const DEFAULT_PORT = 4777;
+
+/** A prompt the user typed, not one Claude Code made itself (those start with "<"). */
+const typedPrompt = (raw: unknown): boolean => {
+  const prompt = (raw as { prompt?: unknown } | null)?.prompt;
+  return typeof prompt !== 'string' || !prompt.trimStart().startsWith('<');
+};
 
 /** Who a websocket feeds: the page itself, a local tool without an Origin, or a phone. */
 type Feed = 'page' | 'tool' | Viewer;
@@ -76,6 +92,15 @@ export interface RoomServerOptions {
    * /permission refuses everything (approve from the screen is off).
    */
   hookSecret?: string | null;
+  /**
+   * Send messages to agents from the page (the opt-in message hook is installed). Needs
+   * hookSecret. Off when omitted.
+   */
+  messages?: {
+    logFile: string | null;
+    pollMs?: number;
+    limits?: Partial<Record<InboxRoute, RateRule>>;
+  } | null;
 }
 
 export interface RoomServer {
@@ -145,8 +170,12 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     const since = sinceRaw !== null && /^\d{1,15}$/.test(sinceRaw) ? Number(sinceRaw) : null;
     const path = tailer.pathFor(session);
     const reply = path ? await conversations.read(path, since) : null;
-    if (!reply) return send(res, 404, { error: 'no conversation for this session' });
-    send(res, 200, reply);
+    if (!reply) {
+      // No transcript yet, but the agent can already get a message.
+      const inbox = messages?.knows(session) ? { inbox: inboxView(session) } : {};
+      return send(res, 404, { error: 'no conversation for this session', ...inbox });
+    }
+    send(res, 200, messages ? { ...reply, inbox: inboxView(session) } : reply);
   };
 
   /** Employee of the month: counted in the store, so a busy month is never cut short. */
@@ -231,6 +260,52 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     },
   };
 
+  const messageLog = opts.messages?.logFile ?? null;
+  let messageLogWarned = false;
+  if (messageLog) prepareAuditFile(messageLog);
+  const writeMessage = (record: MessageRecord) => {
+    if (messageLog) appendAudit(messageLog, messageLine(record, now()));
+  };
+  const messages: InboxContext | null =
+    opts.messages && approve.hookSecret
+      ? {
+          inbox: createInbox({
+            now,
+            pollMs: opts.messages.pollMs ?? INBOX_POLL_MS,
+            onEnd: (session, item, outcome) => {
+              try {
+                writeMessage({ outcome, session, id: item.id, text: item.text });
+              } catch (err) {
+                // The "sent" line was written: a failed later line must not lose the message.
+                if (!messageLogWarned)
+                  process.emitWarning(`claude-room: message log write failed: ${String(err)}`);
+                messageLogWarned = true;
+              }
+            },
+          }),
+          token: approve.token,
+          hookSecret: approve.hookSecret,
+          challenges: approve.challenges,
+          limiter: createRateLimiter({ ...DEFAULT_INBOX_LIMITS, ...opts.messages.limits }, now),
+          knows: (session) =>
+            Object.values(state.agents).some(
+              (a) => a.sessionId === session && a.parentId === null && a.status !== 'leaving',
+            ),
+          log: writeMessage,
+        }
+      : null;
+
+  /** What the page sees of a session's inbox, with whether its agent is mid-turn. */
+  const inboxView = (session: string) => ({
+    ...(messages?.inbox.view(session) ?? { listening: false, items: [] }),
+    busy: Object.values(state.agents).some(
+      (a) =>
+        a.sessionId === session &&
+        a.parentId === null &&
+        (a.status === 'working' || a.status === 'asking'),
+    ),
+  });
+
   /**
    * A tool that finished was answered in the terminal: end only the screen request for that
    * call, and keep the agent in the queue while it still waits on others.
@@ -261,6 +336,14 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     const event = redactEvent(parsed);
     persist(event);
     setState(reduceEvent(event, raw));
+    // Typed in the terminal: the waiting message hook stops; a new one starts after this turn.
+    // A prompt Claude Code makes itself (a woken session, a task notification) starts with "<".
+    if (event.agentId === null && event.kind === 'prompt' && typedPrompt(raw)) {
+      messages?.inbox.hangUp(event.sessionId);
+    }
+    if (event.agentId === null && event.kind === 'session_end') {
+      messages?.inbox.endSession(event.sessionId);
+    }
     const ref = tailer ? transcriptRef(raw) : null;
     if (ref) tailer?.notify(ref.sessionId, ref.path);
     const entry = toLogEntry(event, state);
@@ -293,6 +376,11 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (viewer === 'local' && req.method === 'POST') {
       if (url === '/permission') return void handlePermission(approve, req, res).catch(fail);
       if (url === '/api/decision') return void handleDecision(approve, req, res).catch(fail);
+      if (messages && url === '/inbox') return void handleInboxPoll(messages, req, res).catch(fail);
+      if (messages && url === '/api/message')
+        return void handleMessage(messages, req, res).catch(fail);
+      if (messages && url === '/api/message/cancel')
+        return void handleMessageCancel(messages, req, res).catch(fail);
     }
     if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
     if (url === '/health') {
@@ -364,6 +452,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         clearInterval(timer);
         tailer?.close();
         broker.closeAll();
+        messages?.inbox.closeAll();
         for (const c of clients.keys()) c.terminate();
         wss.close();
         server.close(() => resolve());

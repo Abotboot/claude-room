@@ -5,6 +5,9 @@ export const roomDir = () => process.env.CLAUDE_ROOM_HOME ?? join(homedir(), '.c
 export const emitterPath = () => join(roomDir(), 'emit.mjs');
 export const configPath = () => join(roomDir(), 'config.json');
 export const permissionHookPath = () => join(roomDir(), 'permission.mjs');
+/** Opt-in hook that delivers messages sent from the page (Stop, async). */
+export const messageHookPath = () => join(roomDir(), 'message.mjs');
+export const messageLogPath = () => join(roomDir(), 'messages.log');
 export const auditLogPath = () => join(roomDir(), 'approvals.log');
 /** Per-launch secret shared with the permission hook (approve from the screen). */
 export const serverInfoPath = () => join(roomDir(), 'server.json');

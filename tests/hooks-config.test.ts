@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addApproveHook,
+  addMessageHook,
   addHooks,
   APPROVE_MATCHER,
   APPROVE_TIMEOUT_S,
@@ -8,8 +9,13 @@ import {
   HOOK_EVENTS,
   hasApproveHook,
   hasHooks,
+  hasMessageHook,
+  hasOwnMessageHook,
+  MESSAGE_EVENT,
+  messageHookEntry,
   removeApproveHook,
   removeHooks,
+  removeMessageHook,
 } from '../src/cli/hooks-config';
 
 const CMD = buildCommand('/home/dev/.claude-room/emit.mjs');
@@ -215,5 +221,55 @@ describe('approve-from-screen hook (opt-in)', () => {
         hooks: [{ type: 'command', command: APPROVE, timeout: APPROVE_TIMEOUT_S }],
       },
     ]);
+  });
+});
+
+describe('message hook (opt-in)', () => {
+  const MSG = buildCommand('/home/dev/.claude-room/message.mjs');
+
+  it("adds a background Stop hook next to ours and the user's, and only once", () => {
+    const user = { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] } };
+    const { settings } = addHooks(user, CMD);
+    const { settings: on, added } = addMessageHook(settings, MSG);
+    expect(added).toBe(true);
+    const stop = (on.hooks as Record<string, unknown[]>)[MESSAGE_EVENT];
+    expect(stop).toHaveLength(3);
+    expect(stop?.[2]).toEqual(messageHookEntry(MSG));
+    expect(messageHookEntry(MSG).hooks?.[0]).toMatchObject({ async: true, asyncRewake: true });
+    expect(hasMessageHook(on, MSG)).toBe(true);
+    expect(addMessageHook(on, MSG)).toMatchObject({ added: false, differs: false });
+  });
+
+  it('never rewrites an entry the user changed, unless asked to', () => {
+    const { settings: on } = addMessageHook({}, MSG);
+    const changed = {
+      hooks: { Stop: [{ hooks: [{ type: 'command', command: MSG, timeout: 5 }] }] },
+    };
+    expect(addMessageHook(changed, MSG)).toMatchObject({ added: false, differs: true });
+    expect(addMessageHook(changed, MSG, { replace: true }).settings).toEqual(on);
+  });
+
+  it('turns the server on only for exactly our installed entry', () => {
+    const { settings: on } = addMessageHook({}, MSG);
+    expect(hasOwnMessageHook(on, MSG)).toBe(true);
+    const lookalike = {
+      hooks: {
+        Stop: [{ hooks: [{ type: 'command', command: 'echo ~/.claude-room/message.mjs' }] }],
+      },
+    };
+    expect(hasMessageHook(lookalike)).toBe(true);
+    expect(hasOwnMessageHook(lookalike, MSG)).toBe(false);
+    const notAsync = { hooks: { Stop: [{ hooks: [{ type: 'command', command: MSG }] }] } };
+    expect(hasOwnMessageHook(notAsync, MSG)).toBe(false);
+  });
+
+  it('removes only the message hook, and uninstall removes it too', () => {
+    const { settings } = addHooks({}, CMD);
+    const { settings: on } = addMessageHook(settings, MSG);
+    const { settings: off, removed } = removeMessageHook(on, MSG);
+    expect(removed).toBe(1);
+    expect(off).toEqual(settings);
+    expect(removeMessageHook(off, MSG).removed).toBe(0);
+    expect(removeHooks(on, CMD, undefined, MSG).settings).toEqual({});
   });
 });

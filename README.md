@@ -128,6 +128,14 @@ on the floor zooms back out.
 
 <p align="center"><img src="docs/screenshots/desk-zoom.png" alt="Desk zoom: one desk up close with a card showing the agent, its terminal command and latest actions" width="720"></p>
 
+### Conversation
+
+The **Conversation** button (in the monitor, the desk card and the task list) opens a drawer
+with what you asked the agent, what it answered and every tool it ran, with ✓ or ✗ for how
+each ended. It is read live from the session transcript, with secrets masked and long
+messages cut. Thinking and tool output stay in the transcript. It works on this computer
+only: phones never get it, and privacy mode closes it.
+
 ### Energy, cost and hats
 
 Read from each session's transcript in `~/.claude/projects`. The bar over a character is the
@@ -237,6 +245,28 @@ It adds one extra `PermissionRequest` hook (`~/.claude-room/permission.mjs`) tha
 Claude asks in the terminal as usual. Nothing is ever approved automatically. See
 [Approve from the screen security](#approve-from-the-screen-security) for how it is protected.
 
+### Messages from the screen (opt-in)
+
+Off by default. Turn it on to write to an agent from its conversation drawer:
+
+```bash
+npx claude-room install --messages-from-screen      # turn on (asks first, backup made)
+npx claude-room install --no-messages-from-screen   # turn off
+```
+
+- **Agent at work:** it gets your message as soon as it finishes the current step.
+- **Agent idle:** it wakes up and gets the message right away. This works for one hour after
+  its last step. After that, type in its terminal.
+- **One message at a time:** a message that is still waiting can be withdrawn. It is withdrawn
+  on its own if you type in the agent's terminal or the session ends, and after one hour, so an
+  old instruction never wakes an agent later. The drawer says which of these applies.
+- **How Claude sees it:** as a note from Claude Room, not as text typed in the terminal. Its
+  normal permission prompts still apply to anything it does.
+
+It adds one extra `Stop` hook (`~/.claude-room/message.mjs`) that runs in the background after
+every turn. Restart Claude Room and your Claude sessions after turning it on. See
+[Messages from the screen security](#messages-from-the-screen-security).
+
 ## Screenshots
 
 |                                                                                                                                                |                                                                                                                               |
@@ -268,8 +298,9 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
   response forbids framing (`X-Frame-Options: DENY`, `frame-ancestors 'none'`) and content
   sniffing. The only exception is the opt-in `--lan` phone view.
 - **No telemetry**, no accounts, no network calls besides your own browser to localhost.
-- **The hooks can't change what Claude does.** The hook prints nothing, gives up after one
-  second and always exits 0, so Claude Code works normally with the office closed.
+- **The event hook can't change what Claude does.** It prints nothing, gives up after one
+  second and always exits 0, so Claude Code works normally with the office closed. Only the
+  two opt-in hooks below answer Claude: approve from the screen and messages from the screen.
 - **Your existing hooks are kept.** Install and uninstall only add or remove Claude Room's own
   entries, and back up `settings.json` first.
 - **Untrusted input is validated.** Hook events are checked against a schema and size-capped on
@@ -370,6 +401,37 @@ Regenerate them with `pnpm build && pnpm screenshots` (see [Development](#develo
 - `install --no-approve-from-screen` and `uninstall` remove only Claude Room's own hook objects
   (your hooks in the same entry stay) and delete `permission.mjs`. If you edited our entry by
   hand, install tells you and asks before replacing it.
+
+### Messages from the screen security
+
+- **Off by default, this computer only.** Phones (`--lan`) can never send. Privacy mode closes
+  the drawer.
+- **Same protection as approve from the screen.** The hook trusts only the `server.json` next
+  to its own script and ignores `CLAUDE_ROOM_HOME` and `CLAUDE_ROOM_PORT`. The server proves
+  it knows the per-launch secret before the hook asks for anything. Every poll carries a fresh
+  challenge and an HMAC over the exact body.
+- **Signed for one session.** The server signs each message with HMAC-SHA256 over that poll's
+  challenge, the message id, the session id and the sha256 of the text. The hook wakes Claude
+  only if the signature checks out, so nothing else on the port can put words in an agent's
+  mouth.
+- **Only this page can send.** Sending needs the page token, a same-origin `fetch()`, the exact
+  `Origin` and a JSON body, as Allow / Deny clicks do. Messages are limited to 2,000
+  characters with no control characters. Only an agent the room knows can get one.
+- **No hidden text.** Messages with control characters or invisible ones (bidi overrides,
+  zero-width spaces, line separators, tag characters) are refused, so a pasted text can't carry
+  words you never saw. Zero-width joiners stay, for emoji and scripts that need them.
+- **Rate limited.** 20 messages a minute. One message waits per agent at a time, for at most one
+  hour; typing in the terminal or the session ending withdraws it.
+- **The hook stops listening** when you type in the terminal or the session ends. It also
+  stops after one hour, when the server goes away, or on any error, and then exits quietly.
+- **Logged.** Each sent, delivered and withdrawn message is one JSON line in
+  `~/.claude-room/messages.log` (0600, folder 0700, never through a symlink). A line holds the
+  time, session, id, the length and the first 300 characters with secrets masked. A message
+  whose `sent` line cannot be written is not sent (fail closed). If a later `delivered` or
+  `cancelled` line cannot be written, the message still goes and the server prints a warning
+  once.
+- **Threat model:** the same as approve from the screen. Programs running as your user are
+  trusted. Machines shared by several OS users are not supported.
 
 ## Uninstall
 
