@@ -2,7 +2,7 @@
  * What a world uses for anything its recipe leaves out: a plain, warm office close to the
  * painted one. Also the default lighting table per time of day. Pure.
  */
-import { SHIRTS } from '../scene/palette';
+import { C, SHIRTS } from '../scene/palette';
 import type { Theme } from '../scene/office-look';
 import type { Figures, Lighting, World } from './recipe';
 
@@ -38,19 +38,26 @@ export const DEFAULT_WORLD: World = {
   name: 'Untitled world',
   wall: { pattern: 'panels', base: 0xd9c4a0, accent: 0xc7ae86, trim: 0x7a5a44 },
   floor: { pattern: 'wood', base: 0xb98a5a, accent: 0xa3774b },
-  window: { outside: 'city', frame: 0xf3ead8, sky: DEFAULT_SKY },
-  desks: { top: 0xc79a66, front: 0x9c7046, style: 'legs', glow: 0x6fe0ff },
+  window: { outside: 'city', frame: 0xf3ead8, sky: DEFAULT_SKY, light: 'sun', beam: null },
+  desks: {
+    top: 0xc79a66,
+    front: 0x9c7046,
+    style: 'legs',
+    glow: 0x6fe0ff,
+    rim: null,
+    props: ['mug'],
+  },
   chairs: { seat: 0x4f5b6b, frame: 0x2a2f38 },
   monitors: { frame: 0x2a2d33 },
   plants: { pot: 0xc0643f, leaf: 0x4f9a4a, kind: 'leafy', glow: 0x9bff8f },
   signs: { main: 0xff4fa3, second: 0x3fe0ff },
   lamps: { pole: 0x3a3330, shade: 0xf0d79a, glow: 0xffd98a },
   shelves: { wood: 0x8a5a36, books: [0xc4453a, 0x4f7cac, 0xd9a441, 0x6ba368, 0x8b6bb8] },
-  board: { frame: 0x9aa3ad },
+  board: { frame: 0x9aa3ad, surface: C.board, lines: C.boardLine, text: C.inkSoft },
   rug: { pattern: 'stripes', base: 0x7a4a6e, accent: 0x9c6a8e },
   door: { wood: 0x8a5a36, handle: 0xe8c37a },
   clock: { face: 0xfbf3e2, rim: 0x3a3330 },
-  machines: { body: 0x4a4f5a, light: 0x9be37f },
+  machines: { body: 0x4a4f5a, light: 0x9be37f, rack: 'metal' },
   sofa: { base: 0x7a5a8a, cushion: 0x9a7aaa },
   extras: [],
   lighting: DEFAULT_LIGHTING,

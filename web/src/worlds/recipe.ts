@@ -33,12 +33,40 @@ export const EXTRAS = [
   'status-lights',
   'neon-signs',
   'cables',
+  'hazard-trim',
 ] as const;
 export type Extra = (typeof EXTRAS)[number];
 
 /** Desks on legs (wood, metal), or hovering consoles with a glow underneath. */
 export const DESK_STYLES = ['legs', 'hover'] as const;
 export type DeskStyle = (typeof DESK_STYLES)[number];
+
+/**
+ * One small thing on each desk beside the worker, picked in turn by desk number: a mug, a
+ * candle, a pinecone, a book, an energy can, a neon figurine, a coil of cable, a ration pack,
+ * a plant pod or a tool.
+ */
+export const DESK_PROPS = [
+  'mug',
+  'candle',
+  'pinecone',
+  'book',
+  'can',
+  'figurine',
+  'coil',
+  'ration',
+  'pod',
+  'tool',
+] as const;
+export type DeskProp = (typeof DESK_PROPS)[number];
+
+/** The server rack in the top-right corner: a metal rack, or a wooden cabinet. */
+export const RACK_STYLES = ['metal', 'wood'] as const;
+export type RackStyle = (typeof RACK_STYLES)[number];
+
+/** What falls on the floor under the window: sunlight, or bands of neon from the signs outside. */
+export const WINDOW_LIGHTS = ['sun', 'neon'] as const;
+export type WindowLight = (typeof WINDOW_LIGHTS)[number];
 
 /** Leafy pot plants, or alien plants: curling stems with glowing bulbs. */
 export const PLANT_KINDS = ['leafy', 'alien'] as const;
@@ -94,6 +122,10 @@ export interface WorldRecipe {
     readonly frame?: ColourRef;
     /** Sky colours per time of day, top then bottom. */
     readonly sky?: Partial<Readonly<Record<Theme, readonly [ColourRef, ColourRef]>>>;
+    /** What the window throws on the floor (sun by default). */
+    readonly light?: WindowLight;
+    /** The colour of the sunbeam (the bottom of the sky if left out). */
+    readonly beam?: ColourRef;
   };
   readonly desks?: {
     readonly top?: ColourRef;
@@ -101,6 +133,10 @@ export interface WorldRecipe {
     readonly style?: DeskStyle;
     /** The light strip of a hovering desk and the glow under it. */
     readonly glow?: ColourRef;
+    /** A thin light along the desk top's front edge that stays lit after dark (none if left out). */
+    readonly rim?: ColourRef;
+    /** One prop per desk, taken in turn by desk number. */
+    readonly props?: readonly DeskProp[];
   };
   readonly chairs?: { readonly seat?: ColourRef; readonly frame?: ColourRef };
   readonly monitors?: { readonly frame?: ColourRef };
@@ -119,7 +155,13 @@ export interface WorldRecipe {
     readonly glow?: ColourRef;
   };
   readonly shelves?: { readonly wood?: ColourRef; readonly books?: readonly ColourRef[] };
-  readonly board?: { readonly frame?: ColourRef };
+  /** The whiteboard: its frame, writing surface, column lines and the column titles. */
+  readonly board?: {
+    readonly frame?: ColourRef;
+    readonly surface?: ColourRef;
+    readonly lines?: ColourRef;
+    readonly text?: ColourRef;
+  };
   readonly rug?: {
     readonly pattern?: RugPattern;
     readonly base?: ColourRef;
@@ -128,7 +170,11 @@ export interface WorldRecipe {
   readonly door?: { readonly wood?: ColourRef; readonly handle?: ColourRef };
   readonly clock?: { readonly face?: ColourRef; readonly rim?: ColourRef };
   /** The coffee counter, server rack, terminal desk and globe stand. */
-  readonly machines?: { readonly body?: ColourRef; readonly light?: ColourRef };
+  readonly machines?: {
+    readonly body?: ColourRef;
+    readonly light?: ColourRef;
+    readonly rack?: RackStyle;
+  };
   readonly sofa?: { readonly base?: ColourRef; readonly cushion?: ColourRef };
   readonly extras?: readonly Extra[];
   readonly lighting?: Partial<Readonly<Record<Theme, LightingRecipe>>>;
@@ -190,12 +236,16 @@ export interface World {
     readonly outside: Outside;
     readonly frame: Rgb;
     readonly sky: Readonly<Record<Theme, readonly [Rgb, Rgb]>>;
+    readonly light: WindowLight;
+    readonly beam: Rgb | null;
   };
   readonly desks: {
     readonly top: Rgb;
     readonly front: Rgb;
     readonly style: DeskStyle;
     readonly glow: Rgb;
+    readonly rim: Rgb | null;
+    readonly props: readonly DeskProp[];
   };
   readonly chairs: { readonly seat: Rgb; readonly frame: Rgb };
   readonly monitors: { readonly frame: Rgb };
@@ -208,11 +258,16 @@ export interface World {
   readonly signs: { readonly main: Rgb; readonly second: Rgb };
   readonly lamps: { readonly pole: Rgb; readonly shade: Rgb; readonly glow: Rgb };
   readonly shelves: { readonly wood: Rgb; readonly books: readonly Rgb[] };
-  readonly board: { readonly frame: Rgb };
+  readonly board: {
+    readonly frame: Rgb;
+    readonly surface: Rgb;
+    readonly lines: Rgb;
+    readonly text: Rgb;
+  };
   readonly rug: { readonly pattern: RugPattern; readonly base: Rgb; readonly accent: Rgb };
   readonly door: { readonly wood: Rgb; readonly handle: Rgb };
   readonly clock: { readonly face: Rgb; readonly rim: Rgb };
-  readonly machines: { readonly body: Rgb; readonly light: Rgb };
+  readonly machines: { readonly body: Rgb; readonly light: Rgb; readonly rack: RackStyle };
   readonly sofa: { readonly base: Rgb; readonly cushion: Rgb };
   readonly extras: readonly Extra[];
   readonly lighting: Readonly<Record<Theme, Lighting>>;

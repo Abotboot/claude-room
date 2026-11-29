@@ -6,13 +6,16 @@
 import { THEMES, type Theme } from '../scene/office-look';
 import { DEFAULT_WORLD } from './defaults';
 import {
+  DESK_PROPS,
   DESK_STYLES,
   EXTRAS,
   FLOOR_PATTERNS,
   OUTSIDES,
   PLANT_KINDS,
+  RACK_STYLES,
   RUG_PATTERNS,
   WALL_PATTERNS,
+  WINDOW_LIGHTS,
   type Extra,
   type Lighting,
   type Rgb,
@@ -21,6 +24,7 @@ import {
 import { peoplePart } from './validate-people';
 import {
   choiceField,
+  choicesField,
   colourField,
   coloursField,
   HEX,
@@ -38,28 +42,51 @@ export interface Checked {
   readonly problems: readonly string[];
 }
 
-type Field = 'colour' | 'colours' | readonly string[];
+/** A colour, a colour that may be left out (null), colours, one choice, or a list of choices. */
+type Field =
+  'colour' | 'colour?' | 'colours' | readonly string[] | { readonly many: readonly string[] };
 
 /** Which fields each simple part has and what they hold. */
 const PARTS: Readonly<Record<string, Readonly<Record<string, Field>>>> = {
   wall: { pattern: WALL_PATTERNS, base: 'colour', accent: 'colour', trim: 'colour' },
   floor: { pattern: FLOOR_PATTERNS, base: 'colour', accent: 'colour' },
-  desks: { top: 'colour', front: 'colour', style: DESK_STYLES, glow: 'colour' },
+  desks: {
+    top: 'colour',
+    front: 'colour',
+    style: DESK_STYLES,
+    glow: 'colour',
+    rim: 'colour?',
+    props: { many: DESK_PROPS },
+  },
   chairs: { seat: 'colour', frame: 'colour' },
   monitors: { frame: 'colour' },
   plants: { pot: 'colour', leaf: 'colour', kind: PLANT_KINDS, glow: 'colour' },
   signs: { main: 'colour', second: 'colour' },
   lamps: { pole: 'colour', shade: 'colour', glow: 'colour' },
   shelves: { wood: 'colour', books: 'colours' },
-  board: { frame: 'colour' },
+  board: { frame: 'colour', surface: 'colour', lines: 'colour', text: 'colour' },
   rug: { pattern: RUG_PATTERNS, base: 'colour', accent: 'colour' },
   door: { wood: 'colour', handle: 'colour' },
   clock: { face: 'colour', rim: 'colour' },
-  machines: { body: 'colour', light: 'colour' },
+  machines: { body: 'colour', light: 'colour', rack: RACK_STYLES },
   sofa: { base: 'colour', cushion: 'colour' },
 };
 const OTHER_KEYS = new Set(['id', 'name', 'palette', 'window', 'extras', 'lighting', 'people']);
 const ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
+function fieldValue(
+  field: Field,
+  v: unknown,
+  at: string,
+  def: unknown,
+  pal: Palette,
+  n: Notes,
+): unknown {
+  if (field === 'colour' || field === 'colour?') return colourField(v, at, def as Rgb, pal, n);
+  if (field === 'colours') return coloursField(v, at, def as Rgb[], pal, n);
+  if ('many' in field) return choicesField(v, at, field.many, def as readonly string[], n);
+  return choiceField(v, at, field, def, n);
+}
+
 /** One simple part: every field checked, anything missing kept from the default. */
 function part(name: string, raw: unknown, pal: Palette, n: Notes): Record<string, unknown> {
   const fallback = DEFAULT_WORLD[name as keyof World] as unknown as Record<string, unknown>;
@@ -76,10 +103,7 @@ function part(name: string, raw: unknown, pal: Palette, n: Notes): Record<string
       const v = raw[key];
       const at = `${name}.${key}`;
       const def = fallback[key];
-      if (v === undefined) return [key, def];
-      if (field === 'colour') return [key, colourField(v, at, def as Rgb, pal, n)];
-      if (field === 'colours') return [key, coloursField(v, at, def as Rgb[], pal, n)];
-      return [key, choiceField(v, at, field, def, n)];
+      return [key, v === undefined ? def : fieldValue(field, v, at, def, pal, n)];
     }),
   );
 }
@@ -117,7 +141,32 @@ function windowPart(raw: unknown, pal: Palette, n: Notes): World['window'] {
     outside,
     frame,
     sky: Object.fromEntries(THEMES.map((t) => [t, pick(t)])) as World['window']['sky'],
+    ...windowLight(raw, def, pal, n),
   };
+}
+
+/** What the window throws on the floor, and the sunbeam's colour. */
+function windowLight(
+  raw: Record<string, unknown>,
+  def: World['window'],
+  pal: Palette,
+  n: Notes,
+): Pick<World['window'], 'light' | 'beam'> {
+  const light =
+    raw.light === undefined
+      ? def.light
+      : (choiceField(
+          raw.light,
+          'window.light',
+          WINDOW_LIGHTS,
+          def.light,
+          n,
+        ) as World['window']['light']);
+  const beam =
+    raw.beam === undefined
+      ? def.beam
+      : colourField(raw.beam, 'window.beam', def.beam as Rgb, pal, n);
+  return { light, beam };
 }
 
 function extrasPart(raw: unknown, n: Notes): readonly Extra[] {
