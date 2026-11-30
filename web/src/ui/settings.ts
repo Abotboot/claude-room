@@ -63,6 +63,15 @@ export class SettingsPanel {
     $('settings-reset').addEventListener('click', () => void this.commit({}));
     for (const b of this.panel.querySelectorAll<HTMLButtonElement>('[data-section]'))
       b.addEventListener('click', () => this.jump(b.dataset.section ?? ''));
+    // The menu bar over the office: each item opens the panel at its section.
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-open-section]'))
+      b.addEventListener('click', () => this.openAt(b.dataset.openSection ?? ''));
+  }
+
+  /** Opens the panel (if closed) and shows one section. */
+  private openAt(sectionId: string): void {
+    if (this.panel.hidden) this.toggle(true);
+    this.jump(sectionId);
   }
 
   setConfig(config: RoomConfig): void {
