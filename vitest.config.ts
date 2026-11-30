@@ -79,6 +79,7 @@ export default defineConfig({
         'web/src/ui/level-text.ts',
         'web/src/ui/level-prefs.ts',
         'web/src/net/level.ts',
+        'web/src/games/shop-card.ts',
       ],
       exclude: ['src/cli/index.ts', 'src/cli/office.ts', 'src/cli/ui.ts'],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },
