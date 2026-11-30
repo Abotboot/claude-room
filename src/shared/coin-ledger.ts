@@ -63,6 +63,15 @@ export interface CoinLedger {
   /** The bought item shown in the office, per category. */
   readonly using: Readonly<Partial<Record<ShopCategory, string>>>;
   readonly recent: readonly Earning[];
+  /** The daily puzzle's one answer, for the day it was given (null before any). */
+  readonly puzzle: PuzzleAnswer | null;
+}
+
+/** The answer given to a day's puzzle: one try a day. */
+export interface PuzzleAnswer {
+  readonly day: number;
+  readonly choice: number;
+  readonly correct: boolean;
 }
 
 export const emptyLedger = (): CoinLedger => ({
@@ -79,6 +88,7 @@ export const emptyLedger = (): CoinLedger => ({
   owned: [],
   using: {},
   recent: [],
+  puzzle: null,
 });
 
 export const balanceOf = (l: CoinLedger): number => Math.max(0, l.earned - l.spent);

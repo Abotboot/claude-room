@@ -6,6 +6,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BuyBodySchema, SquashBodySchema, UseBodySchema } from '../../shared/coin-shop';
 import type { RoomEvent } from '../../shared/events';
+import { PuzzleBodySchema } from '../../shared/puzzle-view';
 import type { GithubView } from '../../shared/github';
 import { isCrossSiteRead, isJson, isSameOriginOrNone, readJson, send } from '../http';
 import { createRateLimiter, type RateRule } from '../rate-limit';
@@ -18,6 +19,7 @@ const BODY_LIMIT = 1_024;
 export const GAME_LIMITS: Readonly<Record<string, RateRule>> = {
   shop: { limit: 30, windowMs: 60_000 },
   squash: { limit: 60, windowMs: 60_000 },
+  puzzle: { limit: 20, windowMs: 60_000 },
 };
 
 export interface GamesOptions {
@@ -49,6 +51,8 @@ const ERROR_STATUS: Readonly<Record<string, number>> = {
   'not-owned': 409,
   owned: 409,
   squashed: 409,
+  answered: 409,
+  stale: 409,
   funds: 402,
 };
 
@@ -85,12 +89,24 @@ const POSTS: Readonly<Record<string, readonly [string, Post]>> = {
       answer(t, res, r);
     },
   ],
+  '/api/games/puzzle': [
+    'puzzle',
+    (t, body, res) => {
+      const b = PuzzleBodySchema.safeParse(body);
+      if (!b.success) return send(res, 400, { error: 'invalid body' });
+      const r = t.answer(b.data.day, b.data.choice);
+      // The coins paid (0 for a wrong answer), the coins now and today's answer.
+      if (r.ok) return send(res, 200, { puzzle: t.puzzle(), coins: r.coins, view: t.view() });
+      send(res, ERROR_STATUS[r.error] ?? 400, { error: r.error, puzzle: t.puzzle() });
+    },
+  ],
 };
 
 function handleGet(t: CoinTracker, req: IncomingMessage, res: ServerResponse, url: string): void {
   if (isCrossSiteRead(req)) return send(res, 403, { error: 'forbidden origin' });
   if (url === '/api/games/coins') return send(res, 200, t.view());
   if (url === '/api/games/bugs') return send(res, 200, { bugs: t.bugs() });
+  if (url === '/api/games/puzzle') return send(res, 200, t.puzzle());
   send(res, 404, { error: 'not found' });
 }
 

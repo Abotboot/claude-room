@@ -113,7 +113,7 @@ describe('what the page is told', () => {
   const l: CoinLedger = {
     ...rich(30),
     day: today,
-    today: { task: 4, session: 5, fix: 0, ci: 5, pr: 10, bug: 1 },
+    today: { task: 4, session: 5, fix: 0, ci: 5, pr: 10, bug: 1, puzzle: 0 },
     recent: [
       { at: 1, source: 'task', coins: 2 },
       { at: 2, source: 'session', coins: 5 },
@@ -124,8 +124,8 @@ describe('what the page is told', () => {
     const v = coinView(l, false, today);
     expect(v.balance).toBe(30);
     expect(v.recent.map((r) => r.at)).toEqual([2, 1]);
-    expect(v.sources.map((s) => s.source)).toEqual(['task', 'session', 'fix', 'bug']);
-    expect(coinView(l, true, today).sources).toHaveLength(6);
+    expect(v.sources.map((s) => s.source)).toEqual(['task', 'session', 'fix', 'bug', 'puzzle']);
+    expect(coinView(l, true, today).sources).toHaveLength(7);
     expect(parseCoinView(JSON.parse(JSON.stringify(v)))).toEqual(v);
   });
 

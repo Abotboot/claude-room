@@ -60,7 +60,8 @@ const n = z.number().int().nonnegative();
 const ItemId = z.string().regex(SHOP_ID);
 const Source = z.enum(COIN_SOURCES);
 const Using = z.partialRecord(z.enum(SHOP_CATEGORIES), ItemId);
-const Day = z.object({ task: n, session: n, fix: n, ci: n, pr: n, bug: n });
+// A ledger from before the daily puzzle has no puzzle count yet.
+const Day = z.object({ task: n, session: n, fix: n, ci: n, pr: n, bug: n, puzzle: n.default(0) });
 const EarningSchema = z.object({ at: n, source: Source, coins: n });
 
 const LedgerSchema = z.object({
@@ -86,6 +87,10 @@ const LedgerSchema = z.object({
   owned: z.array(ItemId).max(SHOP_ITEMS.length),
   using: Using,
   recent: z.array(EarningSchema).max(MAX_RECENT),
+  puzzle: z
+    .object({ day: z.number().int(), choice: z.number().int().min(0).max(9), correct: z.boolean() })
+    .nullable()
+    .default(null),
 });
 
 /**

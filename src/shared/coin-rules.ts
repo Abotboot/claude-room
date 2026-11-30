@@ -4,7 +4,7 @@
  * Pure.
  */
 
-export const COIN_SOURCES = ['task', 'session', 'fix', 'ci', 'pr', 'bug'] as const;
+export const COIN_SOURCES = ['task', 'session', 'fix', 'ci', 'pr', 'bug', 'puzzle'] as const;
 export type CoinSource = (typeof COIN_SOURCES)[number];
 
 export interface CoinRule {
@@ -23,6 +23,8 @@ export const COIN_RULES: Readonly<Record<CoinSource, CoinRule>> = {
   ci: { coins: 5, dailyCap: 25, label: 'Checks turned green' },
   pr: { coins: 10, dailyCap: 50, label: 'A pull request merged' },
   bug: { coins: 1, dailyCap: 20, label: 'A bug squashed' },
+  /** One try a day: the day's first answer pays only when it is right. */
+  puzzle: { coins: 5, dailyCap: 5, label: "Today's puzzle solved" },
 };
 
 /** Sources that only count while GitHub in the office is on. */
@@ -30,7 +32,15 @@ export const GITHUB_SOURCES: ReadonlySet<CoinSource> = new Set(['ci', 'pr']);
 
 export type DayCoins = Readonly<Record<CoinSource, number>>;
 
-export const emptyDay = (): DayCoins => ({ task: 0, session: 0, fix: 0, ci: 0, pr: 0, bug: 0 });
+export const emptyDay = (): DayCoins => ({
+  task: 0,
+  session: 0,
+  fix: 0,
+  ci: 0,
+  pr: 0,
+  bug: 0,
+  puzzle: 0,
+});
 
 /**
  * How many coins `count` more of a source pay today, after what it already paid. Never more

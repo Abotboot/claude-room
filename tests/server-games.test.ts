@@ -8,6 +8,8 @@ import { startServer, type RoomServer } from '../src/server/server';
 import { emptyLedger } from '../src/shared/coin-ledger';
 import { COIN_RULES } from '../src/shared/coin-rules';
 import { emptyConfig, parseConfig, withBugHunt, withGames } from '../src/shared/config';
+import { puzzleForDay } from '../src/shared/daily-puzzle';
+import { localDayNumber } from '../src/shared/levels';
 import { createRoom } from '../src/shared/reducer';
 import { hooks } from './fixtures/hooks';
 
@@ -68,9 +70,11 @@ describe('games on the server', () => {
   it('ignores every game route and counts nothing while games are off', async () => {
     const { port, coinFile } = await office();
     await event(port, hooks.sessionEnd);
-    for (const path of ['/api/games/coins', '/api/games/bugs'])
+    for (const path of ['/api/games/coins', '/api/games/bugs', '/api/games/puzzle'])
       expect((await http(port, 'GET', path)).status).toBe(404);
     expect((await http(port, 'POST', '/api/games/buy', { item: 'plant-palm' })).status).toBe(404);
+    const answer = { day: localDayNumber(Date.now()), choice: 0 };
+    expect((await http(port, 'POST', '/api/games/puzzle', answer)).status).toBe(404);
     await server?.close();
     server = null;
     expect(existsSync(coinFile)).toBe(false);
@@ -104,6 +108,29 @@ describe('games on the server', () => {
     const use = await http(port, 'POST', '/api/games/use', { category: 'plant', item: null });
     expect(use.json.using).toEqual({});
     expect((await http(port, 'GET', '/api/games/coins')).json.balance).toBe(5);
+  });
+
+  it('takes one answer a day to the puzzle and pays only a right one', async () => {
+    const { port, coinFile } = await office();
+    await games(port, true);
+    const today = await http(port, 'GET', '/api/games/puzzle');
+    expect(today.status).toBe(200);
+    const day = today.json.day as number;
+    expect(today.json).toEqual({ day, choice: null, correct: null });
+    const right = puzzleForDay(day).answer;
+    const stale = await http(port, 'POST', '/api/games/puzzle', { day: day - 1, choice: right });
+    expect(stale.status).toBe(409);
+    expect(stale.json.error).toBe('stale');
+    expect((await http(port, 'POST', '/api/games/puzzle', { day, choice: 'a' })).status).toBe(400);
+    const ok = await http(port, 'POST', '/api/games/puzzle', { day, choice: right });
+    expect(ok.status).toBe(200);
+    expect(ok.json.coins).toBe(COIN_RULES.puzzle.coins);
+    expect(ok.json.puzzle).toEqual({ day, choice: right, correct: true });
+    expect((ok.json.view as { balance: number }).balance).toBe(COIN_RULES.puzzle.coins);
+    const again = await http(port, 'POST', '/api/games/puzzle', { day, choice: right });
+    expect(again.status).toBe(409);
+    expect(again.json.error).toBe('answered');
+    expect(JSON.parse(readFileSync(coinFile, 'utf8')).puzzle).toEqual(ok.json.puzzle);
   });
 
   it('lets the page add coins only by squashing a real failure, once', async () => {

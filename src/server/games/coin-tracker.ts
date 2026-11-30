@@ -27,6 +27,8 @@ import {
 import type { RoomEvent } from '../../shared/events';
 import type { GithubView } from '../../shared/github';
 import { localDayNumber } from '../../shared/levels';
+import { answerPuzzle, puzzleView, type PuzzleResult } from '../../shared/puzzle-coins';
+import type { PuzzleView } from '../../shared/puzzle-view';
 import type { ShopCategory } from '../../shared/shop-catalog';
 import { replacePrivateFile } from '../audit';
 import { daySpans } from '../level-tracker';
@@ -50,6 +52,10 @@ export interface CoinTracker {
   buy(item: string): ShopResult;
   use(category: ShopCategory, item: string | null): ShopResult;
   squash(failure: string): SquashResult;
+  /** Today's puzzle answer, if any. */
+  puzzle(): PuzzleView;
+  /** One answer a day to the day's puzzle; pays when right. */
+  answer(day: number, choice: number): PuzzleResult;
   tick(): void;
   flush(): void;
 }
@@ -161,6 +167,8 @@ export function createCoinTracker(opts: CoinTrackerOptions): CoinTracker {
     buy: (item) => settle(buy(acc.ledger, item)),
     use: (category, item) => settle(useItem(acc.ledger, category, item)),
     squash: (failure) => settle(squash(acc.ledger, failure, now())),
+    puzzle: () => puzzleView(acc.ledger, now()),
+    answer: (day, choice) => settle(answerPuzzle(acc.ledger, day, choice, now())),
     tick() {
       if (dirty && now() - savedAt >= COIN_SAVE_MS) save();
     },
