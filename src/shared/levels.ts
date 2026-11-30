@@ -114,6 +114,31 @@ export const levelInfo = (level: number): LevelInfo =>
 const agentKey = (e: RoomEvent): string =>
   e.agentId ? `${e.sessionId}:${e.agentId}` : e.sessionId;
 
+/** Todo lists kept at most: the oldest go first (a terminal closed without a goodbye). */
+export const LISTS_MAX = 200;
+
+/**
+ * Drops the lists that end with this event: a helper's own on subagent_stop, and the session's
+ * and all its helpers' on session_end (which comes without a helper id). Mutates the local copy.
+ */
+function forgetEnded(lists: Map<string, readonly Todo[]>, e: RoomEvent): void {
+  if (e.kind === 'subagent_stop' && e.agentId) lists.delete(agentKey(e));
+  if (e.kind !== 'session_end') return;
+  const prefix = `${e.sessionId}:`;
+  for (const key of [...lists.keys()])
+    if (key === e.sessionId || key.startsWith(prefix)) lists.delete(key);
+}
+
+/** Saves a list as the newest, then drops the oldest past LISTS_MAX. Mutates the local copy. */
+function keepList(lists: Map<string, readonly Todo[]>, key: string, list: readonly Todo[]): void {
+  lists.delete(key);
+  lists.set(key, list);
+  for (const old of lists.keys()) {
+    if (lists.size <= LISTS_MAX) break;
+    lists.delete(old);
+  }
+}
+
 const isPrMerge = (e: RoomEvent): boolean =>
   e.effect?.kind === 'party' && e.effect.label === MERGE_PR;
 
@@ -177,10 +202,10 @@ export function foldLevel(acc: LevelAcc, events: readonly RoomEvent[], github: b
     if (e.todos) {
       const prev = lists.get(agentKey(e)) ?? [];
       const next = applyTodoChange(prev, e.todos);
-      lists.set(agentKey(e), next);
+      keepList(lists, agentKey(e), next);
       w.tasksDone += newlyDone(prev, next);
     }
-    if (e.kind === 'session_end') lists.delete(agentKey(e));
+    forgetEnded(lists, e);
     w.until = Math.max(w.until, e.at);
     countLevel(w, e.at);
   }

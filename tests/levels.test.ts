@@ -9,6 +9,7 @@ import {
   levelForPoints,
   levelInfo,
   levelView,
+  LISTS_MAX,
   localDayNumber,
   MAX_LEVEL,
   parseLevelView,
@@ -122,6 +123,34 @@ describe('foldLevel', () => {
     expect(acc.tally.tasksDone).toBe(1);
     acc = foldLevel(acc, [ev(day(23, 11), hook(shop, 'SessionEnd'))], false);
     expect(acc.lists.size).toBe(0);
+  });
+
+  it("forgets helpers' lists when they stop or their session ends", () => {
+    const helperTodo = (agent: string) => ({ ...todo('pending', 'pending'), agent_id: agent });
+    let acc = foldLevel(
+      emptyAcc(),
+      [
+        ev(day(23, 9), todo('pending', 'pending')),
+        ev(day(23, 9, 1), helperTodo('h1')),
+        ev(day(23, 9, 2), helperTodo('h2')),
+      ],
+      false,
+    );
+    expect([...acc.lists.keys()].sort()).toEqual(['shop-1', 'shop-1:h1', 'shop-1:h2']);
+    acc = foldLevel(acc, [ev(day(23, 10), hook(shop, 'SubagentStop', { agent_id: 'h1' }))], false);
+    expect([...acc.lists.keys()].sort()).toEqual(['shop-1', 'shop-1:h2']);
+    acc = foldLevel(acc, [ev(day(23, 11), hook(shop, 'SessionEnd'))], false);
+    expect(acc.lists.size).toBe(0);
+  });
+
+  it('keeps at most LISTS_MAX todo lists, dropping the oldest', () => {
+    const many = Array.from({ length: LISTS_MAX + 5 }, (_, i) =>
+      ev(day(23, 9) + i, { ...todo('pending', 'pending'), session_id: `s-${i}` }),
+    );
+    const acc = foldLevel(emptyAcc(), many, false);
+    expect(acc.lists.size).toBe(LISTS_MAX);
+    expect(acc.lists.has('s-0')).toBe(false);
+    expect(acc.lists.has(`s-${LISTS_MAX + 4}`)).toBe(true);
   });
 
   it('counts merged pull requests only while GitHub is on', () => {
