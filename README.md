@@ -332,6 +332,7 @@ recording, mini window). Everything else is in one **Settings** panel (the gear)
 - **Privacy:** privacy mode and hiding project names.
 - **Office:** energy bars, effects, focus mode, [coffee talk](#coffee-talk),
   [stuck alerts](#stuck-agents) and an optional [daily budget](#cost-guard).
+- **Games:** the optional [games add-on](#games-optional-add-on).
 - **Opt-ins:** whether approve from the screen, messages from the screen and GitHub in the
   office are on, with the command that turns each one on or off. The page only shows this; the
   terminal command changes it. Approve from the screen is checked in your global settings and
@@ -442,6 +443,44 @@ show the full office, and the stream overlay shows none of it.
 | Level 1, the garage                                                                                                                            | Everything unlocked                                                                                                                                                 |
 
 <p align="center"><img src="docs/screenshots/level-card.png" alt="The office level card: progress to the next level, what counted and what each level brings" width="720"></p>
+
+### Games (optional add-on)
+
+Off by default. Turn on **Get games** in Settings, under Games (or type `games` in the command
+palette and pick **Turn on games**). Until then nothing game-related is downloaded or runs: the
+game code is a separate file of about 13 KB (6 KB zipped) that the page fetches only when the
+switch is on. Turning it off takes everything back out of the office. The switch is kept in
+`~/.claude-room/config.json`, so every tab on this computer agrees. Phones never get games.
+
+- **Coins** come only from real work, counted by the office from its own history:
+
+  | What happened                                                  | Coins | Most per day |
+  | -------------------------------------------------------------- | ----- | ------------ |
+  | A task on an agent's todo list is done                         | 2     | 30           |
+  | A session ends                                                 | 5     | 25           |
+  | A step that failed works on the next try (same agent and tool) | 3     | 30           |
+  | Checks on a pull request turn green (GitHub in the office on)  | 5     | 25           |
+  | A pull request is merged with `gh pr merge` (GitHub on)        | 10    | 50           |
+  | A bug squashed in Bug Hunt (one per real failure)              | 1     | 20           |
+
+  The daily caps mean a flood of events can never earn more than a normal busy day. When games
+  are first turned on, the last week of history counts.
+
+- **The shop counter** stands by the left wall, and the coins badge sits next to the level badge.
+  Click either (or pick **Open the shop** in the palette) for the shop card: desk styles,
+  chairs, lamps, pets, rugs, window views, office plants and trophies. A bought item goes
+  straight into the office, in every world where it fits (window views only in Classic). Click an
+  item you own to put it away or use it again. Everything is just for looks.
+
+The coins are kept in `~/.claude-room/coins.json` (private to you). Only the office writes it: the
+page can read the coins, buy and pick what is in use, and the only way it can add a coin is a
+Bug Hunt squash, which the office checks against a real failed step. Wall displays (kiosk) show
+the shop but cannot buy. The demo has no coins.
+
+|                                                                                                                                                       |                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/games-office.png" alt="The shop counter by the left wall, a cat, striped desks, blue chairs and a runner rug" width="420"> | <img src="docs/screenshots/games-shop.png" alt="The shop card: ways to earn today and the desk styles, chairs and lamps on sale" width="420"> |
+| Bought upgrades in the office                                                                                                                         | The shop card                                                                                                                                 |
 
 ### While you were away
 
@@ -670,7 +709,8 @@ Regenerate them, and the ones in Features, with `pnpm build && pnpm screenshots`
   `~/.claude-room/events.db` (or `events.jsonl` on Node without `node:sqlite`) for replay and
   stats, and `~/.claude-room/costs.json` keeps the estimated cost per project per day (31 days)
   for This week, and `~/.claude-room/levels.json` keeps the office level's counts (numbers
-  only). The monitor zoom keeps only a short, capped snippet in memory and never writes
+  only). With games on, `~/.claude-room/coins.json` keeps your coins and what you bought (numbers
+  and ids only). The monitor zoom keeps only a short, capped snippet in memory and never writes
   it to disk. Delete `~/.claude-room` any time.
 - **Transcripts are read, never changed.** Model, token usage and todos come from the session
   transcripts in `~/.claude/projects`.
