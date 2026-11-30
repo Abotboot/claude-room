@@ -279,6 +279,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     ...(opts.gameLimits ? { limits: opts.gameLimits } : {}),
   });
   games.setOn(config.games === true);
+  games.setBugs(config.bugHunt !== false);
 
   const github = createGithubFeed(opts.github ?? null, {
     cwds: () => agentCwds(state),
@@ -474,6 +475,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (configFile) saveConfig(configFile, next);
     config = next;
     games.setOn(next.games === true);
+    games.setBugs(next.bugHunt !== false);
     broadcast({ type: 'config', config });
   };
 

@@ -7,7 +7,7 @@ import { forPhone, phoneConfig } from '../src/server/phone-feed';
 import { startServer, type RoomServer } from '../src/server/server';
 import { emptyLedger } from '../src/shared/coin-ledger';
 import { COIN_RULES } from '../src/shared/coin-rules';
-import { emptyConfig, parseConfig, withGames } from '../src/shared/config';
+import { emptyConfig, parseConfig, withBugHunt, withGames } from '../src/shared/config';
 import { createRoom } from '../src/shared/reducer';
 import { hooks } from './fixtures/hooks';
 
@@ -118,6 +118,35 @@ describe('games on the server', () => {
     const fake = await http(port, 'POST', '/api/games/squash', { failure: '0123456789abcdef' });
     expect(fake.status).toBe(404);
     expect((await http(port, 'GET', '/api/games/coins')).json.balance).toBe(COIN_RULES.bug.coins);
+  });
+
+  it('lists what failed and pays more for a golden bug whose step worked later', async () => {
+    const { port } = await office();
+    await games(port, true);
+    await event(port, hooks.bashFail);
+    await event(port, { ...hooks.bashFail, tool_input: { command: 'npm run lint' } });
+    await event(port, { ...hooks.bashFail, hook_event_name: 'PostToolUse' });
+    type Bug = { id: string; fixed: boolean; text: string; project: string; agent: string };
+    const bugs = (await http(port, 'GET', '/api/games/bugs')).json.bugs as Bug[];
+    expect(bugs.map((b) => b.fixed)).toEqual([false, true]);
+    expect(bugs[1]?.text).toContain('npm test');
+    expect(bugs[1]?.project).toBe(hooks.bashFail.cwd.split('/').pop());
+    const gold = await http(port, 'POST', '/api/games/squash', { failure: bugs[1]?.id });
+    expect(gold.json.coins).toBe(COIN_RULES.bug.coins * 3);
+    const plain = await http(port, 'POST', '/api/games/squash', { failure: bugs[0]?.id });
+    expect(plain.json.coins).toBe(COIN_RULES.bug.coins);
+  });
+
+  it('closes the bug routes while Bug Hunt is off', async () => {
+    const { port } = await office();
+    await http(port, 'PUT', '/api/config', withBugHunt(withGames(emptyConfig(), true), false));
+    await event(port, hooks.bashFail);
+    expect((await http(port, 'GET', '/api/games/bugs')).status).toBe(404);
+    const id = '0123456789abcdef';
+    expect((await http(port, 'POST', '/api/games/squash', { failure: id })).status).toBe(404);
+    expect((await http(port, 'GET', '/api/games/coins')).status).toBe(200);
+    await games(port, true);
+    expect((await http(port, 'GET', '/api/games/bugs')).json.bugs).toHaveLength(1);
   });
 
   it('refuses other sites, plain forms, unknown routes and floods', async () => {

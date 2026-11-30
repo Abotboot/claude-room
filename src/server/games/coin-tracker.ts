@@ -13,9 +13,9 @@ import {
   squash,
   type CoinAcc,
   type CoinLedger,
-  type Failure,
   type SquashResult,
 } from '../../shared/coin-ledger';
+import { MAX_LISTED_BUGS, type BugView } from '../../shared/bug-hunt';
 import {
   buy,
   coinView,
@@ -30,6 +30,7 @@ import { localDayNumber } from '../../shared/levels';
 import type { ShopCategory } from '../../shared/shop-catalog';
 import { replacePrivateFile } from '../audit';
 import { daySpans } from '../level-tracker';
+import { createBugNotes } from './bug-notes';
 import { readSpans, type EventStore } from '../store/types';
 
 /** A new ledger counts this far back, so the shop is not empty on the first day. */
@@ -44,7 +45,8 @@ export interface CoinTracker {
   /** The latest GitHub view: checks that turned green pay (GitHub on only). */
   github(view: GithubView): void;
   view(): CoinView;
-  bugs(): readonly Failure[];
+  /** Open bugs, newest first, with what failed when it is known. */
+  bugs(): readonly BugView[];
   buy(item: string): ShopResult;
   use(category: ShopCategory, item: string | null): ShopResult;
   squash(failure: string): SquashResult;
@@ -96,6 +98,17 @@ export function createCoinTracker(opts: CoinTrackerOptions): CoinTracker {
   } catch (err) {
     process.emitWarning(`claude-room: coin history read failed: ${String(err)}`);
   }
+  const notes = createBugNotes();
+  try {
+    notes.backfill(
+      openBugs(acc.ledger, MAX_LISTED_BUGS),
+      opts.store,
+      now(),
+      now() - COIN_BACKFILL_DAYS * DAY_MS,
+    );
+  } catch (err) {
+    process.emitWarning(`claude-room: bug history read failed: ${String(err)}`);
+  }
   let dirty = acc.ledger !== saved;
   let savedAt = now();
   let warned = false;
@@ -126,6 +139,7 @@ export function createCoinTracker(opts: CoinTrackerOptions): CoinTracker {
 
   return {
     add(event) {
+      notes.add(event);
       const next = foldCoins(acc, [event], github);
       if (next.ledger !== acc.ledger) dirty = true;
       acc = next;
@@ -143,7 +157,7 @@ export function createCoinTracker(opts: CoinTrackerOptions): CoinTracker {
       set(ledger);
     },
     view: () => coinView(acc.ledger, github, localDayNumber(now())),
-    bugs: () => openBugs(acc.ledger),
+    bugs: () => notes.view(openBugs(acc.ledger, MAX_LISTED_BUGS)),
     buy: (item) => settle(buy(acc.ledger, item)),
     use: (category, item) => settle(useItem(acc.ledger, category, item)),
     squash: (failure) => settle(squash(acc.ledger, failure, now())),

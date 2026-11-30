@@ -42,6 +42,16 @@ export function payable(source: CoinSource, paidToday: number, count = 1): numbe
   return Math.min(left, Math.max(0, Math.floor(count)) * rule.coins);
 }
 
+/**
+ * Bug Hunt: a bug from a failure that was fixed later is golden and pays this many times a
+ * normal bug (still under the day's cap).
+ */
+export const GOLDEN_BUG_TIMES = 3;
+
+/** Coins one squash pays at most, before the day's cap. */
+export const bugCoins = (golden: boolean): number =>
+  COIN_RULES.bug.coins * (golden ? GOLDEN_BUG_TIMES : 1);
+
 /** Failure ids: 16 lower-case hex characters. */
 export const FAILURE_ID = /^[0-9a-f]{16}$/;
 
@@ -57,16 +67,23 @@ function fnv(text: string, basis: number): number {
 
 const hex8 = (n: number): string => n.toString(16).padStart(8, '0');
 
+/** A short name for a step's text (its command or file), so a ledger never keeps the text. */
+export const stepHash = (label: string): string => hex8(fnv(label, 0x811c9dc5));
+
 /**
  * A stable id for one failed step (the same event always gives the same id, also after a
- * restart): who failed, with which tool, and when. Not a secret, just a name.
+ * restart): who failed, with which tool and step, and when. Two steps that fail in the same
+ * millisecond (parallel tool calls) still get two ids. Not a secret, just a name.
  */
 export function failureId(e: {
   readonly sessionId: string;
   readonly agentId: string | null;
   readonly at: number;
   readonly tool: string;
+  /** The step's text (command, file); only its hash goes into the id. */
+  readonly step?: string;
 }): string {
-  const text = `${e.sessionId}|${e.agentId ?? ''}|${e.tool}|${e.at}`;
+  const step = e.step === undefined ? '' : `|${stepHash(e.step)}`;
+  const text = `${e.sessionId}|${e.agentId ?? ''}|${e.tool}|${e.at}${step}`;
   return hex8(fnv(text, 0x811c9dc5)) + hex8(fnv(text, 0x050c5d1f));
 }

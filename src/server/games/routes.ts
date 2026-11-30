@@ -32,6 +32,8 @@ export interface Games {
   /** Turns the coin work on (reads the ledger and catches up) or off (saves and stops). */
   setOn(on: boolean): void;
   readonly on: boolean;
+  /** Bug Hunt on or off (on by default while games are on): its routes answer 404 while off. */
+  setBugs(on: boolean): void;
   add(event: RoomEvent): void;
   github(view: GithubView): void;
   tick(): void;
@@ -77,7 +79,10 @@ const POSTS: Readonly<Record<string, readonly [string, Post]>> = {
     (t, body, res) => {
       const b = SquashBodySchema.safeParse(body);
       if (!b.success) return send(res, 400, { error: 'invalid body' });
-      answer(t, res, t.squash(b.data.failure));
+      const r = t.squash(b.data.failure);
+      // The coins this squash paid: a golden bug pays more, nothing past the day's limit.
+      if (r.ok) return send(res, 200, { ...t.view(), coins: r.coins });
+      answer(t, res, r);
     },
   ],
 };
@@ -85,13 +90,13 @@ const POSTS: Readonly<Record<string, readonly [string, Post]>> = {
 function handleGet(t: CoinTracker, req: IncomingMessage, res: ServerResponse, url: string): void {
   if (isCrossSiteRead(req)) return send(res, 403, { error: 'forbidden origin' });
   if (url === '/api/games/coins') return send(res, 200, t.view());
-  if (url === '/api/games/bugs')
-    return send(res, 200, { bugs: t.bugs().map((b) => ({ id: b.id, at: b.at })) });
+  if (url === '/api/games/bugs') return send(res, 200, { bugs: t.bugs() });
   send(res, 404, { error: 'not found' });
 }
 
 export function createGames(opts: GamesOptions): Games {
   let tracker: CoinTracker | null = null;
+  let bugsOn = true;
   const limiter = createRateLimiter(opts.limits ?? GAME_LIMITS, opts.now);
   const make = () =>
     createCoinTracker({ file: opts.file, store: opts.store, now: opts.now, github: opts.github });
@@ -126,6 +131,9 @@ export function createGames(opts: GamesOptions): Games {
     get on() {
       return tracker !== null;
     },
+    setBugs(on) {
+      bugsOn = on;
+    },
     setOn(on) {
       if (on && !tracker) tracker = make();
       if (!on && tracker) {
@@ -139,7 +147,8 @@ export function createGames(opts: GamesOptions): Games {
     flush: () => tracker?.flush(),
     async handle(req, res, url, local) {
       const t = tracker;
-      if (!t || !local) {
+      const bugRoute = url === '/api/games/bugs' || url === '/api/games/squash';
+      if (!t || !local || (bugRoute && !bugsOn)) {
         req.resume();
         return send(res, 404, { error: 'not found' });
       }

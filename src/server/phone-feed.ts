@@ -1,11 +1,11 @@
 import { githubOff } from '../shared/github';
-import { withDailyBudget, withGames, type RoomConfig } from '../shared/config';
+import { withBugHunt, withDailyBudget, withGames, type RoomConfig } from '../shared/config';
 import { privateLog, privateState } from '../shared/privacy';
 import type { ServerMessage } from './server';
 
 /** Phones get no budget (it is for this computer) and never games. */
 export const phoneConfig = (c: RoomConfig): RoomConfig =>
-  withGames(withDailyBudget(c, null), false);
+  withBugHunt(withGames(withDailyBudget(c, null), false), true);
 
 /**
  * Phones on the Wi-Fi always get the privacy view: no file names, commands or questions,

@@ -56,6 +56,8 @@ export const RoomConfigSchema = z.object({
   dailyBudgetUsd: DailyBudgetSchema.optional(),
   /** Games add-on: off unless this is true. */
   games: z.boolean().optional(),
+  /** Games add-on: Bug Hunt is on with the games unless this is false. */
+  bugHunt: z.boolean().optional(),
 });
 
 export interface RoomConfig {
@@ -63,6 +65,7 @@ export interface RoomConfig {
   readonly projects: Readonly<Record<string, ProjectLook>>;
   readonly dailyBudgetUsd?: number;
   readonly games?: true;
+  readonly bugHunt?: false;
 }
 
 export const emptyConfig = (): RoomConfig => ({ version: 1, projects: {} });
@@ -90,6 +93,7 @@ export function parseConfig(raw: unknown): RoomConfig | null {
     projects,
     ...(budget === undefined ? {} : { dailyBudgetUsd: budget }),
     ...(r.data.games === true ? { games: true } : {}),
+    ...(r.data.bugHunt === false ? { bugHunt: false } : {}),
   };
 }
 
@@ -97,6 +101,12 @@ export function parseConfig(raw: unknown): RoomConfig | null {
 export function withGames(config: RoomConfig, on: boolean): RoomConfig {
   const { games: _old, ...rest } = config;
   return on ? { ...rest, games: true } : rest;
+}
+
+/** Immutable update of the Bug Hunt switch (on, the default, drops the field). */
+export function withBugHunt(config: RoomConfig, on: boolean): RoomConfig {
+  const { bugHunt: _old, ...rest } = config;
+  return on ? rest : { ...rest, bugHunt: false };
 }
 
 /** Immutable update of the daily budget; null turns the cost guard off. */

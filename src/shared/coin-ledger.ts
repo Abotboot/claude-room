@@ -4,7 +4,15 @@
  * use, and squash a real failure in Bug Hunt. Every change returns a new ledger. Pure.
  */
 import { MERGE_PR } from './celebrations';
-import { emptyDay, failureId, payable, type CoinSource, type DayCoins } from './coin-rules';
+import {
+  emptyDay,
+  failureId,
+  GOLDEN_BUG_TIMES,
+  payable,
+  stepHash,
+  type CoinSource,
+  type DayCoins,
+} from './coin-rules';
 import type { RoomEvent } from './events';
 import { localDayNumber } from './levels';
 import type { ShopCategory } from './shop-catalog';
@@ -18,11 +26,14 @@ export const MAX_RECENT = 12;
 /** Todo lists kept in memory at most (the oldest go first). */
 export const MAX_LISTS = 200;
 
-/** One failed step: squashable in Bug Hunt, and paid once when the same tool then works. */
+/** One failed step: squashable in Bug Hunt, and paid once when the same step then works. */
 export interface Failure {
   readonly id: string;
   readonly at: number;
-  /** Who failed with which tool ("session:agent|Bash"), to see the fix. */
+  /**
+   * Who failed with which tool and step ("session:agent|Bash|<hash of the command>"), to see
+   * the fix. Only a hash of the step: the ledger never keeps text from agent work.
+   */
   readonly key: string;
   readonly fixed: boolean;
 }
@@ -92,10 +103,10 @@ export function rollDay(l: CoinLedger, at: number): CoinLedger {
   return day > l.day ? { ...l, day, today: emptyDay(), ciPaid: [] } : l;
 }
 
-/** Pays one of `source` at `at`, up to the day's cap. */
-export function earn(l: CoinLedger, source: CoinSource, at: number): CoinLedger {
+/** Pays `count` of `source` at `at`, up to the day's cap. */
+export function earn(l: CoinLedger, source: CoinSource, at: number, count = 1): CoinLedger {
   const rolled = rollDay(l, at);
-  const coins = payable(source, rolled.today[source]);
+  const coins = payable(source, rolled.today[source], count);
   if (coins === 0) return rolled;
   return {
     ...rolled,
@@ -108,19 +119,24 @@ export function earn(l: CoinLedger, source: CoinSource, at: number): CoinLedger 
 const agentKey = (e: RoomEvent): string =>
   e.agentId ? `${e.sessionId}:${e.agentId}` : e.sessionId;
 
+/** The same agent, tool and step (command, file): a later success of it fixes the failure. */
+const stepKey = (e: RoomEvent, tool: string): string =>
+  `${agentKey(e)}|${tool}|${stepHash(e.activity?.label ?? '')}`;
+
 const isPrMerge = (e: RoomEvent): boolean =>
   e.effect?.kind === 'party' && e.effect.label === MERGE_PR;
 
 function onFailure(l: CoinLedger, e: RoomEvent, tool: string): CoinLedger {
-  const id = failureId({ sessionId: e.sessionId, agentId: e.agentId, at: e.at, tool });
+  const step = e.activity?.label ?? '';
+  const id = failureId({ sessionId: e.sessionId, agentId: e.agentId, at: e.at, tool, step });
   if (l.failures.some((f) => f.id === id)) return l;
-  const failure: Failure = { id, at: e.at, key: `${agentKey(e)}|${tool}`, fixed: false };
+  const failure: Failure = { id, at: e.at, key: stepKey(e, tool), fixed: false };
   return { ...l, failures: keepLast([...l.failures, failure], MAX_FAILURES) };
 }
 
-/** The same agent got the same tool to work after it failed: pays once for the fix. */
+/** The same agent got the same step to work after it failed: pays once for the fix. */
 function onSuccess(l: CoinLedger, e: RoomEvent, tool: string): CoinLedger {
-  const key = `${agentKey(e)}|${tool}`;
+  const key = stepKey(e, tool);
   if (!l.failures.some((f) => f.key === key && !f.fixed)) return l;
   const failures = l.failures.map((f) => (f.key === key ? { ...f, fixed: true } : f));
   return earn({ ...l, failures }, 'fix', e.at);
@@ -185,12 +201,16 @@ export type SquashResult =
   | { readonly ok: true; readonly ledger: CoinLedger; readonly coins: number }
   | { readonly ok: false; readonly error: 'unknown' | 'squashed' };
 
-/** Bug Hunt: one squash per real failure id. Pays a coin while under the day's cap. */
+/**
+ * Bug Hunt: one squash per real failure id. Pays while under the day's cap; a golden bug (its
+ * failure was fixed later) pays more.
+ */
 export function squash(l: CoinLedger, id: string, at: number): SquashResult {
-  if (!l.failures.some((f) => f.id === id)) return { ok: false, error: 'unknown' };
+  const failure = l.failures.find((f) => f.id === id);
+  if (!failure) return { ok: false, error: 'unknown' };
   if (l.squashed.includes(id)) return { ok: false, error: 'squashed' };
   const marked = { ...l, squashed: keepLast([...l.squashed, id], MAX_SQUASHED) };
-  const ledger = earn(marked, 'bug', at);
+  const ledger = earn(marked, 'bug', at, failure.fixed ? GOLDEN_BUG_TIMES : 1);
   return { ok: true, ledger, coins: ledger.earned - l.earned };
 }
 
