@@ -128,4 +128,16 @@ describe('repository tree', () => {
     // The tag must match package.json so a stray tag can never publish something else.
     expect(wf).toMatch(/package\.json.*version/);
   });
+
+  it('skips a version that is already on npm instead of failing', () => {
+    const wf = readFileSync(join(ROOT, '.github/workflows/release.yml'), 'utf8');
+    const check = wf.indexOf('npm view "${NAME}@${VERSION}"');
+    expect(check).toBeGreaterThan(-1);
+    // Every step after the check, the publish included, is guarded by it.
+    const after = wf.slice(check).split('\n      - ').slice(1);
+    expect(after.length).toBeGreaterThan(0);
+    expect(
+      after.filter((step) => !step.includes("steps.published.outputs.skip != 'true'")),
+    ).toEqual([]);
+  });
 });

@@ -36,11 +36,30 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${VERSION}" >&2
             exit 1
           fi
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm build
-      - run: pnpm coverage
-      - run: npm publish --provenance --access public
+      # A version that is already on npm (published by hand, or a release page made for an
+      # existing version) is not an error: say so and skip every step after this one.
+      - name: Skip if this version is already on npm
+        id: published
+        run: |
+          NAME="$(node -p "require('./package.json').name")"
+          VERSION="$(node -p "require('./package.json').version")"
+          if npm view "${NAME}@${VERSION}" version >/dev/null 2>&1; then
+            echo "${NAME}@${VERSION} is already on npm; nothing to publish."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.published.outputs.skip != 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.published.outputs.skip != 'true'
+        run: pnpm lint
+      - if: steps.published.outputs.skip != 'true'
+        run: pnpm typecheck
+      - if: steps.published.outputs.skip != 'true'
+        run: pnpm build
+      - if: steps.published.outputs.skip != 'true'
+        run: pnpm coverage
+      - if: steps.published.outputs.skip != 'true'
+        run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
