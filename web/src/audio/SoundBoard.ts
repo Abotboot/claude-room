@@ -1,5 +1,13 @@
 import type { RoomState } from '../../../src/shared/state';
-import { emptyLimiter, frameCues, stateCues, tryCue, type CharView, type Limiter } from './cues';
+import {
+  emptyLimiter,
+  frameCues,
+  stateCues,
+  tryCue,
+  type CharView,
+  type Cue,
+  type Limiter,
+} from './cues';
 import type { SoundPrefs } from './prefs';
 import { Synth } from './synth';
 
@@ -41,6 +49,14 @@ export class SoundBoard {
       this.limiter = r.limiter;
       if (r.ok) this.synth.play(cue);
     }
+  }
+
+  /** One sound for a surprise, when sound is on (rate-limited like the others). */
+  cue(cue: Cue): void {
+    if (!this.audible) return;
+    const r = tryCue(this.limiter, cue, performance.now());
+    this.limiter = r.limiter;
+    if (r.ok) this.synth.play(cue);
   }
 
   tick(chars: () => readonly CharView[]): void {
