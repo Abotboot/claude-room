@@ -294,7 +294,7 @@ check the setup with `npx claude-room doctor`.
 The bottom bar keeps the everyday buttons (sound, privacy, replay, bell, items, stats,
 recording, mini window). Everything else is in one **Settings** panel (the gear), in sections:
 
-- **Look:** office world (see [Worlds](#worlds)), lighting, page theme, office colours, season and holiday decorations, and the decor
+- **Look:** office world (see [Worlds](#worlds)), everything unlocked (see [The office grows](#the-office-grows)), lighting, page theme, office colours, season and holiday decorations, and the decor
   (rug, plants, desk items, posters, employee of the month).
 - **Sound:** sound on or off, volume and the lo-fi loop.
 - **Privacy:** privacy mode and hiding project names.
@@ -370,6 +370,45 @@ Want your own? A world is one small recipe file, and Claude Code can write it fo
 something like "make a beach hut world" and follow [docs/worlds.md](docs/worlds.md) (the recipe
 fields, an example, and how to preview it with `?world=`).
 
+### The office grows
+
+The office starts small and grows with your real work. It has six levels: **Garage**, **Spare
+room**, **Small office**, **Office**, **Big office** and **Studio**. The **Lv** badge in the
+bottom bar shows your level and how far it is to the next one. Click it (or pick **Open the
+office level** in the command palette) for the card: what has counted so far and what each
+level brings.
+
+Points come from milestones the office counts from its own history, on your computer:
+
+- 10 points for each hour with agents at work (counted in quarter hours);
+- 5 for each task an agent finishes on its todo list;
+- 4 for each session (once a day);
+- 25 for each day of your longest streak of active days in a row;
+- 20 for each pull request merged with `gh pr merge`, while GitHub in the office is on.
+
+The garage has three open desks; the others wait under dust sheets, and the floor has moving
+boxes. Each level opens one more desk until all six are open, and adds decor: two plants, an
+office dog, a coffee bar, a plant wall and a jukebox. The drawn worlds open too: **Cozy cabin**
+at level 3, **Space station** at 4 and **Cyberpunk loft** at 5. Classic is always open.
+
+Nothing is ever taken away. An agent always gets its desk (the sheet comes off while it works),
+a world you already picked stays yours, and an existing office starts at the level its stored
+history earns. Turn on **Everything unlocked** in Settings, under Look (or in the command
+palette), to have it all now. On a level up you get a short note and a party (no confetti
+with Effects off in Settings or reduced motion in your system), and the weekly newspaper prints it.
+
+The counts are kept in `~/.claude-room/levels.json` and only the office writes them: the page
+can read the level (`GET /api/level`, this computer only) but never change it. They hold
+numbers only, nothing from your agents' work. Level decor shows in Classic; phones and the demo
+show the full office, and the stream overlay shows none of it.
+
+|                                                                                                                                                |                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/level-garage.png" alt="Level 1, the garage: two desks under dust sheets and moving boxes on the floor" width="420"> | <img src="docs/screenshots/level-studio.png" alt="Everything unlocked: all six desks, plants, an office dog, a coffee bar, a plant wall and a jukebox" width="420"> |
+| Level 1, the garage                                                                                                                            | Everything unlocked                                                                                                                                                 |
+
+<p align="center"><img src="docs/screenshots/level-card.png" alt="The office level card: progress to the next level, what counted and what each level brings" width="720"></p>
+
 ### While you were away
 
 Come back to the office tab after 20 minutes or more and a small card says what happened
@@ -389,8 +428,8 @@ may be incomplete.
 
 Press **Ctrl+K** (**Cmd+K** on a Mac) for the command palette: type a few letters to find an
 agent (watch its monitor or open its conversation), any office item's card, the lighting, page
-theme or office colours, privacy mode, settings, replay, today's stats, the workflow board or
-what happened while you were away. ↑ and ↓ choose, Enter runs, Esc closes and puts focus back where it was. Press
+theme or office colours, privacy mode, settings, replay, today's stats, the workflow board, the
+office level or what happened while you were away. ↑ and ↓ choose, Enter runs, Esc closes and puts focus back where it was. Press
 **?** for the list of keyboard shortcuts. Neither key does anything while you type in a text field. The palette offers only
 what the page shows: privacy mode keeps conversations out, phones get agents and items only,
 and the kiosk and stream overlay have no palette.
@@ -413,7 +452,7 @@ and the kiosk and stream overlay have no palette.
 - Seasons: autumn (leaves, a scarf on the coat rack, a pumpkin) from 22 September to 30
   November, winter (pine tree, string lights, wreath, snow) from 1 December to 6 January. Pick
   one or turn them off under the gear button.
-- The office grows with your work: a trophy shelf, a bigger bookshelf, a deluxe coffee machine
+- The office grows with your work (see [The office grows](#the-office-grows)): a trophy shelf, a bigger bookshelf, a deluxe coffee machine
   and a big plant on the boss desk appear as you reach milestones. Desks get messy with open
   tasks (paper piles) and long sessions (mugs); finishing tasks clears them.
 - Visitors drop by now and then: the office cat naps on the sofa, a pigeon lands on the window
@@ -595,7 +634,8 @@ Regenerate them, and the ones in Features, with `pnpm build && pnpm screenshots`
 - **What is stored.** Room events (not your prompts or file contents) are kept for 30 days in
   `~/.claude-room/events.db` (or `events.jsonl` on Node without `node:sqlite`) for replay and
   stats, and `~/.claude-room/costs.json` keeps the estimated cost per project per day (31 days)
-  for This week. The monitor zoom keeps only a short, capped snippet in memory and never writes
+  for This week, and `~/.claude-room/levels.json` keeps the office level's counts (numbers
+  only). The monitor zoom keeps only a short, capped snippet in memory and never writes
   it to disk. Delete `~/.claude-room` any time.
 - **Transcripts are read, never changed.** Model, token usage and todos come from the session
   transcripts in `~/.claude/projects`.
