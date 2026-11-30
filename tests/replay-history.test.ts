@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toRoomEvent, type RoomEvent } from '../src/shared/events';
-import { appendPage, eventsUrl, HISTORY_MS, loadHistory } from '../web/src/replay/history';
+import {
+  appendPage,
+  eventsUrl,
+  HISTORY_MS,
+  loadHistory,
+  loadHistoryRange,
+} from '../web/src/replay/history';
 import { hooks } from './fixtures/hooks';
 
 const ev = (at: number, payload: unknown = hooks.prompt): RoomEvent => {
@@ -74,6 +80,19 @@ describe('loadHistory', () => {
     const events = await loadHistory(0, 10);
     expect(events.map((e) => e.at)).toEqual([1, 2, 3]);
     expect(urls).toEqual([eventsUrl(0, 10), eventsUrl(2, 10)]);
+  });
+
+  it('says whether every page was read', async () => {
+    let n = 0;
+    vi.stubGlobal('fetch', () => {
+      n += 1;
+      return reply(200, { events: [ev(n)], truncated: true });
+    });
+    const cut = await loadHistoryRange(0, 100);
+    expect(cut.complete).toBe(false);
+    expect(cut.events).toHaveLength(5);
+    vi.stubGlobal('fetch', () => reply(200, { events: [ev(1)], truncated: false }));
+    expect((await loadHistoryRange(0, 100)).complete).toBe(true);
   });
 
   it('explains when history is off or failing', async () => {

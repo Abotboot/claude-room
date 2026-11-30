@@ -22,6 +22,7 @@ import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
 import { CanvasRecorder } from './stats/Recorder';
 import { StatsPanel } from './stats/StatsPanel';
+import { InsightsPanel } from './stats/InsightsPanel';
 import { WaitNotifier } from './ui/bell';
 import { CostToday } from './ui/costToday';
 import { applyViewMode } from './ui/kiosk';
@@ -44,6 +45,7 @@ import { deskCard } from './ui/desk-card';
 import { DeskView } from './ui/DeskView';
 import { CompactWindow } from './ui/CompactWindow';
 import { GeneralSettings } from './ui/GeneralSettings';
+import { mountBudget } from './ui/mountBudget';
 import { OfficeSettings } from './ui/OfficeSettings';
 import { HOLIDAYS, clutterFor, hasEmployeeFrame } from './scene/office-look';
 import { AchievementTracker } from './ui/AchievementTracker';
@@ -75,7 +77,10 @@ import {
   saveStuckAlerts,
 } from './ui/local-prefs';
 import { mountGithub } from './ui/mountGithub';
+import { mountWorkflow } from './ui/mountWorkflow';
+import { WORKFLOW_ITEM } from './scene/hotspots';
 import { mountPalette } from './ui/mountPalette';
+import { mountAway, type MountedAway } from './ui/mountAway';
 import { scrollBehavior } from './ui/motion';
 import { OptInsSection } from './ui/OptInsSection';
 import { showWelcome, welcomeSeen } from './ui/Welcome';
@@ -144,6 +149,13 @@ async function boot(): Promise<void> {
 
   // GitHub in the office: the rack and mail tray (never in the stream overlay).
   const github = view.overlay ? null : mountGithub(scene, actors);
+  // The workflow board: a flip chart while a helper run is on show (never in the overlay).
+  const workflow = view.overlay
+    ? null
+    : mountWorkflow(scene, actors, (up) => {
+        mounted?.setWorkflow(up);
+        mounted?.items.refresh();
+      });
 
   // Camera: fits the whole office, or glides into one desk (click a desk to zoom in).
   let focusDesk: number | null = null;
@@ -270,7 +282,7 @@ async function boot(): Promise<void> {
   const toasts = new Toasts(document.getElementById('toasts') as HTMLElement, (id) =>
     selection.set(id),
   );
-  const general = new GeneralSettings((text) => toasts.note(text));
+  new GeneralSettings();
   // Phones have no event history; achievements live on this computer's browser.
   const achievements = phone.phone ? null : new AchievementTracker((text) => toasts.note(text));
   const tasks = new TasksPanel();
@@ -372,12 +384,16 @@ async function boot(): Promise<void> {
   const costToday = new CostToday();
   window.addEventListener('pagehide', () => costToday.flush());
   let costTodayUsd: number | null = null;
+  // "This week" is counted on the computer running the office: not on phones or in the demo.
+  const insights = phone.phone || params.has('demo') ? null : new InsightsPanel(() => privacy);
+  const openWeek = insights ? () => void insights.open() : null;
   const statsPanel = new StatsPanel(
     document.getElementById('stats-toggle') as HTMLElement,
     () => costTodayUsd,
     () => achievements?.progress ?? emptyProgress(),
     () => privacy || phone.forcePrivacy,
     (text) => toasts.note(text),
+    openWeek,
   );
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
@@ -403,6 +419,7 @@ async function boot(): Promise<void> {
     if (!s) return;
     const v = forShow(s);
     latest = v;
+    monitor.follow(v);
     // Shirt colours are spread over every project in the office, whichever room is shown.
     director.setProjects(Object.values(v.agents).map((a) => a.project));
     setOfficeEmpty(Object.keys(v.agents).length === 0);
@@ -451,6 +468,8 @@ async function boot(): Promise<void> {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && focusDesk !== null && !monitor.isOpen) zoomDesk(null);
   });
+  // Set once the away card is mounted below (privacy applies before that).
+  let away: MountedAway | null = null;
   let sound: SoundBoard | null = null;
   const prefs = bindSoundControls((p) => sound?.setPrefs(p));
   sound = new SoundBoard(prefs);
@@ -462,11 +481,17 @@ async function boot(): Promise<void> {
     showState(shownState);
     sidebar.setLog(viewLog(shownLog));
     refreshApprovals();
+    away?.refresh();
+    insights?.refresh();
   }, phone.forcePrivacy);
-  // Stuck alerts: a toast when an agent starts going in circles (the tag shows regardless).
+  // Stuck alerts: a toast (and a notification when the bell is on and the tab is hidden) when
+  // an agent starts looking stuck. The red "!" over its head shows regardless.
   let stuckAlerts = loadStuckAlerts();
+  // The phone view gets no stuck notifications (it stays as it was).
+  notifier.setStuckAlerts(stuckAlerts && !phone.phone);
   bindSwitch('settings-stuck', stuckAlerts, (on) => {
     stuckAlerts = on;
+    notifier.setStuckAlerts(on && !phone.phone);
     saveStuckAlerts(on);
   });
   bindSwitch('settings-hide-names', hideNames, (on) => {
@@ -512,6 +537,7 @@ async function boot(): Promise<void> {
     if (latest) rooms.show(latest);
     sidebar.setConfig(config);
     settings.setConfig(config);
+    budget.guard.setConfig(config);
     portrait?.show();
   };
   // The demo has no server to save to: changes only apply to this tab.
@@ -519,6 +545,17 @@ async function boot(): Promise<void> {
     ? (config: RoomConfig) => Promise.resolve(config).then((c) => (applyConfig(c), c))
     : putConfig;
   const settings = new SettingsPanel(save);
+  // Cost guard: a daily budget kept in the office's config. It never stops an agent.
+  const budget = mountBudget({
+    scene,
+    above: actors,
+    overlay: view.overlay,
+    mood,
+    save,
+    toast: (text) => toasts.note(text),
+    notify: (n) => notifier.sendNow(n),
+    privacy: () => privacy || phone.forcePrivacy,
+  });
   // Opt-ins are status only: asked from the office each time the panel opens.
   const optIns = new OptInsSection($el('settings-optins'), demo ? 'demo' : 'live');
   settings.onOpen = () => void optIns.refresh();
@@ -550,9 +587,11 @@ async function boot(): Promise<void> {
         plant: (spot) => officeLook.plantAt(spot),
         picture: () => windowView(app, world, [bubbles, ...(mounted ? [mounted.layer] : [])]),
         // Esc closes the dialog on top (monitor, newspaper, stats) before the card under it.
-        escBlocked: () => monitor.isOpen || !!paper?.isOpen || statsPanel.isOpen,
+        escBlocked: () =>
+          monitor.isOpen || !!paper?.isOpen || statsPanel.isOpen || !!insights?.isOpen,
         github: () => github?.view() ?? null,
         githubWhere: phone.phone ? 'phone' : demo ? 'demo' : 'local',
+        workflows: () => workflow?.boards() ?? [],
       },
       {
         opened: () => {
@@ -575,6 +614,29 @@ async function boot(): Promise<void> {
     window.setInterval(() => items.refresh(), 5_000);
   }
 
+  // "While you were away": the live office on this computer only (no wall display, overlay,
+  // phone or demo, which has no history).
+  away =
+    view.overlay || view.kiosk || phone.phone || demo
+      ? null
+      : mountAway({
+          host: host.closest<HTMLElement>('.stage') ?? document.body,
+          privacy: () => privacy || phone.forcePrivacy,
+          agents: () => (liveState ? Object.values(liveState.agents) : []),
+          github: () => github?.view() ?? null,
+          costToday: () => costTodayUsd,
+          canOpenAgent: (a) => !!latest?.agents[a.id] || (!!talk && !privacy),
+          openAgent: (a) => {
+            if (latest?.agents[a.id]) return pick(a.id);
+            if (talk && !privacy) talk.open(a.sessionId, a.name, a.sub);
+          },
+          openGithub: () => {
+            const spot = mounted?.items.list.find((s) => s.id === 'github-rack');
+            return spot ? () => mounted?.items.open(spot) : null;
+          },
+          openStats: () => void statsPanel.open(),
+        });
+
   // Ctrl+K / Cmd+K and "?": not on the wall display or the stream overlay (no controls there).
   if (!view.overlay && !view.kiosk)
     mountPalette({
@@ -584,6 +646,10 @@ async function boot(): Promise<void> {
       items: () => mounted?.items.list ?? [],
       openItem: (spot) => mounted?.items.open(spot),
       controls: !phone.phone,
+      away: away ? () => away?.open() : null,
+      workflow: mounted ? () => mounted?.items.open(WORKFLOW_ITEM) : null,
+      insights: openWeek,
+      budget: phone.phone ? null : () => budget.guard.focus(),
     });
 
   const handlers: FeedHandlers = {
@@ -591,7 +657,7 @@ async function boot(): Promise<void> {
       liveState = s;
       costTodayUsd = costToday.update(s);
       sidebar.setCostToday(costTodayUsd);
-      general.setCost(costTodayUsd);
+      budget.guard.setCost(costTodayUsd);
       sound?.onState(s);
       notifier.setState(named() ? anonymizeState(s) : s);
       // A kiosk is a wall display: never show permission questions there.
@@ -599,6 +665,7 @@ async function boot(): Promise<void> {
       compact.update(forShow(s));
       settings.setState(s);
       if (!replay.active) showState(s);
+      away?.ready();
       // The plumber comes while any agent is stuck and leaves once nobody is.
       visitors.hold(
         'plumber',
@@ -619,6 +686,7 @@ async function boot(): Promise<void> {
       approvals = items;
       refreshApprovals();
     },
+    onWorkflows: (boards) => workflow?.set(boards),
     onGithub: (v) => {
       github?.set(v);
       mounted?.items.refresh();
@@ -654,6 +722,8 @@ async function boot(): Promise<void> {
       github,
       layers: () => sceneLayers,
       items: () => mounted,
+      workflow,
+      budget,
     });
   }
   // The demo script (and its copy of the reducer) loads only for ?demo.

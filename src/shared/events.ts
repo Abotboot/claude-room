@@ -100,7 +100,28 @@ function kindOf(p: HookPayload): RoomEventKind {
   return SIMPLE_KINDS[hook] ?? 'unknown';
 }
 
+const clean = (line: string): string =>
+  line
+    .replace(/^[\s#>*_`-]+/, '')
+    .replace(/[*_`]+$/, '')
+    .trim();
+
+/**
+ * First line of a helper's final answer (newer Claude Code sends it on SubagentStop). A
+ * heading like "## Summary" says little, so the first line that is not one wins.
+ */
+export function resultLine(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const lines = raw
+    .slice(0, 2_000)
+    .split(/\r?\n/)
+    .filter((l) => clean(l) !== '');
+  const line = lines.find((l) => !/^\s*#/.test(l)) ?? lines[0];
+  return line ? truncate(clean(line), 120) : null;
+}
+
 function messageOf(kind: RoomEventKind, p: HookPayload, activity: Activity | null): string | null {
+  if (kind === 'subagent_stop') return resultLine(p.last_assistant_message);
   if (kind === 'teammate_idle')
     return p.teammate_name ? `${truncate(p.teammate_name)} is idle` : 'Teammate is idle';
   if (kind !== 'needs_boss') return p.message ? truncate(p.message, 120) : null;

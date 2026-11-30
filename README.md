@@ -155,6 +155,7 @@ and screen readers.
 | Posters and plants    | A quick picker to put the posters up or down and choose each plant.                                                                              |
 | GitHub rack           | Your open pull requests with their checks, and pull requests waiting for your review (see [GitHub in the office](#github-in-the-office-opt-in)). |
 | Mail tray             | How many GitHub notifications are unread, the latest few titles and a link to all of them.                                                       |
+| Workflow board        | Helper runs on show: progress, time running and the latest results (see [Workflow board](#workflow-board)).                                      |
 
 Cards only show what the rest of the page already shows: privacy mode keeps hiding questions,
 task names and costs, and **Hide project names** hides them here too. In kiosk mode and on a
@@ -183,6 +184,23 @@ coffee when the context is compacted. Costs per agent and the "$X.XX today" chip
 public list prices (`src/shared/pricing.ts`), not a bill. Turn the bars off with **Energy bars**
 in Settings (the gear).
 
+### Cost guard
+
+Set a **daily budget** in Settings, under Office (or press Ctrl+K and pick **Set a daily
+budget**). It is off until you type an amount in dollars. The office keeps it in
+`~/.claude-room/config.json`, so every tab on this computer uses the same budget.
+
+- At 80% of today's estimated cost you get one calm note, and the cost chip gets a yellow edge.
+- At 100% the lights dim a little, the coffee machine shows today's spend, the boss desk says
+  "Over today's budget", the cost chip turns red and you get one notification that day (a
+  browser one too when the bell is on).
+
+It only shows things. It never stops or blocks your agents. The cost is the same estimate as
+the chip, not a bill. Privacy mode leaves the amounts out of the notes and the coffee machine.
+The phone view gets no budget.
+
+<p align="center"><img src="docs/screenshots/budget.png" alt="Over the daily budget: the room is a little darker, the coffee machine shows $4.50, the boss desk says Over today's budget and the cost chip is red" width="720"></p>
+
 ### Whiteboard and tasks
 
 The agent's todo list is pinned to the whiteboard as a small kanban (To do, Doing, Done) and in
@@ -194,6 +212,42 @@ Passing tests throw confetti, a commit rings a bell, a push launches a rocket, a
 arrive by courier with the connector's name on the box. Turn them all off with **Effects** in
 Settings.
 
+### Stuck agents
+
+The office notices when an agent goes in circles, from its real events only:
+
+- the same command fails 3 times in 10 minutes;
+- the same file is edited 6 times in 10 minutes, with failures in between;
+- the agent is working but nothing new has happened for 10 minutes, and no tool is still
+  running. Waiting for your answer, for your next task (after you press Esc), or for its
+  helpers to finish, never counts.
+
+A stuck agent gets a red **!** by its head, and its monitor says why in plain words ("npm test
+failed 4 times in 6 minutes"). With the **Bell** on, you also get a notification while the tab
+is hidden. Everything clears by itself once work moves on: the command passes, tests pass or a
+new prompt comes in. Open the command palette and type `stuck` to see who is stuck and why.
+**Stuck alerts** in Settings turns the toasts and notifications off. Privacy mode keeps the
+reason and hides the command and file name.
+
+<p align="center"><img src="docs/screenshots/stuck.png" alt="The monitor of a stuck agent: Looks stuck: npm test failed 4 times in 1 minute" width="720"></p>
+
+### Workflow board
+
+When one session runs many helpers side by side (3 or more busy at once, or started within 2
+minutes of each other), a flip chart goes up by the boss desk. It shows how many helpers have
+finished and a progress bar: green for done, red for failed, amber for still running. Click it,
+or open the command palette and pick **Open the workflow board**, for the card: the session's
+name, helpers done, running and failed, how long the run has taken, and the last 5 helpers to
+finish with the first line of their answer when Claude Code sends one.
+
+Everything comes from the hook events the office already gets. A helper counts as failed when
+it stopped with no answer right after a failed step, when its session ended before it finished,
+or when it has been silent for an hour. A helper whose last search found nothing but that still
+answered counts as done. The board comes down 10 minutes after the run ends; today's stats and the weekly
+newspaper still count the run. Privacy mode hides the results, and phones get no board.
+
+<p align="center"><img src="docs/screenshots/workflow-board.png" alt="The workflow board card: eight helpers for one session, a progress bar, and the latest results" width="720"></p>
+
 ### Replay
 
 Press **Replay** (or open `http://localhost:4777/?replay`) to scrub through the last 24 hours at
@@ -204,7 +258,7 @@ Press **Replay** (or open `http://localhost:4777/?replay`) to scrub through the 
 ### Day stats and recording
 
 **Stats** opens today's wall: files changed, tests passed and failed, commits, estimated cost,
-boss visits, average wait, the busiest agent and activity by hour.
+boss visits, average wait, the busiest agent, helper runs and activity by hour.
 
 **Record 10s** saves a clip of the office. The button next to it switches between **WebM**
 video and **GIF** (480 px wide, easy to drop into a chat or a pull request). To record an
@@ -213,6 +267,21 @@ and press **Record replay**: it records what plays until you click again or the 
 (up to 60 s of WebM or 20 s of GIF).
 
 <p align="center"><img src="docs/screenshots/stats.png" alt="Today's stats: files changed, tests, commits, cost, boss visits and an hourly heatmap" width="720"></p>
+
+### This week
+
+**This week** (a button on the stats wall, or "Open this week" in the command palette) puts
+the last 7 days next to the 7 before: active hours per day as a small bar chart, sessions,
+agents and helpers, tasks done, failed steps, the busiest hour, estimated cost per project
+(top 5) and the commands that failed most (top 5, with secrets hidden). With GitHub on, it
+also counts pull requests merged with `gh pr merge`.
+
+Everything is counted on your computer from the office's own history (`GET /api/insights`,
+for this computer only, never phones). Spend is not in that history, so the office keeps a
+small private `costs.json` with the estimated cost per project per day. Privacy mode hides
+project names and commands here. With little history yet, it says so instead.
+
+<p align="center"><img src="docs/screenshots/week.png" alt="This week: active hours, sessions, tasks, failed steps and cost next to last week, a bar per day, cost by project and the most failing commands" width="720"></p>
 
 ### First visit and settings
 
@@ -229,9 +298,8 @@ recording, mini window). Everything else is in one **Settings** panel (the gear)
   (rug, plants, desk items, posters, employee of the month).
 - **Sound:** sound on or off, volume and the lo-fi loop.
 - **Privacy:** privacy mode and hiding project names.
-- **Office:** energy bars, effects, focus mode, stuck alerts and an optional **daily cost
-  limit**: when today's estimated cost passes it, the cost chip turns red and you get one note
-  that day.
+- **Office:** energy bars, effects, focus mode, [stuck alerts](#stuck-agents) and an optional
+  [daily budget](#cost-guard).
 - **Opt-ins:** whether approve from the screen, messages from the screen and GitHub in the
   office are on, with the command that turns each one on or off. The page only shows this; the
   terminal command changes it. Approve from the screen is checked in your global settings and
@@ -302,13 +370,28 @@ Want your own? A world is one small recipe file, and Claude Code can write it fo
 something like "make a beach hut world" and follow [docs/worlds.md](docs/worlds.md) (the recipe
 fields, an example, and how to preview it with `?world=`).
 
+### While you were away
+
+Come back to the office tab after 20 minutes or more and a small card says what happened
+meanwhile: who finished, who is waiting for you and since when, how many steps failed (the top
+three, with secrets hidden), tasks done, pull request and check changes when GitHub is on, and
+what was spent. Click a line to open that agent's monitor or conversation, the GitHub card or
+today's stats. If nothing happened, there is no card. Press × or Esc to dismiss it, or open it
+again from the command palette with **What happened while I was away**. Privacy mode shows
+counts only. The time you last looked is kept in this browser. A pull request only shows as
+merged or closed while an agent still works on its repo and branch, so one that just left the
+card when its agent went home is not reported. After a very busy break the card says the counts
+may be incomplete.
+
+<p align="center"><img src="docs/screenshots/away.png" alt="The While you were away card: an agent waiting, failed steps, agents that finished, tasks done and the cost" width="720"></p>
+
 ### Command palette and shortcuts
 
 Press **Ctrl+K** (**Cmd+K** on a Mac) for the command palette: type a few letters to find an
 agent (watch its monitor or open its conversation), any office item's card, the lighting, page
-theme or office colours, privacy mode, settings, replay or today's stats. ↑ and ↓ choose,
-Enter runs, Esc closes and puts focus back where it was. Press **?** for the list of keyboard
-shortcuts. Neither key does anything while you type in a text field. The palette offers only
+theme or office colours, privacy mode, settings, replay, today's stats, the workflow board or
+what happened while you were away. ↑ and ↓ choose, Enter runs, Esc closes and puts focus back where it was. Press
+**?** for the list of keyboard shortcuts. Neither key does anything while you type in a text field. The palette offers only
 what the page shows: privacy mode keeps conversations out, phones get agents and items only,
 and the kiosk and stream overlay have no palette.
 
@@ -511,8 +594,9 @@ Regenerate them, and the ones in Features, with `pnpm build && pnpm screenshots`
   strings) are replaced with `***` before anything reaches the browser.
 - **What is stored.** Room events (not your prompts or file contents) are kept for 30 days in
   `~/.claude-room/events.db` (or `events.jsonl` on Node without `node:sqlite`) for replay and
-  stats. The monitor zoom keeps only a short, capped snippet in memory and never writes it to
-  disk. Delete `~/.claude-room` any time.
+  stats, and `~/.claude-room/costs.json` keeps the estimated cost per project per day (31 days)
+  for This week. The monitor zoom keeps only a short, capped snippet in memory and never writes
+  it to disk. Delete `~/.claude-room` any time.
 - **Transcripts are read, never changed.** Model, token usage and todos come from the session
   transcripts in `~/.claude/projects`.
 

@@ -22,6 +22,14 @@ export interface PaletteDeps {
   readonly openItem: (spot: Hotspot) => void;
   /** False on phones: no view controls or settings there. */
   readonly controls: boolean;
+  /** Opens the "While you were away" card, or null where there is none. */
+  readonly away?: (() => void) | null;
+  /** Opens the workflow board's card, or null where there is none (the stream overlay). */
+  readonly workflow?: (() => void) | null;
+  /** Opens "This week", or null where there is none (phones, the demo). */
+  readonly insights?: (() => void) | null;
+  /** Puts the cursor in the daily budget field, or null where there is none. */
+  readonly budget?: (() => void) | null;
 }
 
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
@@ -60,9 +68,18 @@ function readPage(deps: PaletteDeps): PaletteInput {
   const agents = deps.agents();
   const c = deps.controls;
   return {
-    agents: agents.map((a) => ({ id: a.id, name: a.name, project: a.project })),
+    agents: agents.map((a) => ({
+      id: a.id,
+      name: a.name,
+      project: a.project,
+      stuck: a.stuck?.text ?? null,
+    })),
     conversations: agents.some((a) => deps.conversation(a.id) !== null),
-    items: deps.items().map((s) => ({ id: s.id, label: menuLabel(s) })),
+    // The workflow board has its own command, there even while no board is up.
+    items: deps
+      .items()
+      .filter((s) => s.kind !== 'workflow')
+      .map((s) => ({ id: s.id, label: menuLabel(s) })),
     lighting: c ? lightingChoices() : [],
     pageThemes: c ? selectChoices('look-page') : [],
     moods: c ? selectChoices('look-mood') : [],
@@ -71,6 +88,10 @@ function readPage(deps: PaletteDeps): PaletteInput {
     replay: c && usable('replay-toggle') ? pressed('replay-toggle') : null,
     stats: c && usable('stats-toggle'),
     settings: c && usable('settings-toggle'),
+    away: !!deps.away,
+    workflow: !!deps.workflow,
+    insights: !!deps.insights,
+    budget: c && usable('settings-toggle') && !!deps.budget,
   };
 }
 
@@ -112,6 +133,15 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
     case 'settings':
     case 'stats':
       return openWith(`${a.kind}-toggle`);
+    case 'away':
+      return deps.away?.();
+    case 'workflow':
+      return deps.workflow?.();
+    case 'insights':
+      return deps.insights?.();
+    case 'budget':
+      openWith('settings-toggle');
+      return deps.budget?.();
     case 'help':
       return help.open();
   }

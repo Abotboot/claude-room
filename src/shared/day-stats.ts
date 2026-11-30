@@ -5,6 +5,7 @@
 import type { RoomEvent } from './events';
 import { createRoom, reduce, tick } from './reducer';
 import type { RoomState } from './state';
+import { workflowDay, type WorkflowDay } from './workflows';
 
 export interface BossStats {
   /** Times an agent walked to the boss desk (a repeat ask while waiting is the same visit). */
@@ -33,6 +34,8 @@ export interface DayStats {
   readonly busiest: BusiestAgent | null;
   /** Tool calls per local hour, 24 cells. */
   readonly hourly: readonly number[];
+  /** Helper runs (workflow boards) and the helpers they used. */
+  readonly workflows: WorkflowDay;
 }
 
 export const HOURS = 24;
@@ -139,6 +142,7 @@ export function dayStats(events: readonly RoomEvent[]): DayStats {
     boss: bossStats(waits),
     busiest: busiestOf(tools, names),
     hourly,
+    workflows: workflowDay(events),
   };
 }
 

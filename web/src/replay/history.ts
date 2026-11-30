@@ -35,13 +35,25 @@ export function appendPage(have: readonly RoomEvent[], body: unknown): Paged {
   return { events, next: more ? (events[events.length - 1]?.at ?? null) : null };
 }
 
-/** Loads stored events for [from, to] from the server, a few pages at most. */
-export async function loadHistory(from: number, to: number): Promise<RoomEvent[]> {
+export interface History {
+  /** Oldest first. */
+  readonly events: RoomEvent[];
+  /** False when there were more events than the page cap: the newest ones are missing. */
+  readonly complete: boolean;
+}
+
+/** Loads stored events for [from, to], a few pages at most, and says if any were left out. */
+export async function loadHistoryRange(from: number, to: number): Promise<History> {
   let paged: Paged = { events: [], next: from };
   for (let i = 0; i < MAX_PAGES && paged.next !== null; i++) {
     const res = await fetch(eventsUrl(paged.next, to));
     if (!res.ok) throw new Error(res.status === 503 ? 'History is off' : 'Could not load history');
     paged = appendPage(paged.events, await res.json());
   }
-  return paged.events;
+  return { events: paged.events, complete: paged.next === null };
+}
+
+/** Loads stored events for [from, to] from the server, a few pages at most. */
+export async function loadHistory(from: number, to: number): Promise<RoomEvent[]> {
+  return (await loadHistoryRange(from, to)).events;
 }

@@ -3,7 +3,8 @@
  * animation a pose plays, and the energy bar. Kept apart so Character.ts stays small.
  */
 import { Text, type Graphics } from 'pixi.js';
-import type { Agent } from '../../../src/shared/state';
+import type { Agent, AgentStatus } from '../../../src/shared/state';
+import type { BubbleStyle } from './Bubble';
 import { ENERGY_BAR, barFill, energyColor, tiredAnim } from './energy';
 import { C } from './palette';
 import type { AnimName } from './sprites';
@@ -87,4 +88,11 @@ export function drawEnergyBar(g: Graphics, left: number | null, shown: boolean):
   g.rect(-w / 2 - pad, -h - pad * 2, w + pad * 2, h + pad * 2).fill(frame);
   const fill = barFill(left);
   if (fill > 0) g.rect(-w / 2, -h - pad, fill, h).fill(energyColor(left));
+}
+
+/** The bubble's look for a status: asking, error and done stand out. */
+export function bubbleStyle(status: AgentStatus): BubbleStyle {
+  if (status === 'asking') return 'ask';
+  if (status === 'error' || status === 'done') return status;
+  return 'normal';
 }

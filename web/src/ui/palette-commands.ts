@@ -15,6 +15,10 @@ export type PaletteAction =
   | { readonly kind: 'settings' }
   | { readonly kind: 'replay' }
   | { readonly kind: 'stats' }
+  | { readonly kind: 'insights' }
+  | { readonly kind: 'away' }
+  | { readonly kind: 'workflow' }
+  | { readonly kind: 'budget' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -32,6 +36,8 @@ export interface PaletteAgent {
   readonly id: string;
   readonly name: string;
   readonly project: string;
+  /** Why it looks stuck (already privacy-safe), when it does. */
+  readonly stuck?: string | null;
 }
 
 export interface PaletteChoice {
@@ -57,6 +63,14 @@ export interface PaletteInput {
   readonly replay: boolean | null;
   readonly stats: boolean;
   readonly settings: boolean;
+  /** "What happened while I was away" (not on phones or in the demo). */
+  readonly away?: boolean;
+  /** The workflow board (helper runs), where the page has one. */
+  readonly workflow?: boolean;
+  /** "This week" insights (this computer only: not on phones or in the demo). */
+  readonly insights?: boolean;
+  /** The daily budget field (the cost guard), where the page has settings. */
+  readonly budget?: boolean;
 }
 
 const cmd = (
@@ -68,6 +82,21 @@ const cmd = (
   keywords: readonly string[] = [],
 ): PaletteCommand => ({ key, label, group, hint, keywords, action });
 
+/** Stuck agents first: "Why is Ada stuck?" opens its monitor, which says why. */
+const stuckCommands = (input: PaletteInput): PaletteCommand[] =>
+  input.agents
+    .filter((a) => a.stuck)
+    .map((a) =>
+      cmd(
+        `stuck:${a.id}`,
+        `Why is ${a.name} stuck?`,
+        'Agents',
+        { kind: 'monitor', id: a.id },
+        a.stuck ?? '',
+        ['stuck', 'failing', 'loop', 'help', a.project],
+      ),
+    );
+
 function agentCommands(input: PaletteInput): PaletteCommand[] {
   const watch = input.agents.map((a) =>
     cmd(`monitor:${a.id}`, `Watch ${a.name}`, 'Agents', { kind: 'monitor', id: a.id }, a.project, [
@@ -77,7 +106,8 @@ function agentCommands(input: PaletteInput): PaletteCommand[] {
       a.project,
     ]),
   );
-  if (!input.conversations) return watch;
+  const stuck = stuckCommands(input);
+  if (!input.conversations) return [...stuck, ...watch];
   const talk = input.agents.map((a) =>
     cmd(
       `conversation:${a.id}`,
@@ -88,7 +118,7 @@ function agentCommands(input: PaletteInput): PaletteCommand[] {
       ['chat', 'transcript', 'messages', a.project],
     ),
   );
-  return [...watch, ...talk];
+  return [...stuck, ...watch, ...talk];
 }
 
 const choices = (
@@ -129,6 +159,7 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
         'opt-ins',
         'autostart',
         'background',
+        'stuck alerts',
       ]),
     );
   if (input.replay !== null)
@@ -141,6 +172,49 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
     );
   if (input.stats)
     out.push(cmd('stats', "Open today's stats", 'View', { kind: 'stats' }, '', ['day', 'report']));
+  if (input.insights)
+    out.push(
+      cmd('insights', 'Open this week', 'View', { kind: 'insights' }, '', [
+        'week',
+        'weekly',
+        'insights',
+        'trends',
+        'compare',
+        'last week',
+      ]),
+    );
+  if (input.away)
+    out.push(
+      cmd('away', 'What happened while I was away', 'View', { kind: 'away' }, '', [
+        'away',
+        'missed',
+        'summary',
+        'catch up',
+        'since',
+      ]),
+    );
+  if (input.workflow)
+    out.push(
+      cmd('workflow', 'Open the workflow board', 'View', { kind: 'workflow' }, '', [
+        'workflow',
+        'helpers',
+        'subagents',
+        'fan-out',
+        'parallel',
+        'progress',
+      ]),
+    );
+  if (input.budget)
+    out.push(
+      cmd('budget', 'Set a daily budget', 'View', { kind: 'budget' }, 'Cost guard', [
+        'budget',
+        'cost',
+        'spend',
+        'limit',
+        'money',
+        'guard',
+      ]),
+    );
   return out;
 }
 

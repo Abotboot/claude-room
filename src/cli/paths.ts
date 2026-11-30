@@ -9,6 +9,8 @@ export const permissionHookPath = () => join(roomDir(), 'permission.mjs');
 export const messageHookPath = () => join(roomDir(), 'message.mjs');
 export const messageLogPath = () => join(roomDir(), 'messages.log');
 export const auditLogPath = () => join(roomDir(), 'approvals.log');
+/** Estimated spend per project per day, for weekly insights. */
+export const costBookPath = () => join(roomDir(), 'costs.json');
 /** Opt-in GitHub in the office: on or off, set only by `install --github`. */
 export const githubSettingPath = () => join(roomDir(), 'github.json');
 /** Per-launch secret shared with the permission hook (approve from the screen). */

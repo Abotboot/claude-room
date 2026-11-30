@@ -12,6 +12,7 @@ const stats: DayStats = {
   boss: { visits: 4, answered: 4, avgWaitMs: 42_000, longestWaitMs: 95_000 },
   busiest: { name: 'shop-api', project: 'shop-api', tools: 51 },
   hourly: Array.from({ length: 24 }, (_, h) => (h === 10 ? 30 : h === 14 ? 15 : 0)),
+  workflows: { runs: 0, helpers: 0 },
 };
 
 describe('reportCard', () => {

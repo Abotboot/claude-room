@@ -1,0 +1,79 @@
+/* "This week": tiles with a change line, a pixel bar chart and two short lists. */
+.week-change {
+  margin-top: 2px;
+  font: 10px/1.3 var(--mono);
+  color: var(--card-muted);
+}
+.week-change.good {
+  color: var(--card-ok);
+}
+.week-change.bad {
+  color: var(--card-bad);
+}
+.week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  background: var(--card-sunk);
+  border: 2px solid var(--edge);
+  box-shadow: 3px 3px 0 var(--edge);
+}
+.week-day {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  min-width: 0;
+}
+.week-track {
+  position: relative;
+  width: 100%;
+  height: 72px;
+  background: var(--heat-0);
+  border: 2px solid var(--edge);
+}
+.week-bar {
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  background: var(--accent);
+  /* Pixel steps: a hard top edge in the darker accent. */
+  box-shadow: inset 0 4px 0 var(--accent-dark);
+}
+.week-day-name {
+  font: 10px/1.2 var(--mono);
+  color: var(--card-muted);
+}
+.week-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font: 12px/1.4 var(--mono);
+}
+.week-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 8px;
+  border: 2px dashed var(--card-line);
+}
+.week-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.week-num {
+  flex: none;
+  font-family: var(--pixel);
+  font-weight: 500;
+  font-size: 13px;
+}
+.week-empty {
+  margin: 4px 0;
+  font: 12px/1.5 var(--mono);
+  color: var(--card-muted);
+}
+.stats-week {
+  margin: 14px 0 0 10px;
+}

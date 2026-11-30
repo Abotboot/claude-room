@@ -7,6 +7,7 @@ import { deskRect } from './camera';
 import { RACK_HOTSPOT, TRAY_HOTSPOT } from './github-spots';
 import type { Point, Rect } from './layout';
 import { PLANT_SPOTS, type PlantSpot } from './office-look';
+import { EASEL_HOTSPOT } from './workflow-spot';
 
 export type ItemKind =
   | 'clock'
@@ -22,7 +23,8 @@ export type ItemKind =
   | 'poster'
   | 'plant'
   | 'github-rack'
-  | 'mail-tray';
+  | 'mail-tray'
+  | 'workflow';
 
 export interface Hotspot {
   /** Unique per item in the room (poster-2, plant-right …). */
@@ -55,6 +57,14 @@ export const BASE_ITEMS: readonly Hotspot[] = [
   { id: 'github-rack', name: 'GitHub rack', kind: 'github-rack', rect: RACK_HOTSPOT },
   { id: 'mail-tray', name: 'Mail tray', kind: 'mail-tray', rect: TRAY_HOTSPOT },
 ];
+
+/** The workflow board: only in the room while a helper run is on show (see mountItems). */
+export const WORKFLOW_ITEM: Hotspot = {
+  id: 'workflow',
+  name: 'Workflow board',
+  kind: 'workflow',
+  rect: EASEL_HOTSPOT,
+};
 
 /** The painted plants, used while no other plant is picked for that spot. */
 export const PLANT_FALLBACK: Readonly<Record<PlantSpot, Rect>> = {

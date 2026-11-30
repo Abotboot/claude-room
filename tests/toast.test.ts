@@ -48,7 +48,7 @@ describe('newWaits', () => {
 });
 
 describe('newStuck', () => {
-  const stuckAgent = (id: string, reason: 'same-error' | 'circles', text: string) =>
+  const stuckAgent = (id: string, reason: 'same-error' | 'edit-loop', text: string) =>
     ({ id, name: id, status: 'working', stuck: { reason, text } }) as never;
 
   it('toasts once when an agent starts looking stuck, and again for a new reason', async () => {
@@ -69,7 +69,11 @@ describe('newStuck', () => {
       },
     ]);
     expect(newStuck(first.seen, room([a])).toasts).toEqual([]);
-    const b = stuckAgent('shop', 'circles', 'Ran the same command 5 times in a row');
+    const b = stuckAgent(
+      'shop',
+      'edit-loop',
+      'Edited a.ts 6 times in 5 minutes, with failures in between',
+    );
     expect(newStuck(first.seen, room([b])).toasts).toHaveLength(1);
     expect(newStuck(null, room([a])).toasts).toEqual([]); // already stuck on page load: quiet
   });

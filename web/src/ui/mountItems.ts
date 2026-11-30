@@ -1,6 +1,6 @@
 import { Rectangle, type Application, type Container } from 'pixi.js';
 import { HotspotLayer } from '../scene/HotspotLayer';
-import { BASE_ITEMS, officeHotspots, type KitBounds } from '../scene/hotspots';
+import { BASE_ITEMS, officeHotspots, WORKFLOW_ITEM, type KitBounds } from '../scene/hotspots';
 import { ItemsMenu, OfficeItems, type ItemsActions, type ItemsView } from './OfficeItems';
 
 const WINDOW = BASE_ITEMS.find((i) => i.id === 'window')?.rect ?? { x: 660, y: 8, w: 234, h: 114 };
@@ -42,6 +42,8 @@ export interface MountedItems {
   readonly items: OfficeItems;
   /** The kit layers now painted over the background: click areas follow them. */
   readonly setLayers: (layers: readonly string[]) => void;
+  /** Whether the workflow board stands in the room (a helper run is on show). */
+  readonly setWorkflow: (on: boolean) => void;
 }
 
 /** The clickable office: hit areas in the scene, the card and the "Office items" menu. */
@@ -54,15 +56,23 @@ export function mountItems(host: HTMLElement, view: ItemsView, act: ItemsActions
   layer.onOpen = (spot) => items.open(spot);
   const bounds = loadBounds();
   let seq = 0;
+  let shownLayers: readonly string[] = [];
+  let workflow = false;
   const setLayers = (layers: readonly string[]) => {
+    shownLayers = layers;
     const mine = ++seq;
     void bounds.then((b) => {
       if (mine !== seq) return;
-      const spots = officeHotspots(layers, b);
+      const spots = [...officeHotspots(layers, b), ...(workflow ? [WORKFLOW_ITEM] : [])];
       layer.setSpots(spots);
       items.setSpots(spots);
     });
   };
+  const setWorkflow = (on: boolean) => {
+    if (on === workflow) return;
+    workflow = on;
+    setLayers(shownLayers);
+  };
   setLayers([]);
-  return { layer, items, setLayers };
+  return { layer, items, setLayers, setWorkflow };
 }

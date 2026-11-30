@@ -7,7 +7,7 @@ import { parseStoredEvent, withoutDetail } from '../src/shared/stored-event';
 import { openJsonlStore } from '../src/server/store/jsonl';
 import { eventStorePath, openEventStore, RETENTION_MS } from '../src/server/store/open';
 import { loadSqlite, openSqliteStore } from '../src/server/store/sqlite';
-import type { EventStore } from '../src/server/store/types';
+import { readSpans, type EventStore } from '../src/server/store/types';
 import { hooks } from './fixtures/hooks';
 
 const ev = (payload: unknown, at: number): RoomEvent => {
@@ -46,6 +46,21 @@ describe.each(impls)('%s event store', (_name, make) => {
     expect(store.range(0, 10_000).events).toEqual([a, b, withoutDetail(c)]);
     expect(store.range(2_000, 2_999).events).toEqual([b]);
     expect(store.range(3_001, 4_000).events).toEqual([]);
+  });
+
+  it('reads several ranges at once, each like range()', () => {
+    const store = track(make(tmp()));
+    [1_000, 2_000, 2_000, 5_000].forEach((t) => store.append(ev(hooks.prompt, t)));
+    const spans = [
+      { from: 0, to: 1_500 },
+      { from: 1_501, to: 4_000 },
+      { from: 6_000, to: 7_000 },
+    ];
+    const one = (limit: number) => spans.map((sp) => store.range(sp.from, sp.to, limit));
+    expect(readSpans(store, spans, 10)).toEqual(one(10));
+    expect(readSpans(store, spans, 1)).toEqual(one(1));
+    expect(readSpans(store, spans, 1)[1]?.truncated).toBe(true);
+    expect(readSpans(store, [], 10)).toEqual([]);
   });
 
   it('counts tool calls per project in a time range', () => {

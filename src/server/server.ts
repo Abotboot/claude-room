@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer } from 'ws';
 import { APPROVAL_WAIT_MS, auditLine, type PendingApproval } from '../shared/approvals';
-import { emptyConfig, type RoomConfig } from '../shared/config';
+import { emptyConfig, withDailyBudget, type RoomConfig } from '../shared/config';
 import { toRoomEvent, transcriptRef, type RoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
 import { agentKey, applyMeta, createRoom, reduce, resolveAsk, tick } from '../shared/reducer';
@@ -25,6 +25,8 @@ import {
 import { handleConfigPut } from './config-api';
 import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
+import { createCostRecorder } from './cost-book-file';
+import { createInsightsHandler } from './insights-api';
 import { newToken } from './guards';
 import {
   isCrossSiteRead,
@@ -36,6 +38,8 @@ import {
 } from './http';
 import { agentCwds, createGithubFeed, type GithubOptions } from './github/feed';
 import type { GithubView } from '../shared/github';
+import type { WorkflowBoard } from '../shared/workflows';
+import { createWorkflowFeed, seedEvents } from './workflow-feed';
 import { createChallengeGuard } from './hook-auth';
 import { createRateLimiter, type RateRule } from './rate-limit';
 import { toolCallKey } from './tool-key';
@@ -130,6 +134,8 @@ export interface RoomServerOptions {
   approveOn?: () => boolean;
   /** Whether the office starts by itself, asked on every GET /api/opt-ins. Off when omitted. */
   autostartOn?: () => boolean;
+  /** Where estimated spend per project per day is saved for weekly insights; memory only when omitted. */
+  costBookFile?: string | null;
 }
 
 /** Asks a status check; a missing one or one that throws counts as off. */
@@ -162,7 +168,8 @@ export type ServerMessage =
   | { type: 'event'; entry: LogEntry }
   | { type: 'note'; note: Note }
   | { type: 'config'; config: RoomConfig }
-  | { type: 'github'; github: GithubView };
+  | { type: 'github'; github: GithubView }
+  | { type: 'workflows'; runs: WorkflowBoard[] };
 
 export async function startServer(opts: RoomServerOptions = {}): Promise<RoomServer> {
   const host = opts.host ?? '127.0.0.1';
@@ -233,6 +240,19 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     );
   const broadcast = (msg: ServerMessage) => clients.broadcast((feed) => encode(msg, feed));
 
+  const workflows = createWorkflowFeed({
+    now,
+    seed: seedEvents(store, now()),
+    onChange: (runs) => broadcast({ type: 'workflows', runs }),
+  });
+
+  const costs = createCostRecorder({ file: opts.costBookFile ?? null, now });
+  /** "This week": counted from the store, for the page on this computer only. */
+  const handleInsights = createInsightsHandler(
+    store ? { store, book: costs.book, github: opts.github != null } : null,
+    now,
+  );
+
   const github = createGithubFeed(opts.github ?? null, {
     cwds: () => agentCwds(state),
     onUpdate: (view) => broadcast({ type: 'github', github: view }),
@@ -292,7 +312,10 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   const tailer: TranscriptTailer | null = opts.transcripts
     ? createTranscriptTailer({
         ...opts.transcripts,
-        onMeta: (sessionId, meta) => setState(applyMeta(state, sessionId, redactMeta(meta))),
+        onMeta: (sessionId, meta) => {
+          setState(applyMeta(state, sessionId, redactMeta(meta)));
+          costs.record(state);
+        },
       })
     : null;
 
@@ -394,6 +417,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     const event = redactEvent(parsed);
     persist(event);
     setState(reduceEvent(event, raw));
+    workflows.add(event);
     // Typed in the terminal: the waiting message hook stops; a new one starts after this turn.
     // A prompt Claude Code makes itself (a woken session, a task notification) starts with "<".
     if (event.agentId === null && event.kind === 'prompt' && typedPrompt(raw)) {
@@ -456,7 +480,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     }
     if (url === '/api/state')
       return send(res, 200, viewer === 'phone' ? privateState(state) : state);
-    if (url === '/api/config') return send(res, 200, config);
+    if (url === '/api/config')
+      return send(res, 200, viewer === 'phone' ? withDailyBudget(config, null) : config);
     if (url === '/api/events' || url.startsWith('/api/events?')) {
       try {
         return handleEvents(new URL(url, 'http://localhost'), res);
@@ -472,6 +497,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (url === '/api/employee') {
       try {
         return handleEmployee(res);
+      } catch {
+        return send(res, 500, { error: 'internal error' });
+      }
+    }
+    if (viewer === 'local' && (url === '/api/insights' || url.startsWith('/api/insights?'))) {
+      try {
+        return handleInsights(new URL(url, 'http://localhost'), res);
       } catch {
         return send(res, 500, { error: 'internal error' });
       }
@@ -508,12 +540,17 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       });
       ws.send(encode({ type: 'hello', state, log, config, approvals: broker.list() }, feed));
       ws.send(encode({ type: 'github', github: github.view() }, feed));
+      ws.send(encode({ type: 'workflows', runs: workflows.boards() }, feed));
       // GitHub is polled only while a page on this computer is open.
       if (feed === 'page') github.pageOpened();
     });
   });
 
-  const timer = setInterval(() => setState(tick(state, now())), opts.tickMs ?? 1_000);
+  const timer = setInterval(() => {
+    setState(tick(state, now()));
+    workflows.tick();
+    costs.tick();
+  }, opts.tickMs ?? 1_000);
   timer.unref();
 
   await new Promise<void>((resolve, reject) => {
@@ -530,6 +567,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       new Promise<void>((resolve) => {
         clearInterval(timer);
         tailer?.close();
+        costs.flush();
         broker.closeAll();
         messages?.inbox.closeAll();
         github.close();

@@ -1,4 +1,5 @@
 import { githubOff } from '../shared/github';
+import { withDailyBudget } from '../shared/config';
 import { privateLog, privateState } from '../shared/privacy';
 import type { ServerMessage } from './server';
 
@@ -14,7 +15,11 @@ export function forPhone(msg: ServerMessage): ServerMessage {
         state: privateState(msg.state),
         log: privateLog(msg.log),
         approvals: [],
+        config: withDailyBudget(msg.config, null),
       };
+    // The cost guard is for this computer: phones get no budget.
+    case 'config':
+      return { ...msg, config: withDailyBudget(msg.config, null) };
     case 'approvals':
       return { ...msg, items: [] };
     case 'state':
@@ -23,6 +28,9 @@ export function forPhone(msg: ServerMessage): ServerMessage {
       return { ...msg, entry: privateLog([msg.entry])[0] ?? msg.entry };
     case 'github':
       return { ...msg, github: githubOff() };
+    // Workflow boards stay on this computer: phones get none.
+    case 'workflows':
+      return { ...msg, runs: [] };
     default:
       return msg;
   }

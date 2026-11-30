@@ -1,8 +1,8 @@
-import type { Agent } from '../../../src/shared/state';
+import type { Agent, RoomState } from '../../../src/shared/state';
 import { tokenizeLine } from './highlight';
 import type { ScreenLine } from './screen';
 import { typingSchedule, visibleAt, type TypingPlan } from './typing';
-import { focusStep, monitorKey, monitorScreen } from './view';
+import { focusStep, monitorKey, monitorScreen, stuckLine } from './view';
 import { prefersReducedMotion as reducedMotion } from '../ui/motion';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
@@ -36,6 +36,8 @@ export class MonitorModal {
   private frame = 0;
   private returnFocus: Element | null = null;
   private shown: { readonly dialog: HTMLElement; readonly agent: Agent } | null = null;
+  /** The "why it looks stuck" line; it follows the live state while the monitor is open. */
+  private stuckRow: HTMLElement | null = null;
 
   constructor(
     private readonly isPrivate: () => boolean,
@@ -71,8 +73,18 @@ export class MonitorModal {
     if (this.shown) this.render(this.shown.dialog, this.shown.agent);
   }
 
+  /** The agent changed while open: update the stuck line only (the code keeps typing). */
+  follow(state: RoomState): void {
+    const agent = this.shown ? state.agents[this.shown.agent.id] : undefined;
+    if (!agent || !this.stuckRow) return;
+    const line = stuckLine(agent, this.isPrivate());
+    this.stuckRow.textContent = line ?? '';
+    this.stuckRow.hidden = line === null;
+  }
+
   close(): void {
     if (!this.root) return;
+    this.stuckRow = null;
     cancelAnimationFrame(this.frame);
     this.shown = null;
     document.removeEventListener('keydown', this.onKey);
@@ -93,8 +105,13 @@ export class MonitorModal {
     close.type = 'button';
     close.setAttribute('aria-label', 'Close monitor');
     close.addEventListener('click', () => this.close());
+    const line = stuckLine(agent, this.isPrivate());
+    const stuck = el('p', 'monitor-stuck', line ?? '');
+    stuck.setAttribute('role', 'status');
+    stuck.hidden = line === null;
+    this.stuckRow = stuck;
     const label = el('div', 'monitor-label');
-    label.append(title, who);
+    label.append(title, who, stuck);
     const actions = el('div', 'monitor-actions');
     const talk = this.talkFor(agent);
     if (talk) {

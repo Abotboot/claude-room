@@ -22,6 +22,8 @@ import {
 import { clockCard, coffeeCard, doorCard, windowCard, type Today } from './item-cards-time';
 import { githubRackCard, mailTrayCard, type GithubWhere } from './item-cards-github';
 import type { GithubView } from '../../../src/shared/github';
+import type { WorkflowBoard } from '../../../src/shared/workflows';
+import { workflowCard } from './item-cards-workflow';
 
 /** What the item cards read from the page. Everything is already privacy-filtered. */
 export interface ItemsView {
@@ -49,6 +51,8 @@ export interface ItemsView {
   readonly github: () => GithubView | null;
   /** Phones and the demo never get GitHub data. */
   readonly githubWhere: GithubWhere;
+  /** Helper runs on show now (none on phones). */
+  readonly workflows: () => readonly WorkflowBoard[];
 }
 
 /** What the cards' buttons and pickers do. */
@@ -190,6 +194,15 @@ export class OfficeItems {
         const input = { view: v.github(), where: v.githubWhere, privacy: v.privacy() };
         return spot.kind === 'github-rack' ? githubRackCard(input) : mailTrayCard(input);
       }
+      case 'workflow':
+        return workflowCard({
+          boards: v.workflows(),
+          now,
+          state: v.state(),
+          privacy: v.privacy(),
+          hideNames: v.hideNames(),
+          readOnly: v.readOnly,
+        });
       case 'plant': {
         const where = spot.spot ?? 'right';
         return plantCard({

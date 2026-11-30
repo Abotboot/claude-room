@@ -19,6 +19,15 @@ export interface CardSection {
   readonly rows: readonly CardRow[];
   /** Shown when there are no rows. */
   readonly empty?: string;
+  /** A progress bar under the heading (the workflow board). */
+  readonly progress?: CardProgress;
+}
+
+export interface CardProgress {
+  readonly done: number;
+  readonly failed: number;
+  readonly running: number;
+  readonly total: number;
 }
 
 export interface CardOption {
@@ -45,6 +54,8 @@ export interface ItemCardModel {
   readonly lead?: string;
   /** A picture to draw above the text: 'window' is a zoomed view out of the window. */
   readonly picture?: 'window';
+  /** 'board': drawn like a whiteboard (the workflow board). */
+  readonly look?: 'board';
   readonly sections: readonly CardSection[];
   readonly choices: readonly CardChoice[];
   readonly buttons: readonly CardButton[];

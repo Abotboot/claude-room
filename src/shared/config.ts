@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DailyBudgetSchema } from './budget';
 
 /** Per-project character settings, saved by the server in CLAUDE_ROOM_HOME/config.json. */
 
@@ -51,11 +52,14 @@ export const RoomConfigSchema = z.object({
       ProjectLookSchema,
     )
     .refine((p) => Object.keys(p).length <= MAX_PROJECTS, 'too many projects'),
+  /** Cost guard: today's budget in USD. Missing means off. */
+  dailyBudgetUsd: DailyBudgetSchema.optional(),
 });
 
 export interface RoomConfig {
   readonly version: 1;
   readonly projects: Readonly<Record<string, ProjectLook>>;
+  readonly dailyBudgetUsd?: number;
 }
 
 export const emptyConfig = (): RoomConfig => ({ version: 1, projects: {} });
@@ -77,7 +81,14 @@ export function parseConfig(raw: unknown): RoomConfig | null {
   const projects = Object.fromEntries(
     Object.entries(r.data.projects).map(([k, v]) => [k, cleanLook(v)]),
   );
-  return { version: 1, projects };
+  const budget = r.data.dailyBudgetUsd;
+  return { version: 1, projects, ...(budget === undefined ? {} : { dailyBudgetUsd: budget }) };
+}
+
+/** Immutable update of the daily budget; null turns the cost guard off. */
+export function withDailyBudget(config: RoomConfig, usd: number | null): RoomConfig {
+  const { dailyBudgetUsd: _old, ...rest } = config;
+  return usd === null ? rest : { ...rest, dailyBudgetUsd: usd };
 }
 
 /** Immutable update of one project's look; an empty look removes the project. */

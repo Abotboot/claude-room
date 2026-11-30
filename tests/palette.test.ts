@@ -148,6 +148,27 @@ describe('paletteCommands', () => {
     });
   });
 
+  it('offers the away card where the page has one', () => {
+    const cmds = paletteCommands({ ...full, away: true });
+    expect(rankCommands(cmds, 'away')[0]?.label).toBe('What happened while I was away');
+    expect(rankCommands(cmds, 'catch up')[0]?.action).toEqual({ kind: 'away' });
+    expect(paletteCommands(full).some((x) => x.key === 'away')).toBe(false);
+  });
+
+  it('offers this week where the page has one', () => {
+    const cmds = paletteCommands({ ...full, insights: true });
+    expect(rankCommands(cmds, 'this week')[0]?.action).toEqual({ kind: 'insights' });
+    expect(rankCommands(cmds, 'last week')[0]?.label).toBe('Open this week');
+    expect(paletteCommands(full).some((x) => x.key === 'insights')).toBe(false);
+  });
+
+  it('offers the daily budget where the page has settings', () => {
+    const cmds = paletteCommands({ ...full, budget: true });
+    expect(rankCommands(cmds, 'budget')[0]?.action).toEqual({ kind: 'budget' });
+    expect(rankCommands(cmds, 'spend')[0]?.label).toBe('Set a daily budget');
+    expect(paletteCommands(full).some((x) => x.key === 'budget')).toBe(false);
+  });
+
   it('names the switch the other way when privacy or replay is on', () => {
     const labels = paletteCommands({ ...full, privacy: true, replay: true }).map((x) => x.label);
     expect(labels).toContain('Turn privacy mode off');

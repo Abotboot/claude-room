@@ -1,5 +1,5 @@
 import { ColorMatrixFilter, type Container } from 'pixi.js';
-import { moodMatrix, type Mood } from './moods';
+import { sceneMatrix, type Mood } from './moods';
 
 /**
  * One colour-matrix filter on the office scene container (never per sprite). Natural removes
@@ -9,6 +9,7 @@ import { moodMatrix, type Mood } from './moods';
 export class MoodFilter {
   private filter: ColorMatrixFilter | null = null;
   private current: Mood = 'natural';
+  private dim = false;
 
   constructor(private readonly scene: Container) {}
 
@@ -18,12 +19,19 @@ export class MoodFilter {
 
   /** The matrix the scene is drawn with now (null: no filter), for the e2e hook. */
   get matrix(): readonly number[] | null {
-    return this.filter && this.current !== 'natural' ? [...this.filter.matrix] : null;
+    return this.filter && this.scene.filters?.length ? [...this.filter.matrix] : null;
+  }
+
+  /** Over the daily budget: the lights dim slightly, on top of any mood. */
+  setDim(on: boolean): void {
+    if (on === this.dim) return;
+    this.dim = on;
+    this.set(this.current);
   }
 
   set(mood: Mood): void {
     this.current = mood;
-    const matrix = moodMatrix(mood);
+    const matrix = sceneMatrix(mood, this.dim);
     if (!matrix) {
       this.scene.filters = [];
       return;

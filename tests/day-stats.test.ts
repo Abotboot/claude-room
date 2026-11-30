@@ -75,6 +75,7 @@ describe('dayStats', () => {
       boss: { visits: 0, answered: 0, avgWaitMs: null, longestWaitMs: null },
       busiest: null,
       hourly: Array.from({ length: 24 }, () => 0),
+      workflows: { runs: 0, helpers: 0 },
     });
   });
 

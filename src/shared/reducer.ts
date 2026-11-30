@@ -181,7 +181,11 @@ export function reduce(state: RoomState, e: RoomEvent): RoomState {
   const moved: Agent = { ...agent, ...patch, effect, updatedAt: e.at };
   const todoDone = newlyDone(agent.todos, moved.todos) > 0;
   const watch = askingWatch(observe(agent.watch, e, todoDone), agent.status, moved.status, e.at);
-  const next: Agent = { ...moved, watch, stuck: stuckOf(watch, moved.status, e.at) };
+  const next: Agent = {
+    ...moved,
+    watch,
+    stuck: stuckOf(watch, { status: moved.status, now: e.at }),
+  };
   const placed = withAgent(state, next);
   return next.status === 'asking' ? joinQueue(placed, id) : leaveQueue(placed, id);
 }
@@ -230,6 +234,15 @@ export function resolveAsk(
   return leaveQueue(withAgent(state, next), id);
 }
 
+const RESTING: ReadonlySet<Agent['status']> = new Set(['leaving', 'done', 'idle']);
+
+/** A main agent with helpers still at work is waiting on them (helpers never wait on helpers). */
+const helpersBusy = (state: RoomState, a: Agent): boolean =>
+  a.parentId === null &&
+  Object.values(state.agents).some(
+    (c) => c.parentId === a.sessionId && c.id !== a.id && !RESTING.has(c.status),
+  );
+
 /** Time-based cleanup: finish exits, idle quiet agents, drop dead sessions. */
 export function tick(state: RoomState, now: number): RoomState {
   let changed = false;
@@ -245,8 +258,12 @@ export function tick(state: RoomState, now: number): RoomState {
       changed = true;
       continue;
     }
-    // "No progress" grows with time, not with events.
-    const stuck = stuckOf(a.watch, a.status, now);
+    // "Nothing new" grows with time, not with events.
+    const stuck = stuckOf(a.watch, {
+      status: a.status,
+      now,
+      waitingOnHelpers: helpersBusy(state, a),
+    });
     if (stuck?.text !== a.stuck?.text) {
       agents[id] = { ...a, stuck };
       changed = true;

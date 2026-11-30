@@ -153,7 +153,7 @@ test('? lists the shortcuts, and neither key fires while typing', async ({ page 
 
   // In a text field the keys are left to the typing.
   await page.locator('#settings-toggle').click();
-  const field = page.locator('#settings-limit');
+  const field = page.locator('#settings-budget');
   await field.focus();
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('?');

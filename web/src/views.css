@@ -323,6 +323,10 @@ body.compact {
   border-color: var(--bad);
   color: var(--bad);
 }
+/* Near the daily budget: only the border changes, so it stays calm. */
+.chip.cost.near {
+  border-color: var(--warn);
+}
 
 .settings-office,
 .settings-look {

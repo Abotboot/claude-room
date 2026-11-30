@@ -4,6 +4,8 @@ import type { LogEntry } from '../../../src/shared/log';
 import type { Note } from '../../../src/shared/notes';
 import type { RoomState } from '../../../src/shared/state';
 import { parseGithubView, type GithubView } from '../../../src/shared/github';
+import { parseWorkflowBoards } from '../../../src/shared/workflow-schema';
+import type { WorkflowBoard } from '../../../src/shared/workflows';
 
 export interface FeedHandlers {
   onState(state: RoomState): void;
@@ -16,6 +18,8 @@ export interface FeedHandlers {
   onApprovals(items: PendingApproval[]): void;
   /** GitHub in the office (this computer only); null when the connection drops. */
   onGithub?(view: GithubView | null): void;
+  /** Workflow boards (helper runs) on show now; none on phones. */
+  onWorkflows?(boards: WorkflowBoard[]): void;
 }
 
 type Message =
@@ -32,6 +36,7 @@ type Message =
   | { type: 'note'; note: Note }
   | { type: 'config'; config: unknown }
   | { type: 'github'; github: unknown }
+  | { type: 'workflows'; runs: unknown }
   | { type: 'ping' };
 
 /** No message at all (not even the server's ping, every 25s) for this long: the line is dead. */
@@ -80,6 +85,7 @@ function dispatch(msg: Message, handlers: FeedHandlers): void {
   else if (msg.type === 'note') handlers.onNote(msg.note);
   // Validated again here: anything malformed is dropped, never drawn.
   else if (msg.type === 'github') handlers.onGithub?.(parseGithubView(msg.github));
+  else if (msg.type === 'workflows') handlers.onWorkflows?.(parseWorkflowBoards(msg.runs));
 }
 
 /**

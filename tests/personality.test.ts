@@ -32,7 +32,7 @@ describe('quirkOf', () => {
 
 describe('moodOf', () => {
   it('frustrated while stuck, grumpy after repeated failures', () => {
-    expect(moodOf(agent({ stuck: { reason: 'same-error', text: 'x' } }), at(14))).toBe(
+    expect(moodOf(agent({ stuck: { reason: 'same-error', text: 'x', plain: 'x' } }), at(14))).toBe(
       'frustrated',
     );
     const w = { ...freshWatch(0), failTimes: [at(13, 58), at(13, 59)] };
