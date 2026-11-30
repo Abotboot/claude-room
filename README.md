@@ -448,20 +448,20 @@ show the full office, and the stream overlay shows none of it.
 
 Off by default. Turn on **Get games** in Settings, under Games (or type `games` in the command
 palette and pick **Turn on games**). Until then nothing game-related is downloaded or runs: the
-game code is a separate file of about 13 KB (6 KB zipped) that the page fetches only when the
+game code is a separate file of about 22 KB (9 KB zipped) that the page fetches only when the
 switch is on. Turning it off takes everything back out of the office. The switch is kept in
 `~/.claude-room/config.json`, so every tab on this computer agrees. Phones never get games.
 
 - **Coins** come only from real work, counted by the office from its own history:
 
-  | What happened                                                  | Coins | Most per day |
-  | -------------------------------------------------------------- | ----- | ------------ |
-  | A task on an agent's todo list is done                         | 2     | 30           |
-  | A session ends                                                 | 5     | 25           |
-  | A step that failed works on the next try (same agent and tool) | 3     | 30           |
-  | Checks on a pull request turn green (GitHub in the office on)  | 5     | 25           |
-  | A pull request is merged with `gh pr merge` (GitHub on)        | 10    | 50           |
-  | A bug squashed in Bug Hunt (one per real failure)              | 1     | 20           |
+  | What happened                                                 | Coins | Most per day |
+  | ------------------------------------------------------------- | ----- | ------------ |
+  | A task on an agent's todo list is done                        | 2     | 30           |
+  | A session ends                                                | 5     | 25           |
+  | A step that failed works later (same agent and command)       | 3     | 30           |
+  | Checks on a pull request turn green (GitHub in the office on) | 5     | 25           |
+  | A pull request is merged with `gh pr merge` (GitHub on)       | 10    | 50           |
+  | A bug squashed in Bug Hunt (one per real failure; golden: 3)  | 1     | 20           |
 
   The daily caps mean a flood of events can never earn more than a normal busy day. When games
   are first turned on, the last week of history counts.
@@ -481,6 +481,19 @@ the shop but cannot buy. The demo has no coins.
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | <img src="docs/screenshots/games-office.png" alt="The shop counter by the left wall, a cat, striped desks, blue chairs and a runner rug" width="420"> | <img src="docs/screenshots/games-shop.png" alt="The shop card: ways to earn today and the desk styles, chairs and lamps on sale" width="420"> |
 | Bought upgrades in the office                                                                                                                         | The shop card                                                                                                                                 |
+
+#### Bug Hunt
+
+On with the games (Settings > Games > **Bug hunt**, or **Turn bug hunt off** in the palette).
+Every real failed step becomes a small bug that crawls out of that agent's desk and wanders the
+floor. At most 8 are out at once; older ones wait their turn. Click or tap a bug to squash it,
+or press Tab until a bug's ring shows and press Enter. The office pays each failure once. A
+card then says what failed (the first line, secrets hidden), which agent and project, with a
+button to open that agent's monitor. When the same command works later, its bug turns gold:
+slower, easier to hit, and worth 3 coins. Privacy mode hides what failed. With reduced motion,
+bugs fade in and out in place instead of crawling. Not on wall displays, phones or the demo.
+
+<img src="docs/screenshots/games-bug-hunt.png" alt="Two red bugs and a golden bug on the office floor, one with a yellow keyboard focus ring" width="420">
 
 ### While you were away
 
