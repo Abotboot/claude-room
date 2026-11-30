@@ -184,6 +184,23 @@ coffee when the context is compacted. Costs per agent and the "$X.XX today" chip
 public list prices (`src/shared/pricing.ts`), not a bill. Turn the bars off with **Energy bars**
 in Settings (the gear).
 
+### Cost guard
+
+Set a **daily budget** in Settings, under Office (or press Ctrl+K and pick **Set a daily
+budget**). It is off until you type an amount in dollars. The office keeps it in
+`~/.claude-room/config.json`, so every tab on this computer uses the same budget.
+
+- At 80% of today's estimated cost you get one calm note, and the cost chip gets a yellow edge.
+- At 100% the lights dim a little, the coffee machine shows today's spend, the boss desk says
+  "Over today's budget", the cost chip turns red and you get one notification that day (a
+  browser one too when the bell is on).
+
+It only shows things. It never stops or blocks your agents. The cost is the same estimate as
+the chip, not a bill. Privacy mode leaves the amounts out of the notes and the coffee machine.
+The phone view gets no budget.
+
+<p align="center"><img src="docs/screenshots/budget.png" alt="Over the daily budget: the room is a little darker, the coffee machine shows $4.50, the boss desk says Over today's budget and the cost chip is red" width="720"></p>
+
 ### Whiteboard and tasks
 
 The agent's todo list is pinned to the whiteboard as a small kanban (To do, Doing, Done) and in
@@ -279,9 +296,8 @@ recording, mini window). Everything else is in one **Settings** panel (the gear)
   (rug, plants, desk items, posters, employee of the month).
 - **Sound:** sound on or off, volume and the lo-fi loop.
 - **Privacy:** privacy mode and hiding project names.
-- **Office:** energy bars, effects, focus mode, [stuck alerts](#stuck-agents) and an optional **daily cost
-  limit**: when today's estimated cost passes it, the cost chip turns red and you get one note
-  that day.
+- **Office:** energy bars, effects, focus mode, [stuck alerts](#stuck-agents) and an optional
+  [daily budget](#cost-guard).
 - **Opt-ins:** whether approve from the screen, messages from the screen and GitHub in the
   office are on, with the command that turns each one on or off. The page only shows this; the
   terminal command changes it. Approve from the screen is checked in your global settings and
