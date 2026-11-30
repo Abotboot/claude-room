@@ -18,6 +18,7 @@ export type PaletteAction =
   | { readonly kind: 'insights' }
   | { readonly kind: 'away' }
   | { readonly kind: 'workflow' }
+  | { readonly kind: 'budget' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -68,6 +69,8 @@ export interface PaletteInput {
   readonly workflow?: boolean;
   /** "This week" insights (this computer only: not on phones or in the demo). */
   readonly insights?: boolean;
+  /** The daily budget field (the cost guard), where the page has settings. */
+  readonly budget?: boolean;
 }
 
 const cmd = (
@@ -199,6 +202,17 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
         'fan-out',
         'parallel',
         'progress',
+      ]),
+    );
+  if (input.budget)
+    out.push(
+      cmd('budget', 'Set a daily budget', 'View', { kind: 'budget' }, 'Cost guard', [
+        'budget',
+        'cost',
+        'spend',
+        'limit',
+        'money',
+        'guard',
       ]),
     );
   return out;

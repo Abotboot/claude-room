@@ -97,3 +97,13 @@ export function applyMatrix(m: ColorMatrix, [r, g, b]: Rgb): Rgb {
   };
   return [ch(0), ch(1), ch(2)];
 }
+
+/** Over the daily budget: the lights go a little lower (a soft, even dim). */
+export const BUDGET_DIM: ColorMatrix = channels(0.84, 0.84, 0.86);
+
+/** The scene's matrix: the mood, dimmed when asked; null when neither applies. */
+export function sceneMatrix(mood: Mood, dim: boolean): ColorMatrix | null {
+  const base = moodMatrix(mood);
+  if (!dim) return base;
+  return base ? compose(base, BUDGET_DIM) : BUDGET_DIM;
+}

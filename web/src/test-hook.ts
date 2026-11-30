@@ -7,6 +7,7 @@ import type { Rain } from './scene/Rain';
 import { countNodes } from './scene/scene-size';
 import type { Visitors } from './scene/Visitors';
 import type { Whiteboard } from './scene/Whiteboard';
+import type { MountedBudget } from './ui/mountBudget';
 import type { MountedGithub } from './ui/mountGithub';
 import type { MountedItems } from './ui/mountItems';
 import type { MountedWorkflow } from './ui/mountWorkflow';
@@ -26,6 +27,7 @@ export interface TestHookParts {
   readonly layers: () => readonly string[];
   readonly items: () => MountedItems | null;
   readonly workflow: MountedWorkflow | null;
+  readonly budget: MountedBudget;
 }
 
 /**
@@ -49,6 +51,7 @@ export function exposeTestHook(p: TestHookParts): void {
     mood: () => ({ mood: p.mood.mood, matrix: p.mood.matrix }),
     github: () => p.github?.snapshot() ?? null,
     workflow: () => p.workflow?.snapshot() ?? null,
+    budget: () => p.budget.snapshot(),
     // How many things are on the stage: the soak script watches it for leaks.
     sceneSize: () => countNodes(p.app.stage),
     pace: () => p.pacer.fps,

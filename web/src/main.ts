@@ -45,6 +45,7 @@ import { deskCard } from './ui/desk-card';
 import { DeskView } from './ui/DeskView';
 import { CompactWindow } from './ui/CompactWindow';
 import { GeneralSettings } from './ui/GeneralSettings';
+import { mountBudget } from './ui/mountBudget';
 import { OfficeSettings } from './ui/OfficeSettings';
 import { HOLIDAYS, clutterFor, hasEmployeeFrame } from './scene/office-look';
 import { AchievementTracker } from './ui/AchievementTracker';
@@ -281,7 +282,7 @@ async function boot(): Promise<void> {
   const toasts = new Toasts(document.getElementById('toasts') as HTMLElement, (id) =>
     selection.set(id),
   );
-  const general = new GeneralSettings((text) => toasts.note(text));
+  new GeneralSettings();
   // Phones have no event history; achievements live on this computer's browser.
   const achievements = phone.phone ? null : new AchievementTracker((text) => toasts.note(text));
   const tasks = new TasksPanel();
@@ -535,6 +536,7 @@ async function boot(): Promise<void> {
     if (latest) rooms.show(latest);
     sidebar.setConfig(config);
     settings.setConfig(config);
+    budget.guard.setConfig(config);
     portrait?.show();
   };
   // The demo has no server to save to: changes only apply to this tab.
@@ -542,6 +544,17 @@ async function boot(): Promise<void> {
     ? (config: RoomConfig) => Promise.resolve(config).then((c) => (applyConfig(c), c))
     : putConfig;
   const settings = new SettingsPanel(save);
+  // Cost guard: a daily budget kept in the office's config. It never stops an agent.
+  const budget = mountBudget({
+    scene,
+    above: actors,
+    overlay: view.overlay,
+    mood,
+    save,
+    toast: (text) => toasts.note(text),
+    notify: (n) => notifier.sendNow(n),
+    privacy: () => privacy || phone.forcePrivacy,
+  });
   // Opt-ins are status only: asked from the office each time the panel opens.
   const optIns = new OptInsSection($el('settings-optins'), demo ? 'demo' : 'live');
   settings.onOpen = () => void optIns.refresh();
@@ -635,6 +648,7 @@ async function boot(): Promise<void> {
       away: away ? () => away?.open() : null,
       workflow: mounted ? () => mounted?.items.open(WORKFLOW_ITEM) : null,
       insights: openWeek,
+      budget: phone.phone ? null : () => budget.guard.focus(),
     });
 
   const handlers: FeedHandlers = {
@@ -642,7 +656,7 @@ async function boot(): Promise<void> {
       liveState = s;
       costTodayUsd = costToday.update(s);
       sidebar.setCostToday(costTodayUsd);
-      general.setCost(costTodayUsd);
+      budget.guard.setCost(costTodayUsd);
       sound?.onState(s);
       notifier.setState(named() ? anonymizeState(s) : s);
       // A kiosk is a wall display: never show permission questions there.
@@ -708,6 +722,7 @@ async function boot(): Promise<void> {
       layers: () => sceneLayers,
       items: () => mounted,
       workflow,
+      budget,
     });
   }
   // The demo script (and its copy of the reducer) loads only for ?demo.

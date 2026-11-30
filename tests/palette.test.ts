@@ -162,6 +162,13 @@ describe('paletteCommands', () => {
     expect(paletteCommands(full).some((x) => x.key === 'insights')).toBe(false);
   });
 
+  it('offers the daily budget where the page has settings', () => {
+    const cmds = paletteCommands({ ...full, budget: true });
+    expect(rankCommands(cmds, 'budget')[0]?.action).toEqual({ kind: 'budget' });
+    expect(rankCommands(cmds, 'spend')[0]?.label).toBe('Set a daily budget');
+    expect(paletteCommands(full).some((x) => x.key === 'budget')).toBe(false);
+  });
+
   it('names the switch the other way when privacy or replay is on', () => {
     const labels = paletteCommands({ ...full, privacy: true, replay: true }).map((x) => x.label);
     expect(labels).toContain('Turn privacy mode off');

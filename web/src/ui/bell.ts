@@ -62,6 +62,11 @@ export class WaitNotifier {
     this.check();
   }
 
+  /** A one-off notification (the daily budget), only while the bell is on. */
+  sendNow(notice: Notice): void {
+    if (this.enabled && permission() === 'granted') show(notice);
+  }
+
   setStuckAlerts(on: boolean): void {
     this.stuckAlerts = on;
   }

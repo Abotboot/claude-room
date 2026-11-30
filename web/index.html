@@ -299,16 +299,21 @@
                 On
               </button>
             </div>
-            <label for="settings-limit">Daily cost limit (USD)</label>
+            <label for="settings-budget">Daily budget ($)</label>
             <input
-              id="settings-limit"
+              id="settings-budget"
               type="text"
               inputmode="decimal"
-              placeholder="No limit"
+              placeholder="Off"
               autocomplete="off"
+              aria-describedby="settings-budget-status settings-budget-hint"
             />
-            <p class="settings-hint">
-              The cost chip turns red and you get one note when today's estimate passes it.
+            <p class="settings-hint" id="settings-budget-status" aria-live="polite">Off.</p>
+            <p class="settings-hint" id="settings-budget-hint">
+              Leave it empty to turn it off. At 80% of today's estimated cost you get a calm note.
+              Past 100% the lights dim a little, the coffee machine shows the spend, the boss desk
+              says so and you get one notification that day. It never stops or blocks your agents.
+              Every tab on this computer uses the same budget.
             </p>
           </div>
           <h3 class="settings-sub" id="settings-sec-optins">Opt-ins</h3>

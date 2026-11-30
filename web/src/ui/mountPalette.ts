@@ -28,6 +28,8 @@ export interface PaletteDeps {
   readonly workflow?: (() => void) | null;
   /** Opens "This week", or null where there is none (phones, the demo). */
   readonly insights?: (() => void) | null;
+  /** Puts the cursor in the daily budget field, or null where there is none. */
+  readonly budget?: (() => void) | null;
 }
 
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
@@ -89,6 +91,7 @@ function readPage(deps: PaletteDeps): PaletteInput {
     away: !!deps.away,
     workflow: !!deps.workflow,
     insights: !!deps.insights,
+    budget: c && usable('settings-toggle') && !!deps.budget,
   };
 }
 
@@ -136,6 +139,9 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
       return deps.workflow?.();
     case 'insights':
       return deps.insights?.();
+    case 'budget':
+      openWith('settings-toggle');
+      return deps.budget?.();
     case 'help':
       return help.open();
   }
