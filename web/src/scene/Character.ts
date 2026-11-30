@@ -2,8 +2,8 @@ import { Container, Graphics, Rectangle, Sprite, Text, type Texture } from 'pixi
 import { renameAgent, type Look } from '../../../src/shared/config';
 import { contextLabel, contextLeft } from '../../../src/shared/models';
 import type { Agent } from '../../../src/shared/state';
-import { Bubble, type BubbleStyle } from './Bubble';
-import { drawEnergyBar, stillAnim, tagText, walkAnim } from './character-parts';
+import { Bubble } from './Bubble';
+import { bubbleStyle, drawEnergyBar, stillAnim, tagText, walkAnim } from './character-parts';
 import { ENERGY_BAR } from './energy';
 import { LAYOUT, type Point } from './layout';
 import { C } from './palette';
@@ -12,6 +12,7 @@ import type { Pose } from './targets';
 import { pixelText } from './glyphs';
 import { moodOf, type Mood } from '../../../src/shared/personality';
 import { drawMood } from './moodIcon';
+import { drawStuckMark, stuckMarkY } from './stuck-mark';
 
 const SCALE = 2;
 const SPEED_PX_PER_SEC = 150;
@@ -20,6 +21,8 @@ const CELEBRATE_MS = 1_800;
 const BAR_GAP = 4;
 const BAR_SPACE = ENERGY_BAR.h + ENERGY_BAR.pad * 2 + BAR_GAP;
 const GHOST_ALPHA = 0.45;
+/** Where the stuck "!" sits: right of the head. */
+const MARK_X = 28;
 
 /** One agent: sprite-sheet body + project-colored shirt (+ optional hat), walking a path. */
 export class Character extends Container {
@@ -52,8 +55,8 @@ export class Character extends Container {
   private sinceMood = 0;
   /** The hover bubble shows a thought: the context label would sit under it, so it hides. */
   private showingThought = false;
-  /** "stuck?" over the head while the stuck detector flags this agent. */
-  private readonly stuckTag = tagText('stuck?', 0xf2b84b);
+  /** A red "!" by the head while the stuck detector flags this agent. */
+  private readonly stuckMark = new Graphics();
   /** Pixel ring at the feet of the selected character. */
   private readonly ring = new Graphics()
     .rect(-14, -3, 28, 2)
@@ -112,11 +115,11 @@ export class Character extends Container {
       this.nameTag,
       this.energy,
       this.energyTip,
-      this.stuckTag,
+      this.stuckMark,
       this.moodIcon,
     );
-    this.stuckTag.anchor.set(0, 1);
-    this.stuckTag.visible = false;
+    drawStuckMark(this.stuckMark);
+    this.stuckMark.visible = false;
     this.applyMeta(agent);
     this.position.set(spawn.x, spawn.y);
     this.alpha = 0;
@@ -210,8 +213,13 @@ export class Character extends Container {
     this.agent = agent;
     this.applyMeta(agent);
     this.refreshText();
-    this.stuckTag.visible = !!agent.stuck;
+    this.stuckMark.visible = !!agent.stuck;
     this.refreshMood();
+  }
+
+  /** Whether the red "!" is up (for the end-to-end tests). */
+  get stuckShown(): boolean {
+    return this.stuckMark.visible;
   }
 
   private refreshMood(): void {
@@ -225,14 +233,7 @@ export class Character extends Container {
     const agent = this.agent;
     const name = this.shownName;
     if (this.nameTag.text !== pixelText(name)) this.nameTag.text = pixelText(name);
-    const style: BubbleStyle =
-      agent.status === 'asking'
-        ? 'ask'
-        : agent.status === 'error'
-          ? 'error'
-          : agent.status === 'done'
-            ? 'done'
-            : 'normal';
+    const style = bubbleStyle(agent.status);
     // Hovering shows what the agent is thinking (its latest message), when there is one.
     const thinking = this.hovering && agent.status !== 'asking' && agent.thought;
     const text = thinking
@@ -294,8 +295,8 @@ export class Character extends Container {
     this.hat.y = this.drop;
     this.energy.y = this.top - this.y - BAR_GAP;
     this.energyTip.y = this.energy.y - ENERGY_BAR.h - ENERGY_BAR.pad * 2 - 2;
-    // Beside the chest: speech bubbles sit above the head and would cover it.
-    this.stuckTag.position.set(16, this.drop - 52);
+    // Beside the head, opposite the mood icon (speech bubbles sit right above the head).
+    this.stuckMark.position.set(MARK_X, stuckMarkY(this.drop, this.helper, this.t));
     this.moodIcon.position.set(-22, this.drop - 90);
     this.sinceMood += dtMs;
     if (this.sinceMood >= 1_000) {

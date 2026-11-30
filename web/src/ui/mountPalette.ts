@@ -62,7 +62,12 @@ function readPage(deps: PaletteDeps): PaletteInput {
   const agents = deps.agents();
   const c = deps.controls;
   return {
-    agents: agents.map((a) => ({ id: a.id, name: a.name, project: a.project })),
+    agents: agents.map((a) => ({
+      id: a.id,
+      name: a.name,
+      project: a.project,
+      stuck: a.stuck?.text ?? null,
+    })),
     conversations: agents.some((a) => deps.conversation(a.id) !== null),
     items: deps.items().map((s) => ({ id: s.id, label: menuLabel(s) })),
     lighting: c ? lightingChoices() : [],

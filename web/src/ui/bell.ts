@@ -1,6 +1,13 @@
 import type { RoomState } from '../../../src/shared/state';
 import { FaviconBadge } from './favicon';
-import { bellDecision, isPrivacyMode, planNotices, type PermissionState } from './notify';
+import {
+  bellDecision,
+  isPrivacyMode,
+  planNotices,
+  type Notice,
+  type PermissionState,
+} from './notify';
+import { planStuckNotices } from './stuck-notify';
 
 const KEY = 'claude-room.notify';
 const PRIVACY_KEY = 'claude-room.privacy';
@@ -26,8 +33,8 @@ const permission = (): PermissionState =>
   typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
 
 const TIP: Record<'on' | 'off' | 'blocked', string> = {
-  on: 'Notify me when an agent waits 30s for you (tab hidden)',
-  off: 'Notifications off. Click to get one when an agent waits 30s for you',
+  on: 'Notify me when an agent waits 30s for you or looks stuck (tab hidden)',
+  off: 'Notifications off. Click to get one when an agent waits for you or looks stuck',
   blocked: 'Notifications are blocked or unsupported in this browser',
 };
 
@@ -35,6 +42,9 @@ const TIP: Record<'on' | 'off' | 'blocked', string> = {
 export class WaitNotifier {
   private state: RoomState | null = null;
   private seen: ReadonlySet<string> = new Set();
+  private stuckSeen: ReadonlySet<string> = new Set();
+  /** The Stuck alerts setting: off means no stuck notifications either. */
+  private stuckAlerts = true;
   private enabled = read(KEY) === 'on' && permission() === 'granted';
   private readonly favicon = new FaviconBadge();
   private readonly button: HTMLButtonElement | null;
@@ -50,6 +60,10 @@ export class WaitNotifier {
     this.state = state;
     this.favicon.set(state.bossQueue.length > 0);
     this.check();
+  }
+
+  setStuckAlerts(on: boolean): void {
+    this.stuckAlerts = on;
   }
 
   private async toggle(): Promise<void> {
@@ -77,32 +91,32 @@ export class WaitNotifier {
 
   private check(): void {
     if (!this.state) return;
-    const plan = planNotices(
+    const ctx = {
+      enabled: this.enabled,
+      hidden: document.visibilityState === 'hidden',
+      permission: permission(),
+      privacy: isPrivacyMode(location.search, read(PRIVACY_KEY)),
+    };
+    const waits = planNotices(this.state, Date.now(), ctx, this.seen);
+    const stuck = planStuckNotices(
       this.state,
-      Date.now(),
-      {
-        enabled: this.enabled,
-        hidden: document.visibilityState === 'hidden',
-        permission: permission(),
-        privacy: isPrivacyMode(location.search, read(PRIVACY_KEY)),
-      },
-      this.seen,
+      { ...ctx, alerts: this.stuckAlerts },
+      this.stuckSeen,
     );
-    this.seen = plan.seen;
-    plan.notices.forEach((n) => {
-      try {
-        const note = new Notification(n.title, {
-          body: n.body,
-          tag: n.tag,
-          icon: './logo-192.png',
-        });
-        note.onclick = () => {
-          window.focus();
-          note.close();
-        };
-      } catch {
-        // Some browsers only allow notifications from a service worker; skip quietly.
-      }
-    });
+    this.seen = waits.seen;
+    this.stuckSeen = stuck.seen;
+    [...waits.notices, ...stuck.notices].forEach(show);
+  }
+}
+
+function show(n: Notice): void {
+  try {
+    const note = new Notification(n.title, { body: n.body, tag: n.tag, icon: './logo-192.png' });
+    note.onclick = () => {
+      window.focus();
+      note.close();
+    };
+  } catch {
+    // Some browsers only allow notifications from a service worker; skip quietly.
   }
 }

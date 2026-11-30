@@ -404,6 +404,7 @@ async function boot(): Promise<void> {
     if (!s) return;
     const v = forShow(s);
     latest = v;
+    monitor.follow(v);
     // Shirt colours are spread over every project in the office, whichever room is shown.
     director.setProjects(Object.values(v.agents).map((a) => a.project));
     setOfficeEmpty(Object.keys(v.agents).length === 0);
@@ -467,10 +468,14 @@ async function boot(): Promise<void> {
     refreshApprovals();
     away?.refresh();
   }, phone.forcePrivacy);
-  // Stuck alerts: a toast when an agent starts going in circles (the tag shows regardless).
+  // Stuck alerts: a toast (and a notification when the bell is on and the tab is hidden) when
+  // an agent starts looking stuck. The red "!" over its head shows regardless.
   let stuckAlerts = loadStuckAlerts();
+  // The phone view gets no stuck notifications (it stays as it was).
+  notifier.setStuckAlerts(stuckAlerts && !phone.phone);
   bindSwitch('settings-stuck', stuckAlerts, (on) => {
     stuckAlerts = on;
+    notifier.setStuckAlerts(on && !phone.phone);
     saveStuckAlerts(on);
   });
   bindSwitch('settings-hide-names', hideNames, (on) => {

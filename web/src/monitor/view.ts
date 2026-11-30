@@ -28,6 +28,12 @@ export function monitorScreen(agent: Pick<Agent, 'detail'>, isPrivate: boolean):
   return { ...s, subtitle: `${LAST[agent.detail.kind]} · ${s.subtitle}` };
 }
 
+/** The monitor's "why it looks stuck" line, or null. Privacy keeps the reason, never the names. */
+export function stuckLine(agent: Pick<Agent, 'stuck'>, isPrivate: boolean): string | null {
+  if (!agent.stuck) return null;
+  return `Looks stuck: ${isPrivate ? agent.stuck.plain : agent.stuck.text}`;
+}
+
 export type MonitorKey = 'close' | 'tab';
 
 export const monitorKey = (key: string): MonitorKey | null =>

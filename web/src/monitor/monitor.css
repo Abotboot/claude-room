@@ -44,6 +44,20 @@
   color: #5a463c;
   overflow-wrap: anywhere;
 }
+.monitor-stuck {
+  margin: 4px 0 0;
+  font: 600 12px/1.4 var(--mono);
+  /* Fixed ink on the fixed beige bezel, like the line above. */
+  color: #9b2620;
+  overflow-wrap: anywhere;
+}
+.monitor-stuck::before {
+  content: '! ';
+  font-weight: 800;
+}
+.monitor-stuck[hidden] {
+  display: none;
+}
 .monitor-close {
   flex: none;
   width: 30px;

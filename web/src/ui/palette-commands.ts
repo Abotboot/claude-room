@@ -33,6 +33,8 @@ export interface PaletteAgent {
   readonly id: string;
   readonly name: string;
   readonly project: string;
+  /** Why it looks stuck (already privacy-safe), when it does. */
+  readonly stuck?: string | null;
 }
 
 export interface PaletteChoice {
@@ -71,6 +73,21 @@ const cmd = (
   keywords: readonly string[] = [],
 ): PaletteCommand => ({ key, label, group, hint, keywords, action });
 
+/** Stuck agents first: "Why is Ada stuck?" opens its monitor, which says why. */
+const stuckCommands = (input: PaletteInput): PaletteCommand[] =>
+  input.agents
+    .filter((a) => a.stuck)
+    .map((a) =>
+      cmd(
+        `stuck:${a.id}`,
+        `Why is ${a.name} stuck?`,
+        'Agents',
+        { kind: 'monitor', id: a.id },
+        a.stuck ?? '',
+        ['stuck', 'failing', 'loop', 'help', a.project],
+      ),
+    );
+
 function agentCommands(input: PaletteInput): PaletteCommand[] {
   const watch = input.agents.map((a) =>
     cmd(`monitor:${a.id}`, `Watch ${a.name}`, 'Agents', { kind: 'monitor', id: a.id }, a.project, [
@@ -80,7 +97,8 @@ function agentCommands(input: PaletteInput): PaletteCommand[] {
       a.project,
     ]),
   );
-  if (!input.conversations) return watch;
+  const stuck = stuckCommands(input);
+  if (!input.conversations) return [...stuck, ...watch];
   const talk = input.agents.map((a) =>
     cmd(
       `conversation:${a.id}`,
@@ -91,7 +109,7 @@ function agentCommands(input: PaletteInput): PaletteCommand[] {
       ['chat', 'transcript', 'messages', a.project],
     ),
   );
-  return [...watch, ...talk];
+  return [...stuck, ...watch, ...talk];
 }
 
 const choices = (
@@ -132,6 +150,7 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
         'opt-ins',
         'autostart',
         'background',
+        'stuck alerts',
       ]),
     );
   if (input.replay !== null)

@@ -342,6 +342,7 @@ export class Director {
     walking: boolean;
     pose: string;
     seated: boolean;
+    stuck: boolean;
   }> {
     return [...this.chars.values()].map((c) => ({
       id: c.agentId,
@@ -350,6 +351,7 @@ export class Director {
       walking: c.walking,
       pose: c.pose,
       seated: c.seated,
+      stuck: c.stuckShown,
     }));
   }
 
