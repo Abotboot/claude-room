@@ -14,8 +14,12 @@ const OFF = new Set(['0', 'false', 'no', 'off']);
 export const isLoopbackHostname = (hostname: string): boolean => LOOPBACK.test(hostname);
 
 export function phoneView(hostname: string, search: string): PhoneView {
-  if (!isLoopbackHostname(hostname)) return { phone: true, forcePrivacy: true };
-  const v = new URLSearchParams(search).get('phone');
+  const params = new URLSearchParams(search);
+  // Off this machine the real office is phone-only and private. The demo's office is made up
+  // and asks no server, so a hosted demo (GitHub Pages) gets the full page.
+  if (!isLoopbackHostname(hostname) && !params.has('demo'))
+    return { phone: true, forcePrivacy: true };
+  const v = params.get('phone');
   const on = v !== null && !OFF.has(v.toLowerCase());
   return { phone: on, forcePrivacy: on };
 }

@@ -71,8 +71,9 @@ export function startFeed({ page }: Base, replay: ReplayMode, handlers: FeedHand
       .then((m) => m.startDemo(handlers))
       .catch(() => handlers.onStatus('offline'));
   else connectLive(handlers);
-  // Phones have no event history (the server keeps it to this computer).
-  if (page.params.has('replay') && !page.phone.phone) void replay.enter();
+  // Phones have no event history (the server keeps it to this computer). Nor does the demo:
+  // its office is made up, and off this machine it isn't private (see phoneView).
+  if (page.params.has('replay') && !page.phone.phone && !page.demo) void replay.enter();
   // First visit: a short welcome (never in the overlay, kiosk, phone view or demo).
   const { view, phone, demo } = page;
   const firstVisit = { overlay: view.overlay, kiosk: view.kiosk, phone: phone.phone, demo };

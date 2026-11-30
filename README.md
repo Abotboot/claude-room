@@ -6,8 +6,9 @@
 [![license](https://img.shields.io/npm/l/claude-room)](LICENSE)
 [![node](https://img.shields.io/node/v/claude-room)](package.json)
 
-**[▶ Try the demo in your browser](https://harpreetkbadhan.github.io/claude-room/)**: a
-made-up office, nothing to install.
+<p align="center">
+  <a href="https://harpreetkbadhan.github.io/claude-room/"><img src="https://img.shields.io/badge/%E2%96%B6%20%20Try%20it%20in%20your%20browser-no%20install-d97757?style=for-the-badge&labelColor=2b2522" alt="Try it in your browser: no install" height="48"></a>
+</p>
 
 **Watch your Claude Code agents work as tiny pixel office workers, and see at a glance who needs you.**
 
