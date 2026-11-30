@@ -302,13 +302,25 @@ Want your own? A world is one small recipe file, and Claude Code can write it fo
 something like "make a beach hut world" and follow [docs/worlds.md](docs/worlds.md) (the recipe
 fields, an example, and how to preview it with `?world=`).
 
+### While you were away
+
+Come back to the office tab after 20 minutes or more and a small card says what happened
+meanwhile: who finished, who is waiting for you and since when, how many steps failed (the top
+three, with secrets hidden), tasks done, pull request and check changes when GitHub is on, and
+what was spent. Click a line to open that agent's monitor or conversation, the GitHub card or
+today's stats. If nothing happened, there is no card. Press × or Esc to dismiss it, or open it
+again from the command palette with **What happened while I was away**. Privacy mode shows
+counts only. The time you last looked is kept in this browser.
+
+<p align="center"><img src="docs/screenshots/away.png" alt="The While you were away card: an agent waiting, failed steps, agents that finished, tasks done and the cost" width="720"></p>
+
 ### Command palette and shortcuts
 
 Press **Ctrl+K** (**Cmd+K** on a Mac) for the command palette: type a few letters to find an
 agent (watch its monitor or open its conversation), any office item's card, the lighting, page
-theme or office colours, privacy mode, settings, replay or today's stats. ↑ and ↓ choose,
-Enter runs, Esc closes and puts focus back where it was. Press **?** for the list of keyboard
-shortcuts. Neither key does anything while you type in a text field. The palette offers only
+theme or office colours, privacy mode, settings, replay, today's stats or what happened while
+you were away. ↑ and ↓ choose, Enter runs, Esc closes and puts focus back where it was. Press
+**?** for the list of keyboard shortcuts. Neither key does anything while you type in a text field. The palette offers only
 what the page shows: privacy mode keeps conversations out, phones get agents and items only,
 and the kiosk and stream overlay have no palette.
 
