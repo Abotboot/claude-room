@@ -424,8 +424,10 @@ office dog, a coffee bar, a plant wall and a jukebox. The drawn worlds open too:
 at level 3, **Space station** at 4 and **Cyberpunk loft** at 5. Classic is always open.
 
 Nothing is ever taken away. An agent always gets its desk (the sheet comes off while it works),
-a world you already picked stays yours, and an existing office starts at the level its stored
-history earns. Turn on **Everything unlocked** in Settings, under Look (or in the command
+a world you once picked in this browser stays yours even after you switch away, and an
+existing office starts at the level its stored history earns. A browser that used the office
+before levels keeps everything it had: **Everything unlocked** starts on there (once, with a
+short note), and its worlds stay open even if you turn it off. Turn on **Everything unlocked** in Settings, under Look (or in the command
 palette), to have it all now. On a level up you get a short note and a party (no confetti
 with Effects off in Settings or reduced motion in your system), and the weekly newspaper prints it.
 

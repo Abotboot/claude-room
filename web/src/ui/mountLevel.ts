@@ -5,11 +5,18 @@ import type { Agent } from '../../../src/shared/state';
 import { LevelDecor } from '../scene/LevelDecor';
 import type { Theme } from '../scene/office-look';
 import { fetchLevel } from '../net/level';
-import { worldById } from '../worlds/index';
+import { worldById, WORLDS } from '../worlds/index';
+import { keepWorlds, loadKept } from '../worlds/kept-worlds';
 import { lockWorlds } from '../worlds/world-picker';
 import { levelBar, LevelDialog } from './LevelDialog';
 import { badgeLabel, badgeText, levelUpNote } from './level-text';
-import { loadSeenLevel, loadUnlockAll, saveSeenLevel, saveUnlockAll } from './level-prefs';
+import {
+  loadSeenLevel,
+  loadUnlockAll,
+  migrateToLevels,
+  saveSeenLevel,
+  saveUnlockAll,
+} from './level-prefs';
 import { prefersReducedMotion } from './motion';
 import { bindSwitch } from './switches';
 
@@ -63,12 +70,28 @@ function isLevelUp(v: LevelView): boolean {
   return seen !== null && v.level > seen;
 }
 
+/** Said once to a browser that had the office before levels. */
+export const KEPT_NOTE =
+  'Your office now grows with your work. Everything you had stays open: Everything unlocked is on in Settings, under Look.';
+
+/**
+ * A browser that used the office before levels keeps all it had: every world stays its own
+ * and "Everything unlocked" starts on. True when that happened (once per browser).
+ */
+function grandfather(): boolean {
+  if (!migrateToLevels()) return false;
+  keepWorlds(WORLDS.map((w) => w.id));
+  saveUnlockAll(true);
+  return true;
+}
+
 /**
  * The office level: a badge with a progress bar in the bottom bar, the level card, the decor
  * and desks each level opens (Classic only), worlds locked until their level, the
  * "Everything unlocked" switch, and a short party and note on a level up.
  */
 export function mountLevel(d: LevelDeps): MountedLevel {
+  const kept = grandfather();
   const decor = new LevelDecor(d.actors);
   let view: LevelView | null = null;
   let unlockAll = loadUnlockAll();
@@ -79,8 +102,9 @@ export function mountLevel(d: LevelDeps): MountedLevel {
   const sync = () => {
     const level = shownLevel(view?.level ?? null, unlockAll);
     decor.show({ level, occupied, theme: d.theme(), classic: d.classic() });
+    const keptWorlds = loadKept();
     lockWorlds(
-      (id, current) => worldOpen(id, view?.level ?? null, unlockAll, current),
+      (id, current) => id === current || worldOpen(id, view?.level ?? null, unlockAll, keptWorlds),
       (id) => WORLD_LEVEL[id] ?? 1,
     );
   };
@@ -108,6 +132,7 @@ export function mountLevel(d: LevelDeps): MountedLevel {
   });
   sync();
   if (d.live) {
+    if (kept) d.toast(KEPT_NOTE);
     void refresh();
     window.setInterval(() => void refresh(), POLL_MS);
   }

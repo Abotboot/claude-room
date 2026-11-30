@@ -23,9 +23,12 @@ import {
 import {
   loadSeenLevel,
   loadUnlockAll,
+  migrateToLevels,
+  predatesLevels,
   saveSeenLevel,
   saveUnlockAll,
 } from '../web/src/ui/level-prefs';
+import { keepWorlds, loadKept, parseKept, withKept } from '../web/src/worlds/kept-worlds';
 import { lockWorlds } from '../web/src/worlds/world-picker';
 
 const name = (id: string) =>
@@ -55,12 +58,20 @@ describe('what each level opens', () => {
   });
 
   it('opens worlds at their level, keeps the picked one and Classic always', () => {
-    expect(worldOpen('classic', 1, false, 'classic')).toBe(true);
-    expect(worldOpen('cozy-cabin', 2, false, 'classic')).toBe(false);
-    expect(worldOpen('cozy-cabin', 3, false, 'classic')).toBe(true);
-    expect(worldOpen('cyberpunk-loft', 1, false, 'cyberpunk-loft')).toBe(true);
-    expect(worldOpen('cyberpunk-loft', 1, true, 'classic')).toBe(true);
-    expect(worldOpen('my-own-world', 1, false, 'classic')).toBe(true);
+    const none = new Set<string>();
+    expect(worldOpen('classic', 1, false, none)).toBe(true);
+    expect(worldOpen('cozy-cabin', 2, false, none)).toBe(false);
+    expect(worldOpen('cozy-cabin', 3, false, none)).toBe(true);
+    expect(worldOpen('cyberpunk-loft', 1, false, new Set(['cyberpunk-loft']))).toBe(true);
+    expect(worldOpen('cyberpunk-loft', 1, true, none)).toBe(true);
+    expect(worldOpen('my-own-world', 1, false, none)).toBe(true);
+  });
+
+  it('keeps a picked world open after switching away', () => {
+    // Space station was saved before levels, then the viewer went back to Classic.
+    const kept = new Set(withKept([], ['space-station', 'classic']));
+    expect(worldOpen('space-station', 2, false, kept)).toBe(true);
+    expect(worldOpen('cyberpunk-loft', 2, false, kept)).toBe(false);
   });
 
   it('says what a level adds in plain words', () => {
@@ -158,6 +169,57 @@ describe('level in the browser', () => {
     expect(() => saveSeenLevel(2)).not.toThrow();
   });
 
+  it('remembers every world picked, and drops anything malformed', () => {
+    expect(parseKept(null)).toEqual([]);
+    expect(parseKept('not json')).toEqual([]);
+    expect(parseKept('{"a":1}')).toEqual([]);
+    expect(parseKept('["cozy-cabin", 3, "Bad Id", "cozy-cabin"]')).toEqual(['cozy-cabin']);
+    expect(withKept(['classic'], ['space-station', null, 'classic'])).toEqual([
+      'classic',
+      'space-station',
+    ]);
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, val: string) => void store.set(k, val),
+    });
+    keepWorlds(['space-station']);
+    keepWorlds(['classic']);
+    expect([...loadKept()]).toEqual(['space-station', 'classic']);
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+    });
+    expect(loadKept().size).toBe(0);
+    expect(() => keepWorlds(['classic'])).not.toThrow();
+  });
+
+  it('lets a browser from before levels keep what it had, once', () => {
+    const get = (o: Record<string, string>) => (k: string) => o[k] ?? null;
+    expect(predatesLevels(get({}))).toBe(false);
+    expect(predatesLevels(get({ 'claude-room.world': 'space-station' }))).toBe(true);
+    expect(predatesLevels(get({ 'claude-room.welcomed': '1' }))).toBe(true);
+    expect(
+      predatesLevels(get({ 'claude-room.welcomed': '1', 'claude-room.level-seen': '2' })),
+    ).toBe(false);
+    const store = new Map<string, string>([['claude-room.world', 'cozy-cabin']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, val: string) => void store.set(k, val),
+    });
+    expect(migrateToLevels()).toBe(true);
+    expect(migrateToLevels()).toBe(false);
+    store.clear();
+    expect(migrateToLevels()).toBe(false);
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+    });
+    expect(migrateToLevels()).toBe(false);
+  });
+
   it('greys out locked worlds but never the one picked', () => {
     const option = (value: string) => ({ value, disabled: false, textContent: '' });
     const options = [
@@ -172,7 +234,7 @@ describe('level in the browser', () => {
     vi.stubGlobal('HTMLSelectElement', FakeSelect);
     vi.stubGlobal('document', { getElementById: () => select });
     lockWorlds(
-      (id, current) => worldOpen(id, 1, false, current),
+      (id, current) => worldOpen(id, 1, false, new Set([current])),
       (id) => (id === 'cozy-cabin' ? 3 : 5),
     );
     expect(options.map((o) => o.disabled)).toEqual([false, true, false, false]);

@@ -50,3 +50,61 @@ test('the demo shows the full office and no level badge', async ({ page }) => {
   await expect(page.locator('#level-seg')).toBeHidden();
   await expect(page.locator('#look-world option[value="cyberpunk-loft"]')).toBeEnabled();
 });
+
+test('a world once picked stays open after switching away', async ({ page, request }) => {
+  const level = ((await (await request.get('/api/level')).json()) as { level: number }).level;
+  test.skip(level >= 4, 'Space station is open at this level anyway');
+  await page.goto('/?test&focus');
+  await expect(page.locator('#status')).toHaveText('live');
+  await expect(page.locator('#level-toggle')).toBeVisible();
+  const unlock = page.locator('#settings-unlock-all');
+  const world = page.locator('#look-world');
+  const station = page.locator('#look-world option[value="space-station"]');
+  await page.locator('#settings-toggle').click();
+  await unlock.click();
+  await expect(unlock).toHaveAttribute('aria-pressed', 'true');
+  await world.selectOption('space-station');
+  await unlock.click();
+  await expect(unlock).toHaveAttribute('aria-pressed', 'false');
+  await world.selectOption('classic');
+  // Flipping the switch runs the lock check now (as every few seconds): the pick survives it.
+  await unlock.click();
+  await unlock.click();
+  await expect(unlock).toHaveAttribute('aria-pressed', 'false');
+  await expect(station).toBeEnabled();
+  await expect(station).toHaveText('Space station');
+  await world.selectOption('space-station');
+  await expect(page.locator('html')).toHaveAttribute('data-world', 'space-station');
+});
+
+test.describe('a browser from before levels', () => {
+  // A world picked and the welcome closed, but no sign of the levels yet.
+  test.use({
+    storageState: {
+      cookies: [],
+      origins: ['http://localhost:4799', 'http://127.0.0.1:4799'].map((origin) => ({
+        origin,
+        localStorage: [
+          { name: 'claude-room.welcomed', value: '1' },
+          { name: 'claude-room.world', value: 'cozy-cabin' },
+        ],
+      })),
+    },
+  });
+
+  test('keeps every world and desk it had', async ({ page }) => {
+    await page.goto('/?test&focus');
+    await expect(page.locator('#status')).toHaveText('live');
+    await expect(page.locator('#settings-unlock-all')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('Everything you had stays open')).toBeVisible();
+    // Even with Everything unlocked turned off, every world stays its own.
+    await page.locator('#settings-toggle').click();
+    await page.locator('#settings-unlock-all').click();
+    await expect(page.locator('#settings-unlock-all')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#look-world option[value="cyberpunk-loft"]')).toBeEnabled();
+    // Only once: the next visit says nothing.
+    await page.reload();
+    await expect(page.locator('#status')).toHaveText('live');
+    await expect(page.locator('#settings-unlock-all')).toHaveAttribute('aria-pressed', 'false');
+  });
+});

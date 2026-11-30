@@ -56,14 +56,17 @@ export function coveredDesks(level: number, occupied: ReadonlySet<number>): numb
   return out;
 }
 
-/** Whether a world can be picked: open at this level, everything unlocked, or already picked. */
+/**
+ * Whether a world can be picked: open at this level, everything unlocked, or kept (picked in
+ * this browser before, or on screen now). A kept world stays open after switching away.
+ */
 export function worldOpen(
   id: string,
   level: number | null,
   unlockAll: boolean,
-  current: string,
+  kept: ReadonlySet<string>,
 ): boolean {
-  return id === current || (WORLD_LEVEL[id] ?? 1) <= shownLevel(level, unlockAll);
+  return kept.has(id) || (WORLD_LEVEL[id] ?? 1) <= shownLevel(level, unlockAll);
 }
 
 /** What reaching this level adds, in plain words. */

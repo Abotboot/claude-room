@@ -4,6 +4,7 @@
  * Not on phones, which have no settings.
  */
 import { pickWorld, WORLDS, type WorldEntry } from './index';
+import { keepWorlds } from './kept-worlds';
 
 const KEY = 'claude-room.world';
 
@@ -43,17 +44,20 @@ export function bindWorldPicker(
     }),
   );
   select.value = current.id;
+  // The saved world was picked here before (maybe before levels existed): it stays open.
+  keepWorlds([readSaved()]);
   select.addEventListener('change', () => {
     const picked = WORLDS.find((w) => w.id === select.value);
     if (!picked) return;
     save(picked.id);
+    keepWorlds([picked.id]);
     onPick(picked);
   });
 }
 
 /**
  * Greys out worlds the office has not unlocked yet (with the level that opens each). The world
- * now picked always stays open. `isOpen(id, current)`; `needs(id)`: the level that opens it.
+ * on screen always stays open (the caller also keeps every world picked before). `isOpen(id, current)`; `needs(id)`: the level that opens it.
  */
 export function lockWorlds(
   isOpen: (id: string, current: string) => boolean,
