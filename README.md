@@ -249,6 +249,21 @@ and press **Record replay**: it records what plays until you click again or the 
 
 <p align="center"><img src="docs/screenshots/stats.png" alt="Today's stats: files changed, tests, commits, cost, boss visits and an hourly heatmap" width="720"></p>
 
+### This week
+
+**This week** (a button on the stats wall, or "Open this week" in the command palette) puts
+the last 7 days next to the 7 before: active hours per day as a small bar chart, sessions,
+agents and helpers, tasks done, failed steps, the busiest hour, estimated cost per project
+(top 5) and the commands that failed most (top 5, with secrets hidden). With GitHub on, it
+also counts pull requests merged with `gh pr merge`.
+
+Everything is counted on your computer from the office's own history (`GET /api/insights`,
+for this computer only, never phones). Spend is not in that history, so the office keeps a
+small private `costs.json` with the estimated cost per project per day. Privacy mode hides
+project names and commands here. With little history yet, it says so instead.
+
+<p align="center"><img src="docs/screenshots/week.png" alt="This week: active hours, sessions, tasks, failed steps and cost next to last week, a bar per day, cost by project and the most failing commands" width="720"></p>
+
 ### First visit and settings
 
 The first time you open the office, a short welcome (four small steps) says what you are
@@ -558,8 +573,9 @@ Regenerate them, and the ones in Features, with `pnpm build && pnpm screenshots`
   strings) are replaced with `***` before anything reaches the browser.
 - **What is stored.** Room events (not your prompts or file contents) are kept for 30 days in
   `~/.claude-room/events.db` (or `events.jsonl` on Node without `node:sqlite`) for replay and
-  stats. The monitor zoom keeps only a short, capped snippet in memory and never writes it to
-  disk. Delete `~/.claude-room` any time.
+  stats, and `~/.claude-room/costs.json` keeps the estimated cost per project per day (31 days)
+  for This week. The monitor zoom keeps only a short, capped snippet in memory and never writes
+  it to disk. Delete `~/.claude-room` any time.
 - **Transcripts are read, never changed.** Model, token usage and todos come from the session
   transcripts in `~/.claude/projects`.
 
