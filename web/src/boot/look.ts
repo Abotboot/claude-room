@@ -44,7 +44,13 @@ export function wireLook(
   const portrait =
     page.view.overlay || page.phone.phone
       ? null
-      : mountPortrait(st.scene, st.actors, st.sprites, (p) => director.projectLook(p));
+      : mountPortrait(
+          st.scene,
+          st.actors,
+          st.sprites,
+          (p) => director.projectLook(p),
+          !page.params.has('demo'),
+        );
   late.portrait = portrait;
   if (portrait) officeLook.onFrame = (framed) => portrait.setFramed(framed && worlds.classic());
   const setOfficeEmpty = bindThemeButtons((theme) => {

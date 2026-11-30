@@ -1,0 +1,52 @@
+name: Demo site
+
+# Publishes the made-up ?demo office to GitHub Pages, so people can try it in the browser
+# without installing anything. The demo runs entirely in the page: no server, no hooks.
+on:
+  push:
+    branches: [main]
+    paths:
+      ['web/**', 'src/shared/**', 'vite.config.ts', 'package.json', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Relative asset paths, so the page works under /claude-room/office/.
+      - run: pnpm exec vite build --base ./ --outDir ../site/office --emptyOutDir
+      - name: Send the bare link to the demo
+        run: |
+          cat > site/index.html <<'HTML'
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>Claude Room demo</title>
+          <meta http-equiv="refresh" content="0; url=office/?demo">
+          <link rel="canonical" href="office/?demo">
+          <a href="office/?demo">Open the Claude Room demo</a>
+          HTML
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

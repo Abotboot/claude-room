@@ -23,6 +23,8 @@ export function mountPortrait(
   above: Container,
   sprites: SpriteSet,
   lookOf: (project: string) => Look,
+  /** False in the demo: there is no server to ask (and its history isn't the demo's). */
+  ask = true,
 ): MountedPortrait {
   const portrait = new EmployeePortrait(sprites);
   let employee: string | null = null;
@@ -40,8 +42,10 @@ export function mountPortrait(
     }
     show();
   };
-  window.setTimeout(() => void pick(), FIRST_PICK_MS);
-  window.setInterval(() => void pick(), PICK_EVERY_MS);
+  if (ask) {
+    window.setTimeout(() => void pick(), FIRST_PICK_MS);
+    window.setInterval(() => void pick(), PICK_EVERY_MS);
+  }
   return {
     show,
     setTheme: (theme) => portrait.setTheme(theme),

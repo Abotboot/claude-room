@@ -6,6 +6,9 @@
 [![license](https://img.shields.io/npm/l/claude-room)](LICENSE)
 [![node](https://img.shields.io/node/v/claude-room)](package.json)
 
+**[▶ Try the demo in your browser](https://harpreetkbadhan.github.io/claude-room/)**: a
+made-up office, nothing to install.
+
 **Watch your Claude Code agents work as tiny pixel office workers, and see at a glance who needs you.**
 
 Every Claude Code session walks into a little office. It types at its desk when it edits code,
@@ -56,8 +59,8 @@ npm install -g claude-room
 claude-room
 ```
 
-Just want to look? Open `http://localhost:4777/?demo` for a made-up office that runs without
-Claude Code.
+Just want to look? [Try the demo online](https://harpreetkbadhan.github.io/claude-room/), or
+open `http://localhost:4777/?demo` for the same made-up office running locally.
 
 | Command                     | What it does                                                 |
 | --------------------------- | ------------------------------------------------------------ |
