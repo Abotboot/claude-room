@@ -212,6 +212,18 @@ Passing tests throw confetti, a commit rings a bell, a push launches a rocket, a
 arrive by courier with the connector's name on the box. Turn them all off with **Effects** in
 Settings.
 
+### Coffee talk
+
+When two agents take a break together at the coffee machine or on the sofa, they swap a short
+speech bubble about what they really did lately: "Finally got the tests green", "Third try on
+that migration…", "Touched 12 files today". Each line is a fixed sentence filled in with counts
+and a short word (a file name or "the tests") from the agent's own events. Command text never
+shows. A pair talks at most once every 5 minutes. Privacy mode, kiosk and the stream overlay
+turn it into small talk ("Good coffee today"). Turn it off with **Coffee talk** in Settings,
+or type `coffee` in the command palette.
+
+<p align="center"><img src="docs/screenshots/coffee-talk.png" alt="Two agents on the sofa; one says: Tests are green again. Phew" width="720"></p>
+
 ### Stuck agents
 
 The office notices when an agent goes in circles, from its real events only:
@@ -298,8 +310,8 @@ recording, mini window). Everything else is in one **Settings** panel (the gear)
   (rug, plants, desk items, posters, employee of the month).
 - **Sound:** sound on or off, volume and the lo-fi loop.
 - **Privacy:** privacy mode and hiding project names.
-- **Office:** energy bars, effects, focus mode, [stuck alerts](#stuck-agents) and an optional
-  [daily budget](#cost-guard).
+- **Office:** energy bars, effects, focus mode, [coffee talk](#coffee-talk),
+  [stuck alerts](#stuck-agents) and an optional [daily budget](#cost-guard).
 - **Opt-ins:** whether approve from the screen, messages from the screen and GitHub in the
   office are on, with the command that turns each one on or off. The page only shows this; the
   terminal command changes it. Approve from the screen is checked in your global settings and
