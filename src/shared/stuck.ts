@@ -49,6 +49,11 @@ export interface Watch {
   readonly running: number;
   /** When the agent started waiting for your answer, or null. */
   readonly askAt: number | null;
+  /**
+   * The turn ended without a Stop (you pressed Esc) and Claude Code said it is waiting for
+   * your next task. Waiting for you is never stuck; the next event clears it.
+   */
+  readonly idle: boolean;
 }
 
 export interface Stuck {
@@ -72,6 +77,7 @@ export const freshWatch = (at: number): Watch => ({
   lastAt: at,
   running: 0,
   askAt: null,
+  idle: false,
 });
 
 /** The agent asks you something: the wait is yours, not its. */
@@ -144,7 +150,10 @@ function onEnd(w: Watch, e: RoomEvent): Watch {
 export function observe(w: Watch, e: RoomEvent, todoDone: boolean): Watch {
   // A new task from you, a fresh session or a finished turn starts a clean slate.
   if (RESETS.has(e.kind)) return { ...freshWatch(e.at), askAt: w.askAt };
-  const seen: Watch = { ...w, lastAt: e.at };
+  // "Waiting for your input": the agent is idle, not quiet. Its running count is stale too
+  // (an interrupted tool never ends), so it starts over.
+  if (e.kind === 'idle_prompt') return { ...w, lastAt: e.at, running: 0, idle: true };
+  const seen: Watch = { ...w, lastAt: e.at, idle: false };
   const base = todoDone ? clearEdits(clearFails(seen)) : seen;
   switch (e.kind) {
     case 'tool_start': {
@@ -182,7 +191,7 @@ export interface StuckContext {
 export function stuckOf(w: Watch, ctx: StuckContext): Stuck | null {
   const { status, now } = ctx;
   if (status !== 'working' && status !== 'error') return null;
-  if (w.askAt !== null) return null;
+  if (w.askAt !== null || w.idle) return null;
   const fails = recent(w.failTimes, now);
   if (fails.length >= FAIL_REPEAT)
     return stuckText('same-error', fails.length, spanOf(fails), w.failLabel);

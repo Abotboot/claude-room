@@ -153,6 +153,36 @@ describe('nothing new while working', () => {
   });
 });
 
+describe('interrupted turn (Esc): waiting for your next task', () => {
+  const idle = (t: number) =>
+    ev(
+      {
+        ...hooks.prompt,
+        hook_event_name: 'Notification',
+        notification_type: 'idle_prompt',
+        message: 'Claude is waiting for your input',
+      },
+      t,
+    );
+
+  it('a prompt, then idle_prompt, then 15 quiet minutes is not stuck', () => {
+    const w = run([ev(hooks.prompt, 0), bash('sleep 99', MIN), idle(2 * MIN)]);
+    expect(stuckOf(w, at(2 * MIN + 15 * MIN))).toBeNull();
+  });
+
+  it('the reducer agrees: no stuck flag after a long idle wait', () => {
+    const s = [ev(hooks.prompt, 0), idle(MIN)].reduce(reduce, createRoom());
+    const later = tick(s, MIN + 15 * MIN);
+    expect(Object.values(later.agents)[0]?.stuck).toBeNull();
+  });
+
+  it('the next task starts the quiet clock again', () => {
+    const w = run([ev(hooks.prompt, 0), idle(MIN), ev(hooks.prompt, 5 * MIN)]);
+    expect(stuckOf(w, at(10 * MIN))).toBeNull();
+    expect(stuckOf(w, at(16 * MIN))?.reason).toBe('quiet');
+  });
+});
+
 describe('only while working', () => {
   it('an agent waiting for you, idle or done is never stuck', () => {
     const w = run([0, 1, 2].map((i) => bashFail('npm test', i * MIN)));
