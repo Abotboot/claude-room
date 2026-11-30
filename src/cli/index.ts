@@ -9,7 +9,8 @@ import {
   uninstall,
   type Flags,
 } from './commands';
-import { parseArgs } from './args';
+import { officePort, parseArgs } from './args';
+import { recordedPort } from './office-port';
 import { setGithub } from './github-cmd';
 import { setAutostart } from './autostart-cmd';
 import { loginItemOn, setStartAtLogin } from './login-item';
@@ -85,14 +86,14 @@ async function main(): Promise<void> {
       if (flags.startAtLogin) await setStartAtLogin({ ...flags, yes: true }, true);
       return;
     case 'status':
-      return printStatus(flags.port);
+      return printStatus(officePort(argv, process.env, recordedPort()));
     case 'stop':
-      if (!(await stop(flags.port))) process.exitCode = 1;
+      if (!(await stop(officePort(argv, process.env, recordedPort())))) process.exitCode = 1;
       return;
     case 'uninstall':
       return uninstall(flags);
     case 'doctor':
-      return doctor(flags);
+      return doctor({ ...flags, port: officePort(argv, process.env, recordedPort()) });
     case 'emit':
       await import(new URL('./emit.mjs', import.meta.url).href);
       return;
