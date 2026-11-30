@@ -27,6 +27,7 @@ import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
 import { createCostRecorder } from './cost-book-file';
 import { createInsightsHandler } from './insights-api';
+import { createLevelTracker, handleLevel } from './level-tracker';
 import { newToken } from './guards';
 import {
   isCrossSiteRead,
@@ -136,6 +137,8 @@ export interface RoomServerOptions {
   autostartOn?: () => boolean;
   /** Where estimated spend per project per day is saved for weekly insights; memory only when omitted. */
   costBookFile?: string | null;
+  /** Where the office level's counts are saved (levels.json); memory only when omitted. */
+  levelFile?: string | null;
 }
 
 /** Asks a status check; a missing one or one that throws counts as off. */
@@ -252,6 +255,14 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     store ? { store, book: costs.book, github: opts.github != null } : null,
     now,
   );
+
+  /** The office level: counted from the store, read-only for the page on this computer. */
+  const levels = createLevelTracker({
+    file: opts.levelFile ?? null,
+    store,
+    now,
+    github: opts.github != null,
+  });
 
   const github = createGithubFeed(opts.github ?? null, {
     cwds: () => agentCwds(state),
@@ -416,6 +427,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     // Labels are already redacted while being built; this is the last line of defense before broadcast.
     const event = redactEvent(parsed);
     persist(event);
+    levels.add(event);
     setState(reduceEvent(event, raw));
     workflows.add(event);
     // Typed in the terminal: the waiting message hook stops; a new one starts after this turn.
@@ -509,6 +521,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       }
     }
     if (viewer === 'local' && url === '/api/github') return handleGithub(req, res);
+    if (viewer === 'local' && url === '/api/level') return handleLevel(levels, res);
     if (viewer === 'local' && url === '/api/opt-ins') return handleOptIns(res);
     if (viewer === 'local' && url === '/api/approvals')
       return handleApprovalsList(approve, req, res);
@@ -550,6 +563,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     setState(tick(state, now()));
     workflows.tick();
     costs.tick();
+    levels.tick();
   }, opts.tickMs ?? 1_000);
   timer.unref();
 
@@ -568,6 +582,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         clearInterval(timer);
         tailer?.close();
         costs.flush();
+        levels.flush();
         broker.closeAll();
         messages?.inbox.closeAll();
         github.close();

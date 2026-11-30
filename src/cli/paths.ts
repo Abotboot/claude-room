@@ -11,6 +11,8 @@ export const messageLogPath = () => join(roomDir(), 'messages.log');
 export const auditLogPath = () => join(roomDir(), 'approvals.log');
 /** Estimated spend per project per day, for weekly insights. */
 export const costBookPath = () => join(roomDir(), 'costs.json');
+/** The office level's counts (hours, tasks, sessions, streak, pull requests merged). */
+export const levelPath = () => join(roomDir(), 'levels.json');
 /** Opt-in GitHub in the office: on or off, set only by `install --github`. */
 export const githubSettingPath = () => join(roomDir(), 'github.json');
 /** Per-launch secret shared with the permission hook (approve from the screen). */
