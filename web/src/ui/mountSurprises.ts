@@ -14,17 +14,17 @@ import type { FxDirector } from '../scene/FxDirector';
 import { freshEffects } from '../scene/fx';
 import { RACK_FOOTPRINT } from '../scene/github-spots';
 import type { Point } from '../scene/layout';
-import { dayKey } from '../scene/rare';
 import {
   SURPRISES,
   fired,
-  fridayAfternoon,
   fridayPizzaDue,
   isPrMerge,
   longRunsDone,
   mayFire,
   morningIn,
+  pizzaStep,
   turnedRed,
+  type HoursMemo,
   type Surprise,
   type SurpriseClock,
 } from '../scene/surprises';
@@ -152,7 +152,7 @@ function watchers(deps: SurpriseDeps, attempt: Attempt, enabled: () => boolean) 
   let github: GithubView | null = null;
   let boards: readonly WorkflowBoard[] = [];
   const morning = morningWatch(deps, attempt, enabled);
-  const pizza = pizzaWatch(deps, attempt, act.pizza, () => agents);
+  const pizza = pizzaWatch(deps, attempt, act.pizza, () => agents, enabled);
   window.setInterval(pizza, PIZZA_CHECK_MS);
   return {
     state(s: RoomState) {
@@ -201,22 +201,36 @@ function pizzaWatch(
   attempt: Attempt,
   deliver: (calm: boolean) => boolean,
   agents: () => readonly Agent[],
+  enabled: () => boolean,
 ) {
-  let hours: { value: number; at: number } | null = null;
+  let memo: HoursMemo | null = null;
+  const check = (value: number | null) => {
+    if (fridayPizzaDue(Date.now(), value, deps.fx.lastPizzaDay)) attempt('pizza', deliver);
+  };
   return () => {
-    const now = Date.now();
     const ask = deps.weekHours;
-    if (!ask || !fridayAfternoon(now) || deps.fx.lastPizzaDay === dayKey(now)) return;
-    if (!agents().some((a) => a.status === 'working')) return;
-    const known = hours && now - hours.at < HOURS_TTL_MS ? Promise.resolve(hours.value) : ask();
-    known
+    if (!ask) return;
+    const now = Date.now();
+    const step = pizzaStep({
+      enabled: enabled(),
+      live: deps.live(),
+      now,
+      lastPizzaDay: deps.fx.lastPizzaDay,
+      working: agents().some((a) => a.status === 'working'),
+      memo,
+      ttlMs: HOURS_TTL_MS,
+    });
+    if (step === 'memo') check(memo?.value ?? null);
+    if (step !== 'ask') return;
+    ask()
       .then((value) => {
-        hours = { value, at: now };
-        if (fridayPizzaDue(Date.now(), value, deps.fx.lastPizzaDay)) attempt('pizza', deliver);
+        memo = { value, at: now };
+        check(value);
       })
       .catch(() => {
-        // No history (turned off, or the office is restarting): no pizza this time.
-        hours = null;
+        // No history (turned off, or the office is restarting): no pizza, and not asked again
+        // until the wait is over.
+        memo = { value: null, at: now };
       });
   };
 }

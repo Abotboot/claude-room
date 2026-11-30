@@ -16,6 +16,7 @@ import {
   longRunsDone,
   mayFire,
   morningIn,
+  pizzaStep,
   turnedRed,
 } from '../web/src/scene/surprises';
 import { paletteCommands, type PaletteInput } from '../web/src/ui/palette-commands';
@@ -153,6 +154,34 @@ describe('trophy trigger (long helper run done)', () => {
     // Already done before: it was celebrated then.
     const done = board({ endedAt: LONG_RUN_MS });
     expect(longRunsDone([done], [done])).toEqual([]);
+  });
+});
+
+describe('Friday pizza check', () => {
+  const base = {
+    enabled: true,
+    live: true,
+    now: at(27, 14),
+    lastPizzaDay: null,
+    working: true,
+    memo: null,
+    ttlMs: 30 * 60_000,
+  };
+
+  it('asks the office only on a live Friday afternoon with the switch on', () => {
+    expect(pizzaStep(base)).toBe('ask');
+    expect(pizzaStep({ ...base, enabled: false })).toBe('skip');
+    expect(pizzaStep({ ...base, live: false })).toBe('skip');
+    expect(pizzaStep({ ...base, working: false })).toBe('skip');
+    expect(pizzaStep({ ...base, now: at(26, 14) })).toBe('skip');
+    expect(pizzaStep({ ...base, lastPizzaDay: dayKey(at(27, 14)) })).toBe('skip');
+  });
+
+  it('reuses a recent answer, and a recent failure, instead of asking again', () => {
+    const memo = { value: null, at: at(27, 13, 50) };
+    expect(pizzaStep({ ...base, memo })).toBe('memo');
+    expect(pizzaStep({ ...base, memo: { value: 30, at: at(27, 13, 50) } })).toBe('memo');
+    expect(pizzaStep({ ...base, memo: { value: null, at: at(27, 13, 20) } })).toBe('ask');
   });
 });
 

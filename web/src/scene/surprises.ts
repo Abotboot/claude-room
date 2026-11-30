@@ -120,3 +120,31 @@ export function fridayPizzaDue(
   if (!fridayAfternoon(now) || lastPizzaDay === dayKey(now)) return false;
   return activeHours !== null && activeHours >= BUSY_WEEK_HOURS;
 }
+
+/** The week's hours as last asked: `value` is null when asking failed (it is not asked again soon). */
+export interface HoursMemo {
+  readonly value: number | null;
+  readonly at: number;
+}
+
+/** What the pizza check does now: nothing, use the remembered hours, or ask the office. */
+export type PizzaStep = 'skip' | 'memo' | 'ask';
+
+/**
+ * The pizza check, before any request: nothing while surprises are off or not live (focus,
+ * replay), outside Friday afternoon, after today's pizza, or while nobody works. A recent
+ * answer (or a recent failure) is reused for `ttlMs`, so the office is not asked again soon.
+ */
+export function pizzaStep(c: {
+  readonly enabled: boolean;
+  readonly live: boolean;
+  readonly now: number;
+  readonly lastPizzaDay: string | null;
+  readonly working: boolean;
+  readonly memo: HoursMemo | null;
+  readonly ttlMs: number;
+}): PizzaStep {
+  if (!c.enabled || !c.live || !c.working) return 'skip';
+  if (!fridayAfternoon(c.now) || c.lastPizzaDay === dayKey(c.now)) return 'skip';
+  return c.memo && c.now - c.memo.at < c.ttlMs ? 'memo' : 'ask';
+}
