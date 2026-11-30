@@ -1,3 +1,4 @@
+import { firstVisitCards } from './card-gate';
 import {
   WELCOME_STEPS,
   WELCOMED_KEY,
@@ -62,6 +63,8 @@ export function showWelcome(
   steps: readonly WelcomeStep[] = WELCOME_STEPS,
 ): void {
   let index = 0;
+  // The away card waits until the welcome is closed or finished.
+  const release = firstVisitCards.hold();
   const card = el('section', 'welcome');
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-labelledby', 'welcome-title');
@@ -112,6 +115,7 @@ export function showWelcome(
   function close(): void {
     glow(false);
     remember();
+    release();
     window.removeEventListener('keydown', onKey, true);
     host.classList.remove('welcome-open');
     card.remove();

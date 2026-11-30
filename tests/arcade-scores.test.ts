@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { controlFor, pressesButton, timeLeft } from '../web/src/games/arcade/game';
-import { bannerText, isNewWait, waitingAgent } from '../web/src/games/arcade/needs-you';
+import {
+  bannerText,
+  isNewWait,
+  newWaits,
+  newestWaiting,
+  waitingAgent,
+  waitingAgents,
+} from '../web/src/games/arcade/needs-you';
 import { boardNumber, textCells, textWidth } from '../web/src/games/arcade/pixel-font';
 import {
   addScore,
@@ -107,13 +114,34 @@ describe('pausing when an agent needs you', () => {
       deskCount: 6,
     };
     const w = waitingAgent(state);
-    expect(w).toEqual({ id: 'b', name: 'Agent b', key: 'b:50' });
+    expect(w).toEqual({ id: 'b', name: 'Agent b', key: 'b:50', since: 50 });
     expect(waitingAgent(null)).toBeNull();
     expect(waitingAgent({ ...state, bossQueue: [] })).toBeNull();
     expect(isNewWait(w, new Set())).toBe(true);
     expect(isNewWait(w, new Set(['b:50']))).toBe(false);
     expect(isNewWait(null, new Set())).toBe(false);
     if (w) expect(bannerText(w)).toBe('Agent b needs you.');
+  });
+
+  it('sees a second question while one agent is already waiting', () => {
+    const one: RoomState = {
+      agents: { docs: agent('docs', 100), api: agent('api', null) },
+      bossQueue: ['docs', 'api'],
+      deskCount: 6,
+    };
+    const seen = new Set(waitingAgents(one).map((w) => w.key));
+    expect(newWaits(waitingAgents(one), seen)).toEqual([]);
+    const two: RoomState = { ...one, agents: { ...one.agents, api: agent('api', 200) } };
+    const all = waitingAgents(two);
+    expect(all.map((w) => w.id)).toEqual(['docs', 'api']);
+    expect(newWaits(all, seen).map((w) => w.key)).toEqual(['api:200']);
+    const newest = newestWaiting(all);
+    expect(newest?.id).toBe('api');
+    if (newest) {
+      expect(bannerText(newest, all.length - 1)).toBe('Agent api needs you. +1 more');
+      expect(bannerText(newest, 0)).toBe('Agent api needs you.');
+    }
+    expect(newestWaiting([])).toBeNull();
   });
 });
 

@@ -18,6 +18,19 @@ export function parsePort(argv: readonly string[], env: NodeJS.ProcessEnv): numb
   return port;
 }
 
+/**
+ * The office `status`, `stop` and `doctor` look at: --port wins, then the port the office for
+ * this home recorded (see office-port.ts), then CLAUDE_ROOM_PORT, then the default.
+ */
+export function officePort(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  recorded: number | null,
+): number {
+  if (argv.includes('--port') || recorded === null) return parsePort(argv, env);
+  return recorded;
+}
+
 /** A --flag / --no-flag pair: true, false, or null when neither is given. */
 const toggle = (argv: readonly string[], on: string): boolean | null =>
   argv.includes(`--no-${on}`) ? false : argv.includes(`--${on}`) ? true : null;

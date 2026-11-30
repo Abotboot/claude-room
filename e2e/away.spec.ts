@@ -120,3 +120,29 @@ test('privacy mode shows counts only', async ({ page, request }) => {
     await leave();
   }
 });
+
+test.describe('on a first visit', () => {
+  // A brand-new browser: the welcome tour was never finished.
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('the away card waits until the welcome tour is closed', async ({ page, request }) => {
+    const session = `e2e-away-welcome-${Date.now()}`;
+    const leave = await work(request, session);
+    try {
+      await openAfter(page, BREAK_MS);
+      const welcome = page.locator('.welcome');
+      await expect(welcome).toBeVisible();
+      await expect(page.locator('#status')).toHaveText('live');
+      // Well past the moment the card would show (start-up settle time) on its own.
+      await page.waitForTimeout(3_000);
+      await expect(card(page)).toBeHidden();
+
+      await welcome.getByRole('button', { name: 'Skip' }).click();
+      await expect(welcome).toHaveCount(0);
+      await expect(card(page)).toBeVisible();
+      await expect(card(page)).toContainText('e2e-away finished at');
+    } finally {
+      await leave();
+    }
+  });
+});

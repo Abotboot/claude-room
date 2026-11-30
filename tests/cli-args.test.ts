@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { officeFlags, parseArgs, parsePort } from '../src/cli/args';
+import { officeFlags, officePort, parseArgs, parsePort } from '../src/cli/args';
 import { DEFAULT_PORT } from '../src/server/server';
 
 describe('parsePort', () => {
@@ -27,6 +27,20 @@ describe('parsePort', () => {
     expect(() => parsePort(['--port', 'x'], {})).toThrow('--port must be 1-65535');
     expect(() => parsePort(['--port'], {})).toThrow('--port must be 1-65535');
     expect(() => parsePort(['--port', '47.5'], {})).toThrow('--port must be 1-65535');
+  });
+});
+
+describe('officePort (status, stop, doctor)', () => {
+  it('prefers --port, then the port this home recorded, then CLAUDE_ROOM_PORT, then the default', () => {
+    const env = { CLAUDE_ROOM_PORT: '4800' };
+    expect(officePort(['status', '--port', '4801'], env, 4807)).toBe(4801);
+    expect(officePort(['status'], env, 4807)).toBe(4807);
+    expect(officePort(['status'], env, null)).toBe(4800);
+    expect(officePort(['status'], {}, null)).toBe(DEFAULT_PORT);
+  });
+
+  it('still throws on a bad --port', () => {
+    expect(() => officePort(['--port', 'x'], {}, 4807)).toThrow('--port must be 1-65535');
   });
 });
 

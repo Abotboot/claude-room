@@ -161,3 +161,43 @@ test('the arcade pauses and says so when an agent needs you', async ({ page, req
   await expect(page.locator('#settings-games')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#arcade')).toHaveCount(0);
 });
+
+test('a second question pauses again and names the newest agent', async ({ page, request }) => {
+  await setGames(request, true);
+  const stamp = Date.now();
+  const agentHook = (name: string) => (body: Record<string, unknown>) =>
+    request.post('/event', {
+      data: { session_id: `e2e-${name}-${stamp}`, cwd: `/work/${name}`, ...body },
+    });
+  const first = agentHook('e2e-docs-wait');
+  const second = agentHook('e2e-api-ask');
+  const ask = {
+    hook_event_name: 'PermissionRequest',
+    tool_name: 'Bash',
+    tool_input: { command: 'ls' },
+  };
+  await first({ hook_event_name: 'SessionStart' });
+  await second({ hook_event_name: 'SessionStart' });
+  await first(ask);
+  try {
+    await page.goto('/?test&focus');
+    await expect(page.locator('#status')).toHaveText('live');
+    await expect(page.locator('#settings-games-status')).toContainText('On.');
+    await palette(page, 'play arcade');
+    const arcade = page.getByRole('dialog', { name: 'Arcade' });
+    const banner = arcade.locator('.arcade-banner');
+    await expect(banner).toContainText('e2e-docs-wait needs you.');
+    await arcade.getByRole('button', { name: 'Play Deploy Dash' }).click();
+    const paused = arcade.getByRole('group', { name: 'Paused' });
+    await expect(arcade.locator('canvas')).toBeVisible();
+    await expect(paused).toBeHidden();
+
+    await second(ask);
+    await expect(paused).toBeVisible();
+    await expect(banner).toContainText('e2e-api-ask needs you. +1 more');
+    await expect(banner.getByRole('button', { name: 'Go to e2e-api-ask' })).toBeVisible();
+  } finally {
+    await first({ hook_event_name: 'SessionEnd' });
+    await second({ hook_event_name: 'SessionEnd' });
+  }
+});
