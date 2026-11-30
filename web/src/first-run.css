@@ -191,7 +191,7 @@
 .optin-cmd {
   display: block;
   margin-top: 4px;
-  padding: 3px 6px;
+  padding: 8px 12px;
   font: 11px var(--mono);
   background: var(--card-sunk);
   color: var(--card-ink);

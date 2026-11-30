@@ -129,7 +129,7 @@ a.item-link {
 }
 .item-select {
   font: 12px var(--mono);
-  padding: 3px 4px;
+  padding: 4px 8px;
   color: var(--card-ink);
   background: var(--field);
   border: 2px solid var(--field-line);
