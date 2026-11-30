@@ -15,6 +15,18 @@ test('Settings sits at the top of the sidebar, not in the bottom bar', async ({ 
   expect(box?.y ?? Infinity).toBeLessThan(100);
 });
 
+test('in a narrow window, where the sidebar drops below, Settings stays at the top', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 860, height: 700 });
+  const gear = page.locator('#settings-toggle');
+  await expect(gear).toBeInViewport();
+  expect((await gear.boundingBox())?.y ?? Infinity).toBeLessThan(60);
+
+  await gear.click();
+  await expect(page.locator('#settings')).toBeVisible();
+});
+
 test('the section tabs stay in sight and a jump lands below them', async ({ page }) => {
   await page.locator('#settings-toggle').click();
   const panel = page.locator('#settings');

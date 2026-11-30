@@ -133,6 +133,19 @@
 body.phone .brand .gear {
   display: none;
 }
+/* Narrow windows stack the sidebar under the office: keep Settings in sight at the top. */
+@media (max-width: 900px) {
+  .brand .gear {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 6;
+    background: var(--bg);
+  }
+  .toasts {
+    top: 60px;
+  }
+}
 
 /* Settings: jump to a section. The tabs stay pinned while the panel scrolls. */
 .settings-nav {
