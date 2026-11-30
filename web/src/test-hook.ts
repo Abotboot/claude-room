@@ -41,6 +41,7 @@ export function exposeTestHook(p: TestHookParts): void {
     layers: () => [...p.layers()],
     visitors: () => p.visitors.present(),
     item: () => p.items()?.items.openId ?? null,
+    spots: () => (p.items()?.items.list ?? []).map((s) => s.id),
     selected: () => p.selection.id,
     wall: () => p.whiteboard.owner,
     mood: () => ({ mood: p.mood.mood, matrix: p.mood.matrix }),

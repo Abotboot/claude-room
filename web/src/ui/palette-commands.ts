@@ -10,6 +10,7 @@ export type PaletteAction =
   | { readonly kind: 'lighting'; readonly value: string }
   | { readonly kind: 'page-theme'; readonly value: string }
   | { readonly kind: 'mood'; readonly value: string }
+  | { readonly kind: 'world'; readonly value: string }
   | { readonly kind: 'privacy' }
   | { readonly kind: 'settings' }
   | { readonly kind: 'replay' }
@@ -48,6 +49,8 @@ export interface PaletteInput {
   readonly lighting: readonly PaletteChoice[];
   readonly pageThemes: readonly PaletteChoice[];
   readonly moods: readonly PaletteChoice[];
+  /** Office worlds (none on phones). */
+  readonly worlds: readonly PaletteChoice[];
   /** null when privacy can't be switched here (phones keep it on). */
   readonly privacy: boolean | null;
   /** null when there is no replay here (phones). */
@@ -160,6 +163,11 @@ export function paletteCommands(input: PaletteInput): PaletteCommand[] {
     ...choices('mood', 'Office colours', input.moods, (value) => ({ kind: 'mood', value }), [
       'mood',
       'colors',
+    ]),
+    ...choices('world', 'Office world', input.worlds, (value) => ({ kind: 'world', value }), [
+      'world',
+      'room',
+      'theme',
     ]),
     cmd('help', 'Show keyboard shortcuts', 'Help', { kind: 'help' }, '?', ['keys', 'help']),
   ];

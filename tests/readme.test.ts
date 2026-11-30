@@ -93,7 +93,8 @@ describe('README', () => {
   });
 
   it('states the boss-desk wait times the characters use', () => {
-    const character = readFileSync(join(ROOT, 'web/src/scene/Character.ts'), 'utf8');
+    // The wait times live with the other still-pose rules in character-parts.ts.
+    const character = readFileSync(join(ROOT, 'web/src/scene/character-parts.ts'), 'utf8');
     const ms = (name: string): number =>
       Number(new RegExp(`const ${name} = ([\\d_]+);`).exec(character)![1]!.replace(/_/g, ''));
     const tapSeconds = ms('ASK_TAP_MS') / 1000;

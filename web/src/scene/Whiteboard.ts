@@ -23,6 +23,15 @@ const FLASH_MS = 700;
 const label = (text: string, size: number): Text =>
   new Text({ text, resolution: 4, style: { fontFamily: FONT, fontSize: size, fill: C.inkSoft } });
 
+/** The board's own colours: Classic's cream board, or a world's (dark glass, a chalkboard…). */
+export interface BoardLook {
+  readonly surface: number;
+  readonly lines: number;
+  readonly text: number;
+}
+
+export const CLASSIC_BOARD: BoardLook = { surface: C.board, lines: C.boardLine, text: C.inkSoft };
+
 /**
  * Small kanban drawn over the painted whiteboard: one sticky note per todo, in
  * To do / Doing / Done columns. Hidden while nobody has a todo list.
@@ -31,6 +40,8 @@ export class Whiteboard extends Container {
   private readonly surface = new Graphics();
   private readonly cards = new Graphics();
   private readonly overflow: Record<Column, Text>;
+  private readonly titles: Text[] = [];
+  private look: BoardLook = CLASSIC_BOARD;
   private ownerId: string | null = null;
   private todos: readonly Todo[] = [];
   private notes: BoardNote[] = [];
@@ -59,6 +70,7 @@ export class Whiteboard extends Container {
       const title = label(COLUMN_TITLE[col], 7);
       title.anchor.set(0.5, 0);
       title.position.set(columnX(i) + COLUMN_W / 2, headerY);
+      this.titles.push(title);
       this.addChild(title);
     });
     const more = (i: number) => {
@@ -69,6 +81,13 @@ export class Whiteboard extends Container {
       return text;
     };
     this.overflow = { todo: more(0), doing: more(1), done: more(2) };
+  }
+
+  /** Repaint the board in a world's colours (the notes keep their To do / Doing / Done colours). */
+  setLook(look: BoardLook): void {
+    this.look = look;
+    this.drawSurface();
+    for (const t of [...this.titles, ...Object.values(this.overflow)]) t.style.fill = look.text;
   }
 
   /** Whose list is up on the wall, or null when the board is hidden. */
@@ -127,13 +146,13 @@ export class Whiteboard extends Container {
   }
 
   private drawSurface(): void {
-    const g = this.surface;
-    g.rect(BOARD.x, BOARD.y, BOARD.w, BOARD.h).fill(C.board);
+    const g = this.surface.clear();
+    g.rect(BOARD.x, BOARD.y, BOARD.w, BOARD.h).fill(this.look.surface);
     for (let i = 1; i < COLUMNS.length; i++) {
       const x = columnX(i) - 1;
       for (let y = BOARD.y + 3; y < BOARD.y + BOARD.h - 3; y += 4) g.rect(x, y, 1, 2);
     }
-    g.fill(C.boardLine);
-    g.rect(BOARD.x + 3, headerY + 9, BOARD.w - 6, 1).fill(C.boardLine);
+    g.fill(this.look.lines);
+    g.rect(BOARD.x + 3, headerY + 9, BOARD.w - 6, 1).fill(this.look.lines);
   }
 }

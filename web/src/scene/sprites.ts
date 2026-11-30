@@ -54,6 +54,19 @@ export type CourierFrames = Readonly<Record<CourierAnim, readonly Texture[]>>;
 export type Frames = Readonly<Record<AnimName, readonly Texture[]>>;
 export type { HatName };
 
+/** The frames one person is drawn with: body, and the shirt mask (none for helpers). */
+export interface Skin {
+  readonly frames: Frames;
+  readonly mask: Frames | null;
+}
+
+/** Where a drawn world's people come from (see worlds/people-sheets.ts); null: the painted ones. */
+export interface PeopleSource {
+  skinFor(agentId: string, helper: boolean): Skin | null;
+  /** Everyone not in `live` has left the room: their drawn frames may be freed. */
+  keep(live: ReadonlySet<string>): void;
+}
+
 export interface SpriteSet {
   readonly agent: Frames;
   readonly agentMask: Frames;
@@ -91,7 +104,8 @@ function sliceRows<K extends string>(
   ) as Record<K, Texture[]>;
 }
 
-const slice = (source: TextureSource, w: number, h: number): Frames =>
+/** A sheet of the standard character layout (ANIMS rows), cut into frames. */
+export const slice = (source: TextureSource, w: number, h: number): Frames =>
   sliceRows<AnimName>(source, ANIMS, w, h);
 
 async function load(path: string): Promise<Texture> {

@@ -3,7 +3,8 @@ import { renameAgent, type Look } from '../../../src/shared/config';
 import { contextLabel, contextLeft } from '../../../src/shared/models';
 import type { Agent } from '../../../src/shared/state';
 import { Bubble, type BubbleStyle } from './Bubble';
-import { ENERGY_BAR, barFill, energyColor, tiredAnim } from './energy';
+import { drawEnergyBar, stillAnim, tagText, walkAnim } from './character-parts';
+import { ENERGY_BAR } from './energy';
 import { LAYOUT, type Point } from './layout';
 import { C } from './palette';
 import { ANIMS, type AnimName, type Frames, type SpriteSet } from './sprites';
@@ -14,33 +15,11 @@ import { drawMood } from './moodIcon';
 
 const SCALE = 2;
 const SPEED_PX_PER_SEC = 150;
-const ASK_TAP_MS = 30_000;
-const ASK_SLEEP_MS = 120_000;
-const REST_SLEEP_MS = 45_000;
 const CELEBRATE_MS = 1_800;
 /** Gap between the top of the head and the energy bar, and the room the bar takes. */
 const BAR_GAP = 4;
 const BAR_SPACE = ENERGY_BAR.h + ENERGY_BAR.pad * 2 + BAR_GAP;
 const GHOST_ALPHA = 0.45;
-/** An idle teammate looks around on the sofa for a moment before dozing off. */
-const NAP_DOZE_MS = 6_000;
-
-const STILL_ANIM: Record<Pose, AnimName> = {
-  'sit-type': 'sit_typing',
-  'sit-think': 'sit_typing',
-  'sit-idle': 'sit_typing',
-  read: 'reading',
-  terminal: 'at_terminal',
-  browse: 'look_window',
-  plan: 'look_window',
-  ask: 'asking',
-  rest: 'idle',
-  nap: 'sleeping',
-  coffee: 'coffee',
-  error: 'error',
-  leave: 'idle',
-  handoff: 'idle',
-};
 
 /** One agent: sprite-sheet body + project-colored shirt (+ optional hat), walking a path. */
 export class Character extends Container {
@@ -74,16 +53,7 @@ export class Character extends Container {
   /** The hover bubble shows a thought: the context label would sit under it, so it hides. */
   private showingThought = false;
   /** "stuck?" over the head while the stuck detector flags this agent. */
-  private readonly stuckTag = new Text({
-    text: 'stuck?',
-    resolution: 3,
-    style: {
-      fontFamily: "'Pixelify Sans', monospace",
-      fontSize: 11,
-      fill: 0xf2b84b,
-      stroke: { color: C.ink, width: 3 },
-    },
-  });
+  private readonly stuckTag = tagText('stuck?', 0xf2b84b);
   /** Pixel ring at the feet of the selected character. */
   private readonly ring = new Graphics()
     .rect(-14, -3, 28, 2)
@@ -91,8 +61,10 @@ export class Character extends Container {
     .rect(-18, -1, 4, 4)
     .rect(14, -1, 4, 4)
     .fill(C.ask);
-  private readonly frames: Frames;
-  private readonly maskFrames: Frames | null;
+  private frames: Frames;
+  private maskFrames: Frames | null;
+  /** A helper (subagent): the smaller sheet, a painted shirt and no hat. */
+  readonly helper: boolean;
   private readonly sprites: SpriteSet;
   private hatFrames: Frames | null = null;
   private look: Look;
@@ -116,6 +88,7 @@ export class Character extends Container {
     this.agentId = agent.id;
     this.point = spawn;
     const junior = agent.parentId !== null;
+    this.helper = junior;
     this.frames = junior ? sprites.junior : sprites.agent;
     this.maskFrames = junior ? null : sprites.agentMask;
     for (const s of [this.body, this.shirt, this.hat]) {
@@ -124,28 +97,10 @@ export class Character extends Container {
       s.roundPixels = true;
     }
     this.shirt.visible = !junior;
-    this.nameTag = new Text({
-      text: pixelText(this.shownName),
-      resolution: 3,
-      style: {
-        fontFamily: "'Pixelify Sans', monospace",
-        fontSize: 11,
-        fill: C.cream,
-        stroke: { color: C.ink, width: 3 },
-      },
-    });
+    this.nameTag = tagText(pixelText(this.shownName));
     this.nameTag.anchor.set(0.5, 0);
     this.nameTag.position.set(0, 2);
-    this.energyTip = new Text({
-      text: '',
-      resolution: 3,
-      style: {
-        fontFamily: "'Pixelify Sans', monospace",
-        fontSize: 11,
-        fill: C.cream,
-        stroke: { color: C.ink, width: 3 },
-      },
-    });
+    this.energyTip = tagText('');
     this.energyTip.anchor.set(0.5, 1);
     this.energyTip.visible = false;
     this.ring.visible = false;
@@ -179,6 +134,19 @@ export class Character extends Container {
   private get shownName(): string {
     const { name, project, parentId } = this.agent;
     return parentId === null ? renameAgent(name, project, this.look.name) : name;
+  }
+
+  /**
+   * Draw with other frames of the same layout (a drawn world's people, or the painted ones
+   * again). A helper keeps the helper sheet's size.
+   */
+  setSkin(frames: Frames, mask: Frames | null): void {
+    if (frames === this.frames && mask === this.maskFrames) return;
+    this.frames = frames;
+    this.maskFrames = this.helper ? null : mask;
+    this.hatFrames = this.look.hat && this.maskFrames ? this.sprites.hats[this.look.hat] : null;
+    this.hat.visible = this.hatFrames !== null;
+    this.applyFrame();
   }
 
   /** Shirt color, hat and display name from the character editor (applied live). */
@@ -346,24 +314,15 @@ export class Character extends Container {
   private chooseAnim(): AnimName {
     if (this.holding && this.holdAnim) return this.holdAnim.name;
     const next = this.path[0];
-    if (next) {
-      const dx = next.x - this.x;
-      const dy = next.y - this.y;
-      const kind = this.carrying ? 'carry' : 'walk';
-      if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? `${kind}_right` : `${kind}_left`;
-      return dy > 0 ? `${kind}_down` : `${kind}_up`;
-    }
-    const tired = tiredAnim(this.energyLeft, this.pose, this.seated, this.t);
-    if (tired) return tired;
-    if (this.pose === 'ask') {
-      const waited = Date.now() - (this.agent.waitingSince ?? Date.now());
-      return waited > ASK_SLEEP_MS ? 'sleeping' : waited > ASK_TAP_MS ? 'foot_tap' : 'asking';
-    }
-    if (this.pose === 'rest' && Date.now() - this.agent.updatedAt > REST_SLEEP_MS)
-      return 'sleeping';
-    if (this.pose === 'nap' && Date.now() - this.agent.updatedAt < NAP_DOZE_MS) return 'idle';
-    if (this.pose === 'leave') return 'walk_up';
-    return STILL_ANIM[this.pose];
+    if (next) return walkAnim(next.x - this.x, next.y - this.y, this.carrying);
+    return stillAnim({
+      agent: this.agent,
+      pose: this.pose,
+      seated: this.seated,
+      energyLeft: this.energyLeft,
+      t: this.t,
+      now: Date.now(),
+    });
   }
 
   private setAnim(name: AnimName): void {
@@ -417,14 +376,7 @@ export class Character extends Container {
     if (tip && this.energyTip.text !== tip) this.energyTip.text = tip;
     this.energyTip.visible =
       this.hovering && this.showEnergy && tip !== null && !this.showingThought;
-    const g = this.energy.clear();
-    g.visible = this.showEnergy && left !== null;
-    if (!g.visible || left === null) return;
-    const { w, h, pad, frame } = ENERGY_BAR;
-    // Origin is the bottom-center of the frame.
-    g.rect(-w / 2 - pad, -h - pad * 2, w + pad * 2, h + pad * 2).fill(frame);
-    const fill = barFill(left);
-    if (fill > 0) g.rect(-w / 2, -h - pad, fill, h).fill(energyColor(left));
+    drawEnergyBar(this.energy, left, this.showEnergy);
   }
 
   private move(dtMs: number): void {

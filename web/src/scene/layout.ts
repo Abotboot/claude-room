@@ -57,6 +57,26 @@ const CHAIR_X = [
   [350, 582, 802],
 ];
 
+/**
+ * Furniture footprints on the floor plan (nobody walks through them). Named so a drawn world
+ * can put its furniture exactly where the painted office has it.
+ */
+export const FIXTURES = {
+  wall: r(0, 0, 1080, 150),
+  bookshelf: r(104, 0, 124, 165),
+  /** Boss desk and chair. */
+  bossDesk: r(418, 118, 244, 166),
+  globe: r(754, 134, 52, 60),
+  coffeeNook: r(894, 94, 88, 74),
+  serverRack: r(988, 0, 80, 178),
+  terminalDesk: r(984, 192, 84, 90),
+  /** Left upper, right, left lower. */
+  plants: [r(20, 338, 52, 80), r(994, 472, 54, 80), r(16, 648, 56, 80)],
+  lamps: [r(30, 512, 48, 100), r(930, 396, 44, 98)],
+  sofa: r(844, 684, 218, 70),
+  sideTable: r(802, 708, 46, 64),
+} as const;
+
 const desks: Desk[] = ROWS.flatMap((row) =>
   COLS.map((col) => ({
     chair: p(CHAIR_X[row]?.[col] ?? 350, 418 + row * 192),
@@ -102,24 +122,21 @@ export const LAYOUT: Layout = {
     p(900, 330),
   ],
   blocked: [
-    r(0, 0, 1080, 150), // wall
+    FIXTURES.wall,
     r(0, 0, 14, 810),
     r(1068, 0, 12, 810),
     r(0, 800, 1080, 10),
-    r(104, 0, 124, 165), // bookshelf
-    r(418, 118, 244, 166), // boss desk + chair
-    r(754, 134, 52, 60), // globe
-    r(894, 94, 88, 74), // coffee nook
-    r(988, 0, 80, 178), // server rack
-    r(984, 192, 84, 90), // terminal desk
+    FIXTURES.bookshelf,
+    FIXTURES.bossDesk,
+    FIXTURES.globe,
+    FIXTURES.coffeeNook,
+    FIXTURES.serverRack,
+    FIXTURES.terminalDesk,
     ...ROWS.flatMap((row) => COLS.map((col) => r(232 + col * 220, 425 + row * 192, 176, 84))),
-    r(20, 338, 52, 80), // plants
-    r(994, 472, 54, 80),
-    r(16, 648, 56, 80),
-    r(30, 512, 48, 100), // lamps
-    r(930, 396, 44, 98),
-    r(844, 684, 218, 70), // sofa
-    r(802, 708, 46, 64), // side table
+    ...FIXTURES.plants,
+    ...FIXTURES.lamps,
+    FIXTURES.sofa,
+    FIXTURES.sideTable,
     RACK_FOOTPRINT, // GitHub rack
   ],
   walkableExtra: [r(26, 128, 60, 30)], // door mat

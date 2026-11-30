@@ -5,6 +5,7 @@ import { findPath } from './pathfinding';
 import { VISITOR_ANIMS, type VisitorAnim, type VisitorFrames } from './sprites';
 import { isScheduled, visitorPresent, type VisitorKind } from './visitor-schedule';
 import { DESTROY_DEEP } from './dispose';
+import { WINDOW_PANES } from './weather';
 
 const SCALE = 2;
 const SPEED = 95; // px per second, about as quick as the agents
@@ -33,10 +34,7 @@ const KINDS: readonly VisitorKind[] = ['cat', 'pigeon', 'cleaner', 'mail', 'plum
 const INDOOR = new Set<VisitorKind>(['cat', 'mail', 'plumber', 'client']);
 const CHECK_MS = 5_000;
 /** The two window panes; outside visitors are clipped to them (the frame stays in front). */
-const PANES = [
-  { x: 670, y: 18, w: 102, h: 88 },
-  { x: 784, y: 18, w: 98, h: 88 },
-] as const;
+const PANES = WINDOW_PANES;
 
 type Phase = 'in' | 'stay' | 'out';
 
@@ -130,6 +128,8 @@ export class Visitors {
   readonly outside = new Container();
   private readonly here = new Map<VisitorKind, Visitor>();
   private enabled = true;
+  /** The pigeon and window cleaner come only while the window shows the Classic city. */
+  private outdoor = true;
   private theme: Theme = 'evening';
   private sinceCheck = Number.POSITIVE_INFINITY;
   /** Called visitors (plumber, client) and until when they stay. */
@@ -157,6 +157,13 @@ export class Visitors {
   /** Focus mode sends visitors away and keeps them out. */
   setEnabled(on: boolean): void {
     this.enabled = on;
+    this.sinceCheck = Number.POSITIVE_INFINITY;
+  }
+
+  /** A drawn world with its own view keeps the pigeon and window cleaner away (hidden at once). */
+  setOutdoor(on: boolean): void {
+    this.outdoor = on;
+    this.outside.visible = on;
     this.sinceCheck = Number.POSITIVE_INFINITY;
   }
 
@@ -190,6 +197,7 @@ export class Visitors {
 
   private wanted(kind: VisitorKind, now: number): boolean {
     if (!this.enabled) return false;
+    if (!this.outdoor && !INDOOR.has(kind)) return false;
     if (this.always || this.holds.has(kind)) return true;
     if ((this.calls.get(kind) ?? 0) > now) return true;
     return isScheduled(kind) && visitorPresent(kind, now, this.theme);
