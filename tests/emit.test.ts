@@ -32,7 +32,7 @@ beforeAll(() => {
       '--out-dir',
       OUT,
     ],
-    { stdio: 'ignore' },
+    { stdio: 'ignore', shell: process.platform === 'win32' }, // pnpm is pnpm.cmd on Windows
   );
 }, 60_000);
 afterAll(() => rmSync(OUT, { recursive: true, force: true }));
@@ -168,7 +168,8 @@ function hookEnv(home: string, port: number, extra: Record<string, string>): Nod
     CLAUDE_ROOM_NO_AUTOSTART: _n,
     ...rest
   } = process.env;
-  return { ...rest, HOME: home, CLAUDE_ROOM_PORT: String(port), ...extra };
+  // USERPROFILE too: os.homedir() reads it on Windows.
+  return { ...rest, HOME: home, USERPROFILE: home, CLAUDE_ROOM_PORT: String(port), ...extra };
 }
 
 function emitAsync(

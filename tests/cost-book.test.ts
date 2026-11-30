@@ -97,7 +97,7 @@ describe('cost recorder', () => {
     rec.record(pricedState());
     // The first change saves at once (nothing saved yet).
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(rec.book());
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     rec.tick();
     const again = createCostRecorder({ file, now: () => clock });
     expect(again.book()).toEqual(rec.book());

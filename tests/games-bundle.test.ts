@@ -50,7 +50,7 @@ beforeAll(() => {
       '--emptyOutDir',
       '--manifest',
     ],
-    { stdio: 'ignore' },
+    { stdio: 'ignore', shell: process.platform === 'win32' }, // pnpm is pnpm.cmd on Windows
   );
   manifest = JSON.parse(readFileSync(join(out, '.vite', 'manifest.json'), 'utf8')) as Manifest;
 }, 180_000);

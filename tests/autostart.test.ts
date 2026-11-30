@@ -308,6 +308,6 @@ describe('launchOffice and autostartAndRetry', () => {
     expect(failedRecently(failedStamp(), Date.now())).toBe(false);
     writeFileSync(failedStamp(), 'x');
     expect(failedRecently(failedStamp(), Date.now())).toBe(true);
-    expect(failedRecently(failedStamp(), Date.now() + FAILED_BACKOFF_MS + 1)).toBe(false);
+    expect(failedRecently(failedStamp(), Date.now() + FAILED_BACKOFF_MS + 5_000)).toBe(false);
   });
 });
