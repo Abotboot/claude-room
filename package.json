@@ -1,6 +1,6 @@
 {
   "name": "claude-room",
-  "version": "0.1.1",
+  "version": "0.3.0",
   "description": "Watch your Claude Code agents work as tiny pixel office workers.",
   "keywords": [
     "claude-code",
