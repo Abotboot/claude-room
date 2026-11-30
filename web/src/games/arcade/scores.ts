@@ -105,3 +105,11 @@ export function saveBoard(board: Board, store: ScoreStore | null = browserStore(
 /** "1,240", grouped like the person's locale would not be: always plain and short. */
 export const scoreText = (n: number): string =>
   String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** The line under the score when a game ends. rank comes from addScore. */
+export function resultLine(score: number, rank: number | null): string {
+  if (score <= 0) return 'No points this time. Have another go!';
+  if (rank === 1) return 'A new best score!';
+  if (rank !== null) return `Number ${rank} on your high scores.`;
+  return 'Not in your top 10 this time.';
+}

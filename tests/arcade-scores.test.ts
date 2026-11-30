@@ -9,6 +9,7 @@ import {
   emptyBoard,
   loadBoard,
   parseBoard,
+  resultLine,
   saveBoard,
   SCORES_KEY,
   scoreText,
@@ -68,6 +69,13 @@ describe('arcade high scores', () => {
     expect(saveBoard(emptyBoard(), broken)).toBe(false);
     expect(saveBoard(emptyBoard(), null)).toBe(false);
     expect(loadBoard(null)).toEqual(emptyBoard());
+  });
+
+  it('says how a finished game went, and never calls zero points a miss of the top ten', () => {
+    expect(resultLine(0, null)).toBe('No points this time. Have another go!');
+    expect(resultLine(40, 1)).toBe('A new best score!');
+    expect(resultLine(40, 3)).toBe('Number 3 on your high scores.');
+    expect(resultLine(40, null)).toBe('Not in your top 10 this time.');
   });
 
   it('writes scores plainly', () => {

@@ -13,7 +13,7 @@ import type { PlayableGame } from './game';
 import { GameView } from './GameView';
 import { MergeGame } from './MergeGame';
 import { bannerText, isNewWait, waitingAgent, type Waiting } from './needs-you';
-import { addScore, loadBoard, saveBoard, scoreText, type Board } from './scores';
+import { addScore, loadBoard, resultLine, saveBoard, scoreText, type Board } from './scores';
 import { SquashGame } from './SquashGame';
 import { GAME_NAMES, type GameId, type Sound } from './types';
 
@@ -170,7 +170,7 @@ export class Arcade {
     const bar = el('div', 'arcade-bar');
     bar.append(
       el('h3', '', GAME_NAMES[id]),
-      button('Pause', 'arcade-pause', () => this.pause()),
+      button('Pause', 'arcade-pause', () => (view.paused ? this.resume() : this.pause())),
       button('Quit', 'arcade-quit', () => this.showMenu()),
     );
     this.body.replaceChildren(bar, view.root);
@@ -226,12 +226,9 @@ export class Arcade {
       this.d.onScores(this.board);
       this.d.cue('cheer');
     }
-    const line =
-      added.rank === 1
-        ? 'A new best score!'
-        : added.rank !== null
-          ? `Number ${added.rank} on your high scores.`
-          : 'Not in your top 10 this time.';
+    const line = resultLine(score, added.rank);
+    // Nothing left to pause: only Quit stays in the bar.
+    this.body.querySelector<HTMLElement>('.arcade-pause')?.setAttribute('hidden', '');
     this.showLayer(
       panel(
         'Game over',
