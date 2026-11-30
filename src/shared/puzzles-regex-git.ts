@@ -65,7 +65,7 @@ export const REGEX_PUZZLES: readonly Puzzle[] = [
     kind: 'regex',
     question: 'Which one matches?',
     code: ['/^\\w+@\\w+\\.com$/'],
-    options: ['me.you@site.com', 'me@site.org', 'me@site.com', '@site.com'],
+    options: ['me.you@example.com', 'me@example.org', 'me@example.com', '@example.com'],
     answer: 2,
     why: '\\w is a letter, digit or _, never a dot. Both sides of @ need at least one, and it ends in .com.',
   },
