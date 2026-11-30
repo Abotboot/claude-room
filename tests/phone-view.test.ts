@@ -22,4 +22,16 @@ describe('phone view', () => {
     expect(phoneView('127.0.0.1', '?phone=1')).toEqual({ phone: true, forcePrivacy: true });
     expect(phoneView('127.0.0.1', '?phone=off')).toEqual({ phone: false, forcePrivacy: false });
   });
+
+  it('gives the made-up demo the full page on any host (the GitHub Pages demo)', () => {
+    const off = { phone: false, forcePrivacy: false };
+    expect(phoneView('harpreetkbadhan.github.io', '?demo')).toEqual(off);
+    expect(phoneView('192.168.1.5', '?demo')).toEqual(off);
+    expect(phoneView('harpreetkbadhan.github.io', '?demo&phone=1')).toEqual({
+      phone: true,
+      forcePrivacy: true,
+    });
+    // Without ?demo the real office off this machine stays phone-only and private.
+    expect(phoneView('harpreetkbadhan.github.io', '')).toEqual({ phone: true, forcePrivacy: true });
+  });
 });
