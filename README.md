@@ -219,7 +219,8 @@ The office notices when an agent goes in circles, from its real events only:
 - the same command fails 3 times in 10 minutes;
 - the same file is edited 6 times in 10 minutes, with failures in between;
 - the agent is working but nothing new has happened for 10 minutes, and no tool is still
-  running. Waiting for your answer, or for its helpers to finish, never counts.
+  running. Waiting for your answer, for your next task (after you press Esc), or for its
+  helpers to finish, never counts.
 
 A stuck agent gets a red **!** by its head, and its monitor says why in plain words ("npm test
 failed 4 times in 6 minutes"). With the **Bell** on, you also get a notification while the tab
@@ -240,8 +241,9 @@ name, helpers done, running and failed, how long the run has taken, and the last
 finish with the first line of their answer when Claude Code sends one.
 
 Everything comes from the hook events the office already gets. A helper counts as failed when
-its last step failed, when its session ended before it finished, or when it has been silent for
-an hour. The board comes down 10 minutes after the run ends; today's stats and the weekly
+it stopped with no answer right after a failed step, when its session ended before it finished,
+or when it has been silent for an hour. A helper whose last search found nothing but that still
+answered counts as done. The board comes down 10 minutes after the run ends; today's stats and the weekly
 newspaper still count the run. Privacy mode hides the results, and phones get no board.
 
 <p align="center"><img src="docs/screenshots/workflow-board.png" alt="The workflow board card: eight helpers for one session, a progress bar, and the latest results" width="720"></p>
@@ -376,7 +378,10 @@ three, with secrets hidden), tasks done, pull request and check changes when Git
 what was spent. Click a line to open that agent's monitor or conversation, the GitHub card or
 today's stats. If nothing happened, there is no card. Press × or Esc to dismiss it, or open it
 again from the command palette with **What happened while I was away**. Privacy mode shows
-counts only. The time you last looked is kept in this browser.
+counts only. The time you last looked is kept in this browser. A pull request only shows as
+merged or closed while an agent still works on its repo and branch, so one that just left the
+card when its agent went home is not reported. After a very busy break the card says the counts
+may be incomplete.
 
 <p align="center"><img src="docs/screenshots/away.png" alt="The While you were away card: an agent waiting, failed steps, agents that finished, tasks done and the cost" width="720"></p>
 
