@@ -114,6 +114,8 @@ export class InsightsPanel {
   private root: HTMLElement | null = null;
   private returnFocus: Element | null = null;
   private seq = 0;
+  /** What is on screen now, so a privacy change can redraw it without asking again. */
+  private shown: { readonly ins: Insights; readonly content: HTMLElement } | null = null;
 
   constructor(private readonly isPrivate: () => boolean = () => false) {}
 
@@ -154,9 +156,16 @@ export class InsightsPanel {
     await this.fill(content, date);
   }
 
+  /** Privacy changed: redraw the open view so names and commands hide (or show) at once. */
+  refresh(): void {
+    if (!this.root || !this.shown) return;
+    this.shown.content.replaceChildren(...insightsBody(this.shown.ins, this.isPrivate()));
+  }
+
   close(): void {
     if (!this.root) return;
     this.seq++;
+    this.shown = null;
     document.removeEventListener('keydown', this.onKey);
     this.root.remove();
     this.root = null;
@@ -172,6 +181,7 @@ export class InsightsPanel {
       if (seq !== this.seq) return;
       date.textContent = `${SHORT.format(new Date(ins.from))} – ${SHORT.format(new Date(ins.to))}`;
       content.replaceChildren(...insightsBody(ins, this.isPrivate()));
+      this.shown = { ins, content };
     } catch (err) {
       if (seq !== this.seq) return;
       const text = err instanceof Error && err.message ? err.message : 'Could not load this week';

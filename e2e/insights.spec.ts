@@ -65,6 +65,23 @@ test('the palette opens this week, and privacy hides command text', async ({ pag
   await expect(week(page)).toBeHidden();
 });
 
+test('pressing P while this week is open hides commands and projects at once', async ({
+  page,
+  request,
+}) => {
+  await work(request, `e2e-week-p-${Date.now()}`);
+  await open(page, false);
+  await page.locator('#stats-toggle').click();
+  await page.getByRole('button', { name: 'This week' }).click();
+  await expect(week(page)).toContainText('$ pnpm e2e-week-check');
+  await page.keyboard.press('p');
+  await expect(page.locator('#privacy-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(week(page).getByText('Hidden in privacy mode.')).toHaveCount(2);
+  await expect(week(page)).not.toContainText('e2e-week-check');
+  await page.keyboard.press('p');
+  await expect(week(page)).toContainText('$ pnpm e2e-week-check');
+});
+
 test('another site can never read the weekly numbers', async ({ request }) => {
   const res = await request.get('/api/insights?days=7', {
     headers: { origin: 'http://evil.example' },

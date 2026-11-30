@@ -482,6 +482,7 @@ async function boot(): Promise<void> {
     sidebar.setLog(viewLog(shownLog));
     refreshApprovals();
     away?.refresh();
+    insights?.refresh();
   }, phone.forcePrivacy);
   // Stuck alerts: a toast (and a notification when the bell is on and the tab is hidden) when
   // an agent starts looking stuck. The red "!" over its head shows regardless.
