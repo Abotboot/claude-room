@@ -116,6 +116,7 @@ export class DailyPuzzle {
     this.timers.length = 0;
     this.close();
     this.hideNote();
+    this.card.destroy();
     this.host.remove();
   }
 

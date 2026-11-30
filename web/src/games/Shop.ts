@@ -78,6 +78,7 @@ export class Shop {
     this.d.setItem('shop', null, null);
     this.badge?.closest('.coins-seg')?.remove();
     this.decor.destroy();
+    this.card.destroy();
     this.host.remove();
   }
 
