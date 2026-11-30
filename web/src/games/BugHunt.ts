@@ -6,12 +6,18 @@ import { prefersReducedMotion } from '../ui/motion';
 import { bugLabel, floorPoints, pickTarget, planBugs, spawnPoint, squashCard } from './bug-rules';
 import { BugSprite } from './BugSprite';
 import { fetchBugs, postShop } from './coins-api';
+import { FrameLoop } from './frame-loop';
 import type { GamesDeps } from './types';
 
 /** How often the office is asked for new bugs (and fixes). */
 export const BUGS_POLL_MS = 4_000;
-/** A frame step never jumps further than this (a background tab coming back). */
-const MAX_STEP_MS = 100;
+
+/** The squash the card shows: kept so the card can be drawn again when privacy changes. */
+interface Squashed {
+  readonly bug: BugView;
+  readonly coins: number | null;
+  readonly error: string | null;
+}
 
 export interface BugHuntDeps extends GamesDeps {
   /** A squash changed the coins: the shop badge shows the new balance. */
@@ -31,10 +37,9 @@ export class BugHunt {
   private readonly host: HTMLElement;
   private readonly buttons: HTMLElement;
   private readonly card: ItemCard;
-  private cardAgent: string | null = null;
+  private squashed: Squashed | null = null;
   private poll = 0;
-  private frame = 0;
-  private last = 0;
+  private readonly loop = new FrameLoop((dt) => this.tick(dt));
   private stopped = false;
   private queued = 0;
 
@@ -50,12 +55,11 @@ export class BugHunt {
     this.card = new ItemCard(this.host, {
       onAction: (a) => this.act(a),
       onChoice: () => {},
-      onClose: () => this.card.hide(),
+      onClose: () => this.closeCard(),
       picture: () => null,
     });
     void this.refresh();
     this.poll = window.setInterval(() => void this.refresh(), BUGS_POLL_MS);
-    this.frame = requestAnimationFrame((t) => this.tick(t));
   }
 
   /** Ids on the floor now (tests and the e2e checks read it). */
@@ -67,12 +71,18 @@ export class BugHunt {
     return this.queued;
   }
 
+  /** Privacy mode changed: an open card is drawn again, so it hides (or shows) what failed. */
+  privacyChanged(): void {
+    if (this.card.open && this.squashed) this.drawCard(this.squashed);
+  }
+
   stop(): void {
     this.stopped = true;
     window.clearInterval(this.poll);
-    cancelAnimationFrame(this.frame);
+    this.loop.stop();
     for (const id of [...this.sprites.keys()]) this.remove(id);
-    this.card.hide();
+    this.squashed = null;
+    this.card.destroy();
     this.host.remove();
   }
 
@@ -110,6 +120,7 @@ export class BugHunt {
     button.addEventListener('focus', () => this.placeButton(s, button));
     this.buttons.append(button);
     this.sprites.set(bug.id, { s, button });
+    this.loop.wake();
   }
 
   private remove(id: string): void {
@@ -131,15 +142,18 @@ export class BugHunt {
     if (answer.view) this.d.onCoins(answer.view);
     // Not counted (offline, too many): the bug comes back on the next look.
     if (answer.error && answer.error !== 'squashed') this.busy.delete(id);
-    this.showCard(it.s.bug, answer.coins, answer.error);
+    const bug = it.s.bug;
+    const fixed = bug.fixed || it.s.golden;
+    this.squashed = { bug: { ...bug, fixed }, coins: answer.coins, error: answer.error };
+    this.drawCard(this.squashed);
   }
 
-  private showCard(bug: BugView, coins: number | null, error: string | null): void {
+  /** Drawn with privacy as it is now (ItemCard skips the work when nothing changed). */
+  private drawCard({ bug, coins, error }: Squashed): void {
     const name = this.nameOf(bug.agent);
-    this.cardAgent = bug.agent;
     this.card.show(
       squashCard({
-        bug: { ...bug, fixed: bug.fixed || this.sprites.get(bug.id)?.s.golden === true },
+        bug,
         coins,
         error,
         privacy: this.d.privacy(),
@@ -150,10 +164,15 @@ export class BugHunt {
     );
   }
 
-  private act(action: string): void {
-    const agent = this.cardAgent;
-    if (action !== 'monitor' || !agent) return;
+  private closeCard(): void {
+    this.squashed = null;
     this.card.hide();
+  }
+
+  private act(action: string): void {
+    const agent = this.squashed?.bug.agent;
+    if (action !== 'monitor' || !agent) return;
+    this.closeCard();
     this.d.monitor(agent);
   }
 
@@ -161,16 +180,14 @@ export class BugHunt {
     return agent ? (this.d.everyone()?.agents[agent]?.name ?? null) : null;
   }
 
-  private tick(t: number): void {
-    if (this.stopped) return;
-    const dt = this.last === 0 ? 0 : Math.min(MAX_STEP_MS, t - this.last);
-    this.last = t;
+  /** One frame for every bug on the floor; false (the loop rests) once the floor is empty. */
+  private tick(dt: number): boolean {
     for (const [id, { s, button }] of this.sprites) {
       s.tick(dt);
       if (s.done) this.remove(id);
       else if (document.activeElement === button) this.placeButton(s, button);
     }
-    this.frame = requestAnimationFrame((n) => this.tick(n));
+    return this.sprites.size > 0;
   }
 
   /** Puts a focused bug's button (its focus ring) over the bug on screen. */

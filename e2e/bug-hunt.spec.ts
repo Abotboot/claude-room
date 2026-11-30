@@ -69,6 +69,12 @@ test('a real failure crawls out as a bug, and the keyboard squashes it for a coi
   await expect(card).toContainText('Squashed! +3 coins.');
   await expect(card).toContainText('npm run e2e-one');
   await expect(page.locator('#coins-toggle .coins-num')).toHaveText(String(before + 3));
+  // Privacy mode turned on while the card is open hides what failed at once.
+  await page.locator('#privacy-toggle').click();
+  await expect(card).toContainText('Hidden in privacy mode.');
+  await expect(card).not.toContainText('npm run e2e-one');
+  await page.locator('#privacy-toggle').click();
+  await expect(card).toContainText('npm run e2e-one');
   await card.getByRole('button', { name: "Open e2e-bugs's monitor" }).click();
   await expect(card).toBeHidden();
   await page.keyboard.press('Escape');

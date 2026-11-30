@@ -53,5 +53,6 @@ export function startGames(deps: GamesDeps): RunningGames {
     openArcade: () => void arcade.open(),
     openPuzzle: puzzle ? () => puzzle.open() : null,
     setConfig: apply,
+    privacyChanged: () => hunt?.privacyChanged(),
   };
 }

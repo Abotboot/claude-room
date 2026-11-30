@@ -56,4 +56,6 @@ export interface RunningGames {
   readonly openPuzzle: (() => void) | null;
   /** The office's config changed (Bug Hunt on or off). */
   setConfig(config: RoomConfig): void;
+  /** Privacy mode was turned on or off: open game cards are drawn again. */
+  privacyChanged(): void;
 }

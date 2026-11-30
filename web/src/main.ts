@@ -478,6 +478,7 @@ async function boot(): Promise<void> {
   });
   // Set once the away card is mounted below (privacy applies before that).
   let away: MountedAway | null = null;
+  let gamesPrivacy: (() => void) | null = null;
   let sound: SoundBoard | null = null;
   const prefs = bindSoundControls((p) => sound?.setPrefs(p));
   sound = new SoundBoard(prefs);
@@ -491,6 +492,7 @@ async function boot(): Promise<void> {
     refreshApprovals();
     away?.refresh();
     insights?.refresh();
+    gamesPrivacy?.();
   }, phone.forcePrivacy);
   // Stuck alerts: a toast (and a notification with the bell on) when an agent looks stuck.
   let stuckAlerts = loadStuckAlerts();
@@ -589,6 +591,7 @@ async function boot(): Promise<void> {
       monitor: pick,
     }),
   });
+  gamesPrivacy = () => games.privacyChanged();
   // Opt-ins are status only: asked from the office each time the panel opens.
   const optIns = new OptInsSection($el('settings-optins'), demo ? 'demo' : 'live');
   settings.onOpen = () => void optIns.refresh();

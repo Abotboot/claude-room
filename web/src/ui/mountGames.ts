@@ -18,6 +18,8 @@ export interface MountedGames {
   arcade(): (() => void) | null;
   /** Opens today's puzzle, or null while games are off or still loading. */
   puzzle(): (() => void) | null;
+  /** Privacy mode was turned on or off: open game cards follow it. */
+  privacyChanged(): void;
 }
 
 const $ = (id: string) => document.getElementById(id);
@@ -92,5 +94,6 @@ export function mountGames(d: GamesMountDeps): MountedGames {
     shop: () => running?.openShop ?? null,
     arcade: () => running?.openArcade ?? null,
     puzzle: () => running?.openPuzzle ?? null,
+    privacyChanged: () => running?.privacyChanged(),
   };
 }
