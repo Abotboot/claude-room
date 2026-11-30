@@ -162,7 +162,7 @@ describe('the shop card', () => {
     });
     const gold = all.find((r) => r.text === 'Gold cup');
     expect(gold?.action).toBeUndefined();
-    expect(gold?.note).toBe('150 coins, 75 more to go');
+    expect(gold?.note).toBe('150 coins, 75 to go');
     expect(all.find((r) => r.text.startsWith('Sea view'))?.text).toBe('Sea view (Classic office)');
     expect(shopCard(view, false).lead).toMatch(/^You have 75 coins\./);
   });

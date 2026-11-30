@@ -48,7 +48,7 @@ function itemRow(it: ShopItem, v: CoinView, readOnly: boolean): CardRow {
       : { text, note: 'Yours. Click to use it', action: `use:${it.id}` };
   const price = coins(it.price);
   if (readOnly) return { text, note: price };
-  if (v.balance < it.price) return { text, note: `${price}, ${it.price - v.balance} more to go` };
+  if (v.balance < it.price) return { text, note: `${price}, ${it.price - v.balance} to go` };
   return { text, note: `Buy for ${price}`, action: `buy:${it.id}` };
 }
 
