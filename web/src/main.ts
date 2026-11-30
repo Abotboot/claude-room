@@ -579,7 +579,8 @@ async function boot(): Promise<void> {
       ...{ actors, stage, readOnly: view.kiosk, demo, toast: (text: string) => toasts.note(text) },
       theme: () => office.sceneTheme(),
       classic: () => worlds.classic(),
-      setItem: (spot, open) => mounted?.setExtra(spot, open),
+      setItem: (id, spot, open) => mounted?.setExtra(id, spot, open),
+      cue: (c) => sound?.blip(c),
       room: () => roomState && forShow(roomState),
       everyone: () => latest && forShow(latest),
       privacy: () => privacy || phone.forcePrivacy,
@@ -684,6 +685,7 @@ async function boot(): Promise<void> {
       level: level?.open ?? null,
       morning: () => paper?.openMorning ?? null,
       shop: () => games.shop(),
+      arcade: () => games.arcade(),
     });
 
   // Surprises tied to real events: desk bell, plumber, morning paper, trophy, Friday pizza.

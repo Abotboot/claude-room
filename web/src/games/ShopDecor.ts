@@ -6,7 +6,7 @@ import type { Theme } from '../scene/office-look';
 import { COUNTER_FOOT, DRAW_ONE, drawChair, drawCounter, drawDeskTrim, footOf } from './shop-draw';
 
 /** The pieces take the room's light, like the level decor. */
-const LIGHT: Readonly<Record<Theme, number>> = {
+export const LIGHT: Readonly<Record<Theme, number>> = {
   morning: 0xfff2e2,
   day: 0xffffff,
   evening: 0xf2d6b8,

@@ -92,7 +92,7 @@ export class OfficeItems {
   private todayLoading = false;
   private employee: EmployeeInfo = LOADING;
   private seq = 0;
-  /** Opens items whose card lives elsewhere (the games add-on's shop); true when it did. */
+  /** Opens items whose card lives elsewhere (the games add-on); true when it did. */
   external: ((spot: Hotspot) => boolean) | null = null;
 
   constructor(
@@ -211,6 +211,7 @@ export class OfficeItems {
           readOnly: v.readOnly,
         });
       case 'shop':
+      case 'arcade':
         return card(spot.name);
       case 'plant': {
         const where = spot.spot ?? 'right';

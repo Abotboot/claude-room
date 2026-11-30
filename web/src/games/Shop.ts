@@ -51,7 +51,7 @@ export class Shop {
     });
     this.decor = new ShopDecor(d.actors);
     this.badge = d.demo ? null : this.makeBadge();
-    d.setItem(SHOP_SPOT, () => this.open());
+    d.setItem('shop', SHOP_SPOT, () => this.open());
     this.sync();
     this.timers.push(window.setInterval(() => this.sync(), SYNC_MS));
     if (!d.demo) {
@@ -75,7 +75,7 @@ export class Shop {
     for (const t of this.timers) window.clearInterval(t);
     this.timers.length = 0;
     this.close();
-    this.d.setItem(null, null);
+    this.d.setItem('shop', null, null);
     this.badge?.closest('.coins-seg')?.remove();
     this.decor.destroy();
     this.host.remove();

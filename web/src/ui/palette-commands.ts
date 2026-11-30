@@ -27,6 +27,7 @@ export type PaletteAction =
   | { readonly kind: 'games' }
   | { readonly kind: 'bug-hunt' }
   | { readonly kind: 'shop' }
+  | { readonly kind: 'arcade' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -95,6 +96,8 @@ export interface PaletteInput {
   readonly bugHunt?: boolean | null;
   /** The games' shop is in the office now. */
   readonly shop?: boolean;
+  /** The arcade cabinet is in the office now. */
+  readonly arcade?: boolean;
 }
 
 const cmd = (
@@ -317,6 +320,17 @@ function gameCommands(input: PaletteInput): PaletteCommand[] {
         'buy',
         'store',
         'upgrades',
+      ]),
+    );
+  if (input.arcade)
+    out.push(
+      cmd('arcade', 'Play arcade games', 'View', { kind: 'arcade' }, 'Games', [
+        'arcade',
+        'play',
+        'merge conflict',
+        'deploy dash',
+        'bug squash',
+        'high scores',
       ]),
     );
   return out;

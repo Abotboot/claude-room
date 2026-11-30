@@ -14,6 +14,8 @@ export interface MountedGames {
   setConfig(config: RoomConfig): void;
   /** Opens the shop, or null while games are off or still loading. */
   shop(): (() => void) | null;
+  /** Opens the arcade, or null while games are off or still loading. */
+  arcade(): (() => void) | null;
 }
 
 const $ = (id: string) => document.getElementById(id);
@@ -86,5 +88,6 @@ export function mountGames(d: GamesMountDeps): MountedGames {
       apply(d.allowed && next.games === true);
     },
     shop: () => running?.openShop ?? null,
+    arcade: () => running?.openArcade ?? null,
   };
 }

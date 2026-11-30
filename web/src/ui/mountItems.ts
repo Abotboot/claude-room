@@ -50,8 +50,8 @@ export interface MountedItems {
   readonly setLayers: (layers: readonly string[]) => void;
   /** Whether the workflow board stands in the room (a helper run is on show). */
   readonly setWorkflow: (on: boolean) => void;
-  /** Games add-on: one more item and how to open it (null takes it away again). */
-  readonly setExtra: (spot: Hotspot | null, open: (() => void) | null) => void;
+  /** Games add-on: one more item by id and how to open it (null takes it away again). */
+  readonly setExtra: (id: string, spot: Hotspot | null, open: (() => void) | null) => void;
 }
 
 /** The clickable office: hit areas in the scene, the card and the "Office items" menu. */
@@ -66,7 +66,7 @@ export function mountItems(host: HTMLElement, view: ItemsView, act: ItemsActions
   let seq = 0;
   let shownLayers: readonly string[] = [];
   let workflow = false;
-  let extra: Hotspot | null = null;
+  const extras = new Map<string, { spot: Hotspot; open: (() => void) | null }>();
   const setLayers = (layers: readonly string[]) => {
     shownLayers = layers;
     const mine = ++seq;
@@ -75,7 +75,7 @@ export function mountItems(host: HTMLElement, view: ItemsView, act: ItemsActions
       const spots = [
         ...officeHotspots(layers, b),
         ...(workflow ? [WORKFLOW_ITEM] : []),
-        ...(extra ? [extra] : []),
+        ...[...extras.values()].map((e) => e.spot),
       ];
       layer.setSpots(spots);
       items.setSpots(spots);
@@ -86,9 +86,13 @@ export function mountItems(host: HTMLElement, view: ItemsView, act: ItemsActions
     workflow = on;
     setLayers(shownLayers);
   };
-  const setExtra = (spot: Hotspot | null, open: (() => void) | null) => {
-    extra = spot;
-    items.external = spot && open ? (s) => (s.id === spot.id ? (open(), true) : false) : null;
+  const setExtra = (id: string, spot: Hotspot | null, open: (() => void) | null) => {
+    if (spot) extras.set(id, { spot, open });
+    else extras.delete(id);
+    items.external = (s) => {
+      const run = extras.get(s.id)?.open;
+      return run ? (run(), true) : false;
+    };
     setLayers(shownLayers);
   };
   setLayers([]);

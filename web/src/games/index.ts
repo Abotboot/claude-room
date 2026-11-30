@@ -5,6 +5,7 @@
  */
 import { withBugHunt, type RoomConfig } from '../../../src/shared/config';
 import './games.css';
+import { ArcadeCabinet } from './ArcadeCabinet';
 import { BugHunt } from './BugHunt';
 import { mountBugSwitch } from './bug-switch';
 import { Shop } from './Shop';
@@ -15,6 +16,7 @@ const huntable = (deps: GamesDeps): boolean => !deps.demo && !deps.readOnly;
 
 export function startGames(deps: GamesDeps): RunningGames {
   const shop = new Shop(deps);
+  const arcade = new ArcadeCabinet(deps);
   let hunt: BugHunt | null = null;
   const bugsOn = (c: RoomConfig) => c.bugHunt !== false;
   const toggle = huntable(deps)
@@ -39,8 +41,10 @@ export function startGames(deps: GamesDeps): RunningGames {
       hunt = null;
       toggle?.remove();
       shop.stop();
+      arcade.stop();
     },
     openShop: () => shop.open(),
+    openArcade: () => void arcade.open(),
     setConfig: apply,
   };
 }

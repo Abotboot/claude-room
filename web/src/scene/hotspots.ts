@@ -25,8 +25,9 @@ export type ItemKind =
   | 'github-rack'
   | 'mail-tray'
   | 'workflow'
-  /** Games add-on: the shop counter (its card lives in the games code). */
-  | 'shop';
+  /** Games add-on: the shop counter and the arcade (their cards live in the games code). */
+  | 'shop'
+  | 'arcade';
 
 export interface Hotspot {
   /** Unique per item in the room (poster-2, plant-right …). */

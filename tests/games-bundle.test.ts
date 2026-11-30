@@ -80,6 +80,13 @@ describe('the games add-on bundle', () => {
     expect(manifest['src/games/index.ts']?.file).toMatch(/^assets\/games-/);
   });
 
+  it('keeps the arcade in its own file, fetched only when the cabinet opens', () => {
+    const arcade = 'src/games/arcade/Arcade.ts';
+    expect(manifest['src/games/index.ts']?.dynamicImports).toContain(arcade);
+    expect([...staticClosure(manifest, 'src/games/index.ts')]).not.toContain(arcade);
+    expect(manifest[arcade]?.file).toMatch(/^assets\/games-/);
+  });
+
   it('has no games code in the main file, and grows it by less than 5 KB', () => {
     const main = join(out, manifest[entryKey(manifest)]?.file ?? '');
     const games = join(out, manifest['src/games/index.ts']?.file ?? '');

@@ -3,6 +3,7 @@
  * from the main page adds nothing to its bundle.
  */
 import type { Container } from 'pixi.js';
+import type { Cue } from '../audio/cues';
 import type { RoomConfig } from '../../../src/shared/config';
 import type { RoomState } from '../../../src/shared/state';
 import type { Hotspot } from '../scene/hotspots';
@@ -22,8 +23,10 @@ export interface PageDeps {
   /** The demo has no office to earn coins in. */
   readonly demo: boolean;
   readonly toast: (text: string) => void;
-  /** Adds one office item (the shop counter) and how it opens; null takes it away. */
-  readonly setItem: (spot: Hotspot | null, open: (() => void) | null) => void;
+  /** Adds an office item (shop counter, arcade cabinet) and how it opens; null takes it away. */
+  readonly setItem: (id: string, spot: Hotspot | null, open: (() => void) | null) => void;
+  /** A sound, when the office's sound is on. */
+  readonly cue: (cue: Cue) => void;
   /** The room on screen as it may be shown (privacy and hidden names applied). */
   readonly room: () => RoomState | null;
   /** Every agent in the office (all rooms), as it may be shown: for names. */
@@ -48,6 +51,7 @@ export interface RunningGames {
   /** Takes everything out of the office and stops every game timer. */
   stop(): void;
   openShop(): void;
+  openArcade(): void;
   /** The office's config changed (Bug Hunt on or off). */
   setConfig(config: RoomConfig): void;
 }
