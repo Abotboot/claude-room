@@ -25,7 +25,10 @@ export interface WorkflowHelper {
   readonly lastAt: number;
   readonly endedAt: number | null;
   readonly status: HelperStatus;
-  /** Its latest tool call failed: stopping right after that counts as failed. */
+  /**
+   * Its latest tool call failed. A failed last probe (grep finding nothing) is normal, so this
+   * only counts when the helper then stops with no final answer.
+   */
   readonly lastFailed: boolean;
   /** The first line of its final answer, when the stop event had one (redacted upstream). */
   readonly result: string | null;
@@ -113,7 +116,7 @@ function stepHelper(h: WorkflowHelper, e: RoomEvent): WorkflowHelper {
       type,
       lastAt: e.at,
       endedAt: e.at,
-      status: h.lastFailed ? 'failed' : 'done',
+      status: h.lastFailed && !e.message?.trim() ? 'failed' : 'done',
       result: e.message,
     };
   const lastFailed =

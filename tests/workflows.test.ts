@@ -104,6 +104,18 @@ describe('workflow runs', () => {
     ]);
   });
 
+  it('a helper whose last probe failed but that still answered is done', () => {
+    const m = fold([
+      ...fanOut(3),
+      tool(T + 5000, 'h1', 'PreToolUse'),
+      tool(T + 6000, 'h1', 'PostToolUseFailure'),
+      stop(T + 7000, 'h1', 'Found 0 uses of foo; nothing to change'),
+    ]);
+    const [b] = workflowBoards(m, T + 8000);
+    expect(b).toMatchObject({ done: 1, failed: 0, running: 2 });
+    expect(b?.recent[0]).toMatchObject({ status: 'done', result: 'Found 0 uses of foo; nothing to change' });
+  });
+
   it('a helper that recovers from a failed step is done', () => {
     const m = fold([
       ...fanOut(3),
