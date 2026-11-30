@@ -70,6 +70,38 @@ test('the cabinet opens the arcade; every game starts, pauses and quits', async 
   await expect(arcade).toBeHidden();
 });
 
+/** Presses Tab until the named button in the arcade has focus. */
+async function tabTo(page: Page, name: string): Promise<void> {
+  const target = page.getByRole('dialog', { name: 'Arcade' }).getByRole('button', { name });
+  for (let i = 0; i < 12; i += 1) {
+    if (await target.evaluate((e) => e === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  await expect(target).toBeFocused();
+}
+
+test('Enter on the bar buttons presses them while a game runs', async ({ page, request }) => {
+  await setGames(request, true);
+  await page.goto('/?test&focus');
+  await expect(page.locator('#settings-games-status')).toContainText('On.');
+  await palette(page, 'play arcade');
+  const arcade = page.getByRole('dialog', { name: 'Arcade' });
+  await arcade.getByRole('button', { name: 'Play Deploy Dash' }).click();
+  await expect(arcade.locator('canvas')).toBeVisible();
+
+  await tabTo(page, 'Pause');
+  await page.keyboard.press('Enter');
+  const paused = arcade.getByRole('group', { name: 'Paused' });
+  await expect(paused).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(paused).toBeHidden();
+
+  await tabTo(page, 'Quit');
+  await page.keyboard.press('Enter');
+  await expect(arcade.getByRole('button', { name: 'Play Deploy Dash' })).toBeVisible();
+  await expect(arcade.locator('canvas')).toHaveCount(0);
+});
+
 test('a finished run lands on the high scores', async ({ page, request }) => {
   await setGames(request, true);
   await page.goto('/?test&focus');

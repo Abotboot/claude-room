@@ -58,6 +58,14 @@ export function controlFor(key: string): Control | null {
   }
 }
 
+/**
+ * Enter or Space on a focused button (Pause, Quit, a banner button) presses that button: the
+ * game must not take the key, or keyboard users could never press them while a game runs.
+ */
+export function pressesButton(key: string, onButton: boolean): boolean {
+  return onButton && (key === 'Enter' || key === ' ');
+}
+
 /** "2:05 left". */
 export function timeLeft(elapsedMs: number, roundMs: number): string {
   const sec = Math.max(0, Math.ceil((roundMs - elapsedMs) / 1000));

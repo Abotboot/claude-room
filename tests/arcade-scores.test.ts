@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { controlFor, timeLeft } from '../web/src/games/arcade/game';
+import { controlFor, pressesButton, timeLeft } from '../web/src/games/arcade/game';
 import { bannerText, isNewWait, waitingAgent } from '../web/src/games/arcade/needs-you';
 import { boardNumber, textCells, textWidth } from '../web/src/games/arcade/pixel-font';
 import {
@@ -125,6 +125,14 @@ describe('arcade controls', () => {
     expect(['ArrowDown', 's', 'S'].map(controlFor)).toEqual(['down', 'down', 'down']);
     expect([' ', 'Enter'].map(controlFor)).toEqual(['action', 'action']);
     expect(controlFor('q')).toBeNull();
+  });
+
+  it('leaves Enter and Space to a focused button (Pause, Quit), not the game', () => {
+    expect(pressesButton('Enter', true)).toBe(true);
+    expect(pressesButton(' ', true)).toBe(true);
+    expect(pressesButton('Enter', false)).toBe(false);
+    expect(pressesButton('ArrowUp', true)).toBe(false);
+    expect(pressesButton('Escape', true)).toBe(false);
   });
 
   it('says the time left in minutes and seconds', () => {

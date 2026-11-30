@@ -9,7 +9,7 @@ import type { RoomState } from '../../../../src/shared/state';
 import { prefersReducedMotion } from '../../ui/motion';
 import { button, el, gameList, panel, trapTab } from './arcade-dom';
 import { DashGame } from './DashGame';
-import type { PlayableGame } from './game';
+import { pressesButton, type PlayableGame } from './game';
 import { GameView } from './GameView';
 import { MergeGame } from './MergeGame';
 import { bannerText, isNewWait, waitingAgent, type Waiting } from './needs-you';
@@ -244,6 +244,7 @@ export class Arcade {
   private onKey(e: KeyboardEvent, down: boolean): void {
     // The arcade owns the keyboard while it is open: no office shortcut fires underneath.
     e.stopPropagation();
+    if (pressesButton(e.key, e.target instanceof HTMLButtonElement)) return;
     if (!down) {
       this.view?.key(e, false);
       return;
