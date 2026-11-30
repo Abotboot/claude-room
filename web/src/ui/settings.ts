@@ -91,10 +91,14 @@ export class SettingsPanel {
     } else this.gear.focus();
   }
 
-  /** Scrolls only the panel (scrollIntoView would also shift the page behind it). */
+  /**
+   * Scrolls only the panel (scrollIntoView would also shift the page behind it), landing the
+   * heading just below the pinned section tabs.
+   */
   private jump(sectionId: string): void {
     const heading = document.getElementById(sectionId);
-    if (heading) this.panel.scrollTo({ top: heading.offsetTop - 8 });
+    const tabs = this.panel.querySelector<HTMLElement>('.settings-nav')?.offsetHeight ?? 0;
+    if (heading) this.panel.scrollTo({ top: heading.offsetTop - tabs - 8 });
   }
 
   private refreshProjects(): void {
