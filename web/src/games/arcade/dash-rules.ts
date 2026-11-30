@@ -117,7 +117,8 @@ export function stepDash(
   const sounds: Sound[] = input.jump && s.lift === 0 ? ['move'] : [];
   const speed = Math.min(MAX_SPEED, s.speed + (ACCEL * dt) / 1000);
   const dx = (speed * speedOf(calm) * dt) / 1000;
-  const moved = moveRunner(s, input, dt);
+  // Calm speed slows the whole run, jumps included: a jump still clears as much floor.
+  const moved = moveRunner(s, input, dt * speedOf(calm));
   let things = moved.things
     .map((t) => ({ ...t, box: { ...t.box, x: t.box.x - dx } }))
     .filter((t) => t.box.x + t.box.w > -10);

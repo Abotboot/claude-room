@@ -94,6 +94,18 @@ describe('deploy dash rules', () => {
     expect(calm).toBeLessThan(stepDash(newDash(), 100, idle, false, fixed(0.99)).s.distance);
   });
 
+  it('calm speed slows the jump too, so a jump clears as much floor as at full speed', () => {
+    const run = (calm: boolean) => {
+      let s = stepDash(newDash(), 16, { jump: true, duck: false }, calm, fixed(0.99)).s;
+      while (s.lift > 0) s = stepDash({ ...s, gap: 999 }, 16, idle, calm, fixed(0.99)).s;
+      return { distance: s.distance, time: s.elapsed };
+    };
+    const full = run(false);
+    const calm = run(true);
+    expect(calm.time).toBeGreaterThan(full.time);
+    expect(Math.abs(calm.distance - full.distance)).toBeLessThan(full.distance * 0.1);
+  });
+
   it('stops at the three minute bell', () => {
     const r = stepDash({ ...newDash(), elapsed: ROUND_MS }, 1, idle, false, fixed(0.5));
     expect(r.s.over).toBe(true);
