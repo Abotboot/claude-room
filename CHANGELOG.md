@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (first public release)
+## 0.1.1 (first public release)
 
 Watch your Claude Code agents work as tiny pixel office workers.
 
