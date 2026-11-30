@@ -25,6 +25,8 @@ import {
 import { handleConfigPut } from './config-api';
 import { loadConfig, saveConfig } from './config-store';
 import { parseRangeQuery } from './events-api';
+import { createCostRecorder } from './cost-book-file';
+import { createInsightsHandler } from './insights-api';
 import { newToken } from './guards';
 import {
   isCrossSiteRead,
@@ -132,6 +134,8 @@ export interface RoomServerOptions {
   approveOn?: () => boolean;
   /** Whether the office starts by itself, asked on every GET /api/opt-ins. Off when omitted. */
   autostartOn?: () => boolean;
+  /** Where estimated spend per project per day is saved for weekly insights; memory only when omitted. */
+  costBookFile?: string | null;
 }
 
 /** Asks a status check; a missing one or one that throws counts as off. */
@@ -242,6 +246,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     onChange: (runs) => broadcast({ type: 'workflows', runs }),
   });
 
+  const costs = createCostRecorder({ file: opts.costBookFile ?? null, now });
+  /** "This week": counted from the store, for the page on this computer only. */
+  const handleInsights = createInsightsHandler(
+    store ? { store, book: costs.book, github: opts.github != null } : null,
+    now,
+  );
+
   const github = createGithubFeed(opts.github ?? null, {
     cwds: () => agentCwds(state),
     onUpdate: (view) => broadcast({ type: 'github', github: view }),
@@ -301,7 +312,10 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   const tailer: TranscriptTailer | null = opts.transcripts
     ? createTranscriptTailer({
         ...opts.transcripts,
-        onMeta: (sessionId, meta) => setState(applyMeta(state, sessionId, redactMeta(meta))),
+        onMeta: (sessionId, meta) => {
+          setState(applyMeta(state, sessionId, redactMeta(meta)));
+          costs.record(state);
+        },
       })
     : null;
 
@@ -486,6 +500,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         return send(res, 500, { error: 'internal error' });
       }
     }
+    if (viewer === 'local' && (url === '/api/insights' || url.startsWith('/api/insights?'))) {
+      try {
+        return handleInsights(new URL(url, 'http://localhost'), res);
+      } catch {
+        return send(res, 500, { error: 'internal error' });
+      }
+    }
     if (viewer === 'local' && url === '/api/github') return handleGithub(req, res);
     if (viewer === 'local' && url === '/api/opt-ins') return handleOptIns(res);
     if (viewer === 'local' && url === '/api/approvals')
@@ -527,6 +548,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   const timer = setInterval(() => {
     setState(tick(state, now()));
     workflows.tick();
+    costs.tick();
   }, opts.tickMs ?? 1_000);
   timer.unref();
 
@@ -544,6 +566,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       new Promise<void>((resolve) => {
         clearInterval(timer);
         tailer?.close();
+        costs.flush();
         broker.closeAll();
         messages?.inbox.closeAll();
         github.close();

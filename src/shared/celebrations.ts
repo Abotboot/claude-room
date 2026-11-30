@@ -40,6 +40,8 @@ export interface CommandRule {
 
 /** Commands are capped before matching so a huge payload can never make this slow. */
 export const MAX_COMMAND_SCAN = 2_000;
+/** The party label of a pull request merged with `gh pr merge` (a plain git merge is 'git'). */
+export const MERGE_PR = 'pr';
 /** Longest package label a courier carries. */
 export const COURIER_LABEL_MAX = 12;
 
@@ -63,6 +65,8 @@ export const COMMAND_RULES: readonly CommandRule[] = [
     unless: /\s--abort\b/,
     onEnd: 'party',
     onFail: null,
+    // Which merge it was: weekly insights count pull requests merged with `gh pr merge`.
+    labelOf: (seg) => (/^gh\s/.test(seg) ? MERGE_PR : 'git'),
   },
   {
     kind: 'commit',

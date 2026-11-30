@@ -33,6 +33,7 @@ import {
   projectSettingsPath,
   projectsDir,
   roomDir,
+  costBookPath,
 } from './paths';
 import { readSettings, writeSettingsWithBackup } from './settings-file';
 import {
@@ -316,6 +317,7 @@ export async function start(f: Flags, version: string, opts: StartOptions = {}):
       store,
       configFile: configPath(),
       auditFile: auditLogPath(),
+      costBookFile: costBookPath(),
       approvalTimeoutMs: approvalWaitMs(process.env.CLAUDE_ROOM_APPROVAL_WAIT_MS),
       hookSecret,
       // Read again on every request: the hook can be installed while the office runs.

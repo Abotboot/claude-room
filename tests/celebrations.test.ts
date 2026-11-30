@@ -201,12 +201,13 @@ describe('package installs and pulls bring a courier', () => {
 
 describe('merge party', () => {
   const end = (command: string) => effectFor('end', 'Bash', { command });
-  it.each(['gh pr merge 42 --squash', 'git merge feature/login', 'cd app && gh pr merge'])(
-    '%s throws an office party',
-    (command) => {
-      expect(end(command)).toEqual({ kind: 'party', label: null });
-    },
-  );
+  it.each([
+    ['gh pr merge 42 --squash', 'pr'],
+    ['git merge feature/login', 'git'],
+    ['cd app && gh pr merge', 'pr'],
+  ])('%s throws an office party', (command, label) => {
+    expect(end(command)).toEqual({ kind: 'party', label });
+  });
 
   it('not for an aborted merge, a failed one, or look-alikes', () => {
     expect(end('git merge --abort')).toBeNull();
