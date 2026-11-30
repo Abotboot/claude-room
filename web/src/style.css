@@ -168,17 +168,12 @@ button {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.seg .gear {
-  display: flex;
-  align-items: center;
-  padding: 4px 8px;
-}
-
-/* Settings panel: look, sound, privacy, office, opt-ins and the character editor. */
+/* Settings panel: look, sound, privacy, office, opt-ins and the character editor.
+   Opens from the top, under the Settings button in the sidebar header. */
 .settings {
   position: absolute;
   left: 16px;
-  bottom: 56px;
+  top: 16px;
   width: min(340px, calc(100% - 32px));
   background: var(--card);
   color: var(--card-ink);

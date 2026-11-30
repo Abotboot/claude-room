@@ -26,7 +26,7 @@ test('office settings change the wall and the season, and are remembered', async
     .poll(() => layers(page))
     .toContainEqual(expect.stringMatching(/wall\/.*employee-of-the-month/));
 
-  await page.locator('#settings-toggle, [aria-label="Settings"]').first().click();
+  await page.locator('#settings-toggle').click();
   await page.selectOption('#office-season', 'summer');
   await page.selectOption('#office-posters', 'off');
   await page.selectOption('#office-employee', 'off');
