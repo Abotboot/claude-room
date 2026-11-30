@@ -448,8 +448,9 @@ show the full office, and the stream overlay shows none of it.
 
 Off by default. Turn on **Get games** in Settings, under Games (or type `games` in the command
 palette and pick **Turn on games**). Until then nothing game-related is downloaded or runs: the
-game code is a separate file of about 22 KB (9 KB zipped) that the page fetches only when the
-switch is on. Turning it off takes everything back out of the office. The switch is kept in
+game code is a separate file of about 27 KB (11 KB zipped) that the page fetches only when the
+switch is on. The arcade's games are one more file of about 21 KB (9 KB zipped), fetched the
+first time you open the cabinet. Turning it off takes everything back out of the office. The switch is kept in
 `~/.claude-room/config.json`, so every tab on this computer agrees. Phones never get games.
 
 - **Coins** come only from real work, counted by the office from its own history:
@@ -494,6 +495,33 @@ slower, easier to hit, and worth 3 coins. Privacy mode hides what failed. With r
 bugs fade in and out in place instead of crawling. Not on wall displays, phones or the demo.
 
 <img src="docs/screenshots/games-bug-hunt.png" alt="Two red bugs and a golden bug on the office floor, one with a yellow keyboard focus ring" width="420">
+
+#### Arcade
+
+An arcade cabinet stands near the lower desks, with a small score board beside it showing each
+game's best. Click it (or pick **Play arcade games** in the palette) for a full-screen arcade
+with three short games, each over in three minutes at most:
+
+- **Merge Conflict**: coloured code lines fall in stacks of three. Move them, turn the colours
+  and line up three or more of one colour (in a row, a column or a diagonal) to resolve them.
+  It speeds up as you go, and ends when the stack reaches the top.
+- **Deploy Dash**: run through a server room. Jump the bugs, duck the cables, grab the green
+  checks. Your score is the distance plus 50 a check.
+- **Bug Squash**: bugs come down in eight waves. Squash them before they reach the desks.
+  Quick squashes in a row make a combo, up to ×5.
+
+Play with the arrow keys (or WASD) and Space, the mouse, or touch (on-screen buttons and taps).
+Esc or P pauses. **Calm speed** slows every game down; it starts on when your system asks for
+less motion. Sounds use the office's sound setting. The top 10 scores of each game are kept in
+this browser only. When an agent needs you (an approval or a question), the arcade pauses and a
+banner names the agent, with a button that takes you to it. Not on wall displays or phones.
+
+|                                                                                                                                               |                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/games-arcade-office.png" alt="A purple arcade cabinet and a small score board with three best scores" width="420"> | <img src="docs/screenshots/games-arcade.png" alt="The arcade: three games with their best scores and the high score card" width="420"> |
+| The cabinet and its score board                                                                                                               | The arcade and its high scores                                                                                                         |
+
+<img src="docs/screenshots/games-arcade-merge.png" alt="Merge Conflict: stacks of coloured code lines on a dark board, the next piece beside it" width="420">
 
 ### While you were away
 
