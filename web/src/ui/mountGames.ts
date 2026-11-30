@@ -16,6 +16,8 @@ export interface MountedGames {
   shop(): (() => void) | null;
   /** Opens the arcade, or null while games are off or still loading. */
   arcade(): (() => void) | null;
+  /** Opens today's puzzle, or null while games are off or still loading. */
+  puzzle(): (() => void) | null;
 }
 
 const $ = (id: string) => document.getElementById(id);
@@ -89,5 +91,6 @@ export function mountGames(d: GamesMountDeps): MountedGames {
     },
     shop: () => running?.openShop ?? null,
     arcade: () => running?.openArcade ?? null,
+    puzzle: () => running?.openPuzzle ?? null,
   };
 }

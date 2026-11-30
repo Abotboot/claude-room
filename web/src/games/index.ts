@@ -8,6 +8,7 @@ import './games.css';
 import { ArcadeCabinet } from './ArcadeCabinet';
 import { BugHunt } from './BugHunt';
 import { mountBugSwitch } from './bug-switch';
+import { DailyPuzzle } from './puzzle/DailyPuzzle';
 import { Shop } from './Shop';
 import type { GamesDeps, RunningGames } from './types';
 
@@ -17,6 +18,10 @@ const huntable = (deps: GamesDeps): boolean => !deps.demo && !deps.readOnly;
 export function startGames(deps: GamesDeps): RunningGames {
   const shop = new Shop(deps);
   const arcade = new ArcadeCabinet(deps);
+  // A wall display only looks: no puzzle to answer there.
+  const puzzle = deps.readOnly
+    ? null
+    : new DailyPuzzle({ ...deps, onCoins: (v) => shop.setView(v) });
   let hunt: BugHunt | null = null;
   const bugsOn = (c: RoomConfig) => c.bugHunt !== false;
   const toggle = huntable(deps)
@@ -42,9 +47,11 @@ export function startGames(deps: GamesDeps): RunningGames {
       toggle?.remove();
       shop.stop();
       arcade.stop();
+      puzzle?.stop();
     },
     openShop: () => shop.open(),
     openArcade: () => void arcade.open(),
+    openPuzzle: puzzle ? () => puzzle.open() : null,
     setConfig: apply,
   };
 }

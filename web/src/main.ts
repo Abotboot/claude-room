@@ -686,6 +686,7 @@ async function boot(): Promise<void> {
       morning: () => paper?.openMorning ?? null,
       shop: () => games.shop(),
       arcade: () => games.arcade(),
+      puzzle: () => games.puzzle(),
     });
 
   // Surprises tied to real events: desk bell, plumber, morning paper, trophy, Friday pizza.

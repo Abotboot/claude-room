@@ -212,6 +212,7 @@ export class OfficeItems {
         });
       case 'shop':
       case 'arcade':
+      case 'puzzle':
         return card(spot.name);
       case 'plant': {
         const where = spot.spot ?? 'right';

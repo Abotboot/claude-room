@@ -56,3 +56,27 @@
   outline: 3px solid #f2c232;
   outline-offset: 2px;
 }
+
+/* Daily puzzle: the snippet in a fixed-width box, and the choices as plain buttons. */
+.item-rows.item-code {
+  gap: 0;
+  padding: 6px 8px;
+  background: var(--card-sunk);
+  border: 2px solid var(--edge);
+}
+.item-code .item-text {
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.puzzle-host .item-rows button.item-link {
+  width: 100%;
+  padding: 6px 8px;
+  border: 2px solid var(--edge);
+  background: var(--card-sunk);
+  color: inherit;
+  text-decoration: none;
+}
+.puzzle-host .item-rows button.item-link:hover {
+  border-color: var(--accent);
+}

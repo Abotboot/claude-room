@@ -28,6 +28,7 @@ export type PaletteAction =
   | { readonly kind: 'bug-hunt' }
   | { readonly kind: 'shop' }
   | { readonly kind: 'arcade' }
+  | { readonly kind: 'puzzle' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -98,6 +99,8 @@ export interface PaletteInput {
   readonly shop?: boolean;
   /** The arcade cabinet is in the office now. */
   readonly arcade?: boolean;
+  /** Today's puzzle can be opened. */
+  readonly puzzle?: boolean;
 }
 
 const cmd = (
@@ -331,6 +334,17 @@ function gameCommands(input: PaletteInput): PaletteCommand[] {
         'deploy dash',
         'bug squash',
         'high scores',
+      ]),
+    );
+  if (input.puzzle)
+    out.push(
+      cmd('puzzle', "Solve today's puzzle", 'View', { kind: 'puzzle' }, 'Games', [
+        'puzzle',
+        'daily',
+        'quiz',
+        'regex',
+        'git',
+        'shell',
       ]),
     );
   return out;

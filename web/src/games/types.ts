@@ -52,6 +52,8 @@ export interface RunningGames {
   stop(): void;
   openShop(): void;
   openArcade(): void;
+  /** Opens today's puzzle; null where there is none (wall displays). */
+  readonly openPuzzle: (() => void) | null;
   /** The office's config changed (Bug Hunt on or off). */
   setConfig(config: RoomConfig): void;
 }

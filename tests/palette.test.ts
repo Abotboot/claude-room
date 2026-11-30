@@ -192,6 +192,10 @@ describe('paletteCommands', () => {
     const arcade = paletteCommands({ ...full, games: true, arcade: true });
     expect(rankCommands(arcade, 'arcade')[0]?.action).toEqual({ kind: 'arcade' });
     expect(rankCommands(arcade, 'deploy dash')[0]?.label).toBe('Play arcade games');
+    expect(off.some((x) => x.key === 'puzzle')).toBe(false);
+    const puzzle = paletteCommands({ ...full, games: true, puzzle: true });
+    expect(rankCommands(puzzle, 'daily puzzle')[0]?.action).toEqual({ kind: 'puzzle' });
+    expect(rankCommands(puzzle, 'regex')[0]?.label).toBe("Solve today's puzzle");
     expect(paletteCommands({ ...full, games: null }).some((x) => x.key === 'games')).toBe(false);
     expect(
       paletteCommands({ ...full, bugHunt: true }).find((x) => x.key === 'bug-hunt')?.label,

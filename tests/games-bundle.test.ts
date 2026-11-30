@@ -16,6 +16,8 @@ const MAIN_BASE_BYTES = 808_772;
 const MAIN_GROWTH_LIMIT = 5 * 1024;
 /** A name only the shop's catalog has: it must be in the games file, never the main one. */
 const GAMES_MARKER = 'Velvet thrones';
+/** Words only a daily puzzle has: they belong in the puzzle file alone. */
+const PUZZLE_MARKER = 'cherry-pick copies just that one commit';
 
 interface Chunk {
   readonly file: string;
@@ -85,6 +87,17 @@ describe('the games add-on bundle', () => {
     expect(manifest['src/games/index.ts']?.dynamicImports).toContain(arcade);
     expect([...staticClosure(manifest, 'src/games/index.ts')]).not.toContain(arcade);
     expect(manifest[arcade]?.file).toMatch(/^assets\/games-/);
+  });
+
+  it('keeps the puzzles in their own file, fetched only when the puzzle card opens', () => {
+    const book = 'src/games/puzzle/puzzle-book.ts';
+    expect(manifest['src/games/index.ts']?.dynamicImports).toContain(book);
+    expect([...staticClosure(manifest, 'src/games/index.ts')]).not.toContain(book);
+    expect(manifest[book]?.file).toMatch(/^assets\/games-/);
+    const games = join(out, manifest['src/games/index.ts']?.file ?? '');
+    const data = join(out, manifest[book]?.file ?? '');
+    expect(readFileSync(games, 'utf8')).not.toContain(PUZZLE_MARKER);
+    expect(readFileSync(data, 'utf8')).toContain(PUZZLE_MARKER);
   });
 
   it('has no games code in the main file, and grows it by less than 5 KB', () => {

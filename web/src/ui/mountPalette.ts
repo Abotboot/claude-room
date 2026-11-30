@@ -38,6 +38,8 @@ export interface PaletteDeps {
   readonly shop?: () => (() => void) | null;
   /** Opens the arcade; gives null while games are off. */
   readonly arcade?: () => (() => void) | null;
+  /** Opens today's puzzle; gives null while games are off. */
+  readonly puzzle?: () => (() => void) | null;
 }
 
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
@@ -111,6 +113,7 @@ function readPage(deps: PaletteDeps): PaletteInput {
     games: c && usable('settings-games') ? pressed('settings-games') : null,
     shop: !!deps.shop?.(),
     arcade: !!deps.arcade?.(),
+    puzzle: !!deps.puzzle?.(),
     bugHunt: c && usable('settings-bug-hunt') ? pressed('settings-bug-hunt') : null,
   };
 }
@@ -180,6 +183,8 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
       return deps.shop?.()?.();
     case 'arcade':
       return deps.arcade?.()?.();
+    case 'puzzle':
+      return deps.puzzle?.()?.();
     case 'help':
       return help.open();
   }

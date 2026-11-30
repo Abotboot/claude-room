@@ -148,7 +148,7 @@ export class ItemCard {
     const bar = s.progress ? [progressBar(s.progress)] : [];
     if (s.rows.length === 0)
       return s.empty ? [heading, ...bar, el('p', 'item-empty', s.empty)] : [];
-    const list = el('ul', 'item-rows');
+    const list = el('ul', s.code ? 'item-rows item-code' : 'item-rows');
     for (const r of s.rows) {
       const li = el('li', 'item-row');
       const action = r.action;
