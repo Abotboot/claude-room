@@ -448,9 +448,10 @@ show the full office, and the stream overlay shows none of it.
 
 Off by default. Turn on **Get games** in Settings, under Games (or type `games` in the command
 palette and pick **Turn on games**). Until then nothing game-related is downloaded or runs: the
-game code is a separate file of about 27 KB (11 KB zipped) that the page fetches only when the
+game code is a separate file of about 33 KB (13 KB zipped) that the page fetches only when the
 switch is on. The arcade's games are one more file of about 21 KB (9 KB zipped), fetched the
-first time you open the cabinet. Turning it off takes everything back out of the office. The switch is kept in
+first time you open the cabinet, and the daily puzzles one of about 10 KB (4 KB zipped), fetched
+the first time you open the puzzle. Turning it off takes everything back out of the office. The switch is kept in
 `~/.claude-room/config.json`, so every tab on this computer agrees. Phones never get games.
 
 - **Coins** come only from real work, counted by the office from its own history:
@@ -463,6 +464,7 @@ first time you open the cabinet. Turning it off takes everything back out of the
   | Checks on a pull request turn green (GitHub in the office on) | 5     | 25           |
   | A pull request is merged with `gh pr merge` (GitHub on)       | 10    | 50           |
   | A bug squashed in Bug Hunt (one per real failure; golden: 3)  | 1     | 20           |
+  | Today's puzzle answered right (one try a day)                 | 5     | 5            |
 
   The daily caps mean a flood of events can never earn more than a normal busy day. When games
   are first turned on, the last week of history counts.
@@ -474,8 +476,9 @@ first time you open the cabinet. Turning it off takes everything back out of the
   item you own to put it away or use it again. Everything is just for looks.
 
 The coins are kept in `~/.claude-room/coins.json` (private to you). Only the office writes it: the
-page can read the coins, buy and pick what is in use, and the only way it can add a coin is a
-Bug Hunt squash, which the office checks against a real failed step. Wall displays (kiosk) show
+page can read the coins, buy and pick what is in use, and the only ways it can add a coin are a
+Bug Hunt squash, which the office checks against a real failed step, and the day's puzzle,
+which the office checks against its own copy. Wall displays (kiosk) show
 the shop but cannot buy. The demo has no coins.
 
 |                                                                                                                                                       |                                                                                                                                               |
@@ -522,6 +525,29 @@ banner names the agent, with a button that takes you to it. Not on wall displays
 | The cabinet and its score board                                                                                                               | The arcade and its high scores                                                                                                         |
 
 <img src="docs/screenshots/games-arcade-merge.png" alt="Merge Conflict: stacks of coloured code lines on a dark board, the next piece beside it" width="420">
+
+#### Daily puzzle
+
+One small developer puzzle a day, with games on. A yellow sticky note hangs on the wall next to
+the whiteboard until you answer it. Click it (or pick **Solve today's puzzle** in the palette).
+The kinds take turns, day by day:
+
+- **Shell output**: what does this short shell command print?
+- **Spot the bug**: what is wrong in a 5-line snippet?
+- **Regex match**: which string matches the pattern?
+- **Git puzzle**: which command gets you there?
+
+There are 32 hand-written puzzles built in. The day picks one: the same day always gets the same
+puzzle, and none comes back within 30 days. Nothing is fetched from the internet and no model is
+asked. Pick one of the 3 or 4 answers. You get one try a day, then the card shows the right answer
+and why. A right answer pays 5 coins, once a day; the office checks it. Your streak (right
+answers on days in a row) and your best are kept in this browser. Not on wall displays or phones;
+the demo plays along but pays nothing.
+
+|                                                                                                                                                                |                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/games-puzzle.png" alt="A yellow sticky note with a question mark beside the whiteboard, and today's regex puzzle card" width="420"> | <img src="docs/screenshots/games-puzzle-answer.png" alt="The answered puzzle: the right choice, plus 5 coins, a 1-day streak and why" width="300"> |
+| The note and today's puzzle                                                                                                                                    | Answered: the coins, the streak and why                                                                                                            |
 
 ### While you were away
 
