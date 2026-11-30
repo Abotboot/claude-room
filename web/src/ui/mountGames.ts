@@ -1,5 +1,5 @@
 import { emptyConfig, withGames, type RoomConfig } from '../../../src/shared/config';
-import type { GamesDeps, RunningGames } from '../games/types';
+import type { PageDeps, RunningGames } from '../games/types';
 import { chunkFailureText, loadChunk } from '../net/lazy';
 
 export interface GamesMountDeps {
@@ -7,7 +7,7 @@ export interface GamesMountDeps {
   readonly allowed: boolean;
   readonly save: (config: RoomConfig) => Promise<RoomConfig>;
   /** What the games need from the page, asked once they are loaded. */
-  readonly page: () => GamesDeps;
+  readonly page: () => PageDeps;
 }
 
 export interface MountedGames {
@@ -54,7 +54,7 @@ export function mountGames(d: GamesMountDeps): MountedGames {
     try {
       const games = await loadChunk(() => import('../games/index'));
       if (mine !== seq) return;
-      running = games.startGames(d.page());
+      running = games.startGames({ ...d.page(), config: () => config, save: d.save });
       say(STATUS.on);
     } catch (err) {
       if (mine !== seq) return;
@@ -82,6 +82,7 @@ export function mountGames(d: GamesMountDeps): MountedGames {
   return {
     setConfig(next) {
       config = next;
+      running?.setConfig(next);
       apply(d.allowed && next.games === true);
     },
     shop: () => running?.openShop ?? null,

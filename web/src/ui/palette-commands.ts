@@ -25,6 +25,7 @@ export type PaletteAction =
   | { readonly kind: 'surprises' }
   | { readonly kind: 'morning' }
   | { readonly kind: 'games' }
+  | { readonly kind: 'bug-hunt' }
   | { readonly kind: 'shop' }
   | { readonly kind: 'help' };
 
@@ -90,6 +91,8 @@ export interface PaletteInput {
   readonly morning?: boolean;
   /** The games add-on: on or off, or null where there is no such switch (phones). */
   readonly games?: boolean | null;
+  /** Bug Hunt (games on only): on or off, or null while there is no such switch. */
+  readonly bugHunt?: boolean | null;
   /** The games' shop is in the office now. */
   readonly shop?: boolean;
 }
@@ -293,6 +296,17 @@ function gameCommands(input: PaletteInput): PaletteCommand[] {
         { kind: 'games' },
         'Settings',
         ['games', 'play', 'coins', 'shop', 'add-on', 'fun'],
+      ),
+    );
+  if (input.bugHunt !== undefined && input.bugHunt !== null)
+    out.push(
+      cmd(
+        'bug-hunt',
+        input.bugHunt ? 'Turn bug hunt off' : 'Turn on bug hunt',
+        'View',
+        { kind: 'bug-hunt' },
+        'Games',
+        ['bugs', 'bug hunt', 'squash', 'failures', 'game'],
       ),
     );
   if (input.shop)

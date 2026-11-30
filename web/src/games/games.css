@@ -28,3 +28,31 @@
     transform: translateY(-4px) scale(1.25);
   }
 }
+
+/* Bug Hunt: one button per bug, for the keyboard. Invisible until focused, then a ring over
+   the bug on screen (clicks and taps go to the bug in the office itself). */
+.bug-buttons {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.bug-button {
+  position: absolute;
+  left: -100px;
+  top: -100px;
+  width: 48px;
+  height: 48px;
+  margin: -36px 0 0 -24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+.bug-button:focus {
+  opacity: 1;
+  outline: 3px solid #f2c232;
+  outline-offset: 2px;
+}

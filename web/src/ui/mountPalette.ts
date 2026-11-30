@@ -108,6 +108,7 @@ function readPage(deps: PaletteDeps): PaletteInput {
     morning: !!deps.morning?.(),
     games: c && usable('settings-games') ? pressed('settings-games') : null,
     shop: !!deps.shop?.(),
+    bugHunt: c && usable('settings-bug-hunt') ? pressed('settings-bug-hunt') : null,
   };
 }
 
@@ -170,6 +171,8 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
       return deps.morning?.()?.();
     case 'games':
       return $('settings-games')?.click();
+    case 'bug-hunt':
+      return $('settings-bug-hunt')?.click();
     case 'shop':
       return deps.shop?.()?.();
     case 'help':

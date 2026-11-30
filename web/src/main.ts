@@ -580,6 +580,12 @@ async function boot(): Promise<void> {
       theme: () => office.sceneTheme(),
       classic: () => worlds.classic(),
       setItem: (spot, open) => mounted?.setExtra(spot, open),
+      room: () => roomState && forShow(roomState),
+      everyone: () => latest && forShow(latest),
+      privacy: () => privacy || phone.forcePrivacy,
+      hideNames: named,
+      live: () => !inReplay,
+      monitor: pick,
     }),
   });
   // Opt-ins are status only: asked from the office each time the panel opens.

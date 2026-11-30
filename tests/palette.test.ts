@@ -189,6 +189,11 @@ describe('paletteCommands', () => {
     expect(on.find((x) => x.key === 'games')?.label).toBe('Turn games off');
     expect(rankCommands(on, 'coins')[0]?.action).toEqual({ kind: 'shop' });
     expect(paletteCommands({ ...full, games: null }).some((x) => x.key === 'games')).toBe(false);
+    expect(
+      paletteCommands({ ...full, bugHunt: true }).find((x) => x.key === 'bug-hunt')?.label,
+    ).toBe('Turn bug hunt off');
+    const bugsOff = paletteCommands({ ...full, bugHunt: false });
+    expect(rankCommands(bugsOff, 'bug hunt')[0]?.action).toEqual({ kind: 'bug-hunt' });
   });
 
   it('names the switch the other way when privacy or replay is on', () => {

@@ -96,7 +96,8 @@ export class Shop {
     else this.render();
   }
 
-  private setView(next: CoinView): void {
+  /** New coins from elsewhere (a squashed bug). */
+  setView(next: CoinView): void {
     const gained = this.view !== null && next.balance > this.view.balance;
     this.view = next;
     this.renderBadge(gained);

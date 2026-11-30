@@ -3,10 +3,13 @@
  * from the main page adds nothing to its bundle.
  */
 import type { Container } from 'pixi.js';
+import type { RoomConfig } from '../../../src/shared/config';
+import type { RoomState } from '../../../src/shared/state';
 import type { Hotspot } from '../scene/hotspots';
 import type { Theme } from '../scene/office-look';
 
-export interface GamesDeps {
+/** What the page itself hands over (the switch adds the office's config). */
+export interface PageDeps {
   /** The people's layer: game pieces stand among them, sorted by where they meet the floor. */
   readonly actors: Container;
   /** Where cards and dialogs go (the office stage). */
@@ -21,10 +24,30 @@ export interface GamesDeps {
   readonly toast: (text: string) => void;
   /** Adds one office item (the shop counter) and how it opens; null takes it away. */
   readonly setItem: (spot: Hotspot | null, open: (() => void) | null) => void;
+  /** The room on screen as it may be shown (privacy and hidden names applied). */
+  readonly room: () => RoomState | null;
+  /** Every agent in the office (all rooms), as it may be shown: for names. */
+  readonly everyone: () => RoomState | null;
+  /** Privacy mode: text from agent work stays hidden. */
+  readonly privacy: () => boolean;
+  /** Project names are hidden (privacy mode with "Hide project names"). */
+  readonly hideNames: () => boolean;
+  /** The live office is on screen (not a replay). */
+  readonly live: () => boolean;
+  /** Opens an agent's monitor. */
+  readonly monitor: (agentId: string) => void;
+}
+
+export interface GamesDeps extends PageDeps {
+  /** The office's config now, and how to save a change (every tab follows it). */
+  readonly config: () => RoomConfig;
+  readonly save: (config: RoomConfig) => Promise<RoomConfig>;
 }
 
 export interface RunningGames {
   /** Takes everything out of the office and stops every game timer. */
   stop(): void;
   openShop(): void;
+  /** The office's config changed (Bug Hunt on or off). */
+  setConfig(config: RoomConfig): void;
 }
