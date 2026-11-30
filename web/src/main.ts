@@ -22,7 +22,7 @@ import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
 import { CanvasRecorder } from './stats/Recorder';
 import { StatsPanel } from './stats/StatsPanel';
-import { InsightsPanel } from './stats/InsightsPanel';
+import { InsightsPanel, fetchInsights } from './stats/InsightsPanel';
 import { WaitNotifier } from './ui/bell';
 import { CostToday } from './ui/costToday';
 import { applyViewMode } from './ui/kiosk';
@@ -37,6 +37,7 @@ import { RoomDecor } from './scene/RoomDecor';
 import { Rain } from './scene/Rain';
 import { Visitors } from './scene/Visitors';
 import { mountNewspaper } from './ui/mountNewspaper';
+import { mountSurprises } from './ui/mountSurprises';
 import { LAYOUT, walkableGrid } from './scene/layout';
 import { konamiStep } from './scene/rare';
 import { CameraRig } from './scene/CameraRig';
@@ -672,9 +673,20 @@ async function boot(): Promise<void> {
       insights: openWeek,
       budget: phone.phone ? null : () => budget.guard.focus(),
       level: level?.open ?? null,
+      morning: () => paper?.openMorning ?? null,
     });
 
-  const handlers: FeedHandlers = {
+  // Surprises tied to real events: desk bell, plumber, morning paper, trophy, Friday pizza.
+  const surprises = mountSurprises({
+    fx: director.fx,
+    visitors,
+    sound,
+    paper,
+    note: (text) => toasts.note(text),
+    live: () => !inReplay && fxOn && !focus && !view.overlay && !phone.phone,
+    weekHours: insights ? async () => (await fetchInsights()).week.activeHours : null,
+  });
+  const handlers: FeedHandlers = surprises.wrap({
     onState: (s) => {
       liveState = s;
       costTodayUsd = costToday.update(s);
@@ -714,7 +726,7 @@ async function boot(): Promise<void> {
       mounted?.items.refresh();
       renderDesk();
     },
-  };
+  });
 
   // Every frame while something moves, a few a second while the room is calm.
   const pacer = new FramePacer(
@@ -746,6 +758,7 @@ async function boot(): Promise<void> {
       items: () => mounted,
       workflow,
       budget,
+      surprises: () => ({ ...surprises.snapshot(), paper: paper?.morningDay() ?? null }),
     });
   }
   // The demo script (and its copy of the reducer) loads only for ?demo.

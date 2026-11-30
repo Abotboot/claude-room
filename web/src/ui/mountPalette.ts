@@ -32,6 +32,8 @@ export interface PaletteDeps {
   readonly budget?: (() => void) | null;
   /** Opens the office level card, or null where there is none (phones, the demo). */
   readonly level?: (() => void) | null;
+  /** Opens today's morning paper; gives null while there is none on the desk. */
+  readonly morning?: () => (() => void) | null;
 }
 
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
@@ -100,6 +102,8 @@ function readPage(deps: PaletteDeps): PaletteInput {
     level: !!deps.level && $('level-seg')?.hidden === false,
     unlockAll: c && usable('settings-unlock-all') ? pressed('settings-unlock-all') : null,
     coffeeTalk: c && usable('settings-coffee-talk') ? pressed('settings-coffee-talk') : null,
+    surprises: c && usable('settings-surprises') ? pressed('settings-surprises') : null,
+    morning: !!deps.morning?.(),
   };
 }
 
@@ -156,6 +160,10 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
       return $('settings-unlock-all')?.click();
     case 'coffee-talk':
       return $('settings-coffee-talk')?.click();
+    case 'surprises':
+      return $('settings-surprises')?.click();
+    case 'morning':
+      return deps.morning?.()?.();
     case 'help':
       return help.open();
   }

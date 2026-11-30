@@ -135,6 +135,8 @@ export class Visitors {
   /** Called visitors (plumber, client) and until when they stay. */
   private readonly calls = new Map<VisitorKind, number>();
   private readonly holds = new Set<VisitorKind>();
+  /** Where a called visitor goes instead of their usual spot. */
+  private readonly spots = new Map<VisitorKind, Point>();
 
   constructor(
     private readonly actors: Container,
@@ -172,12 +174,26 @@ export class Visitors {
     return [...this.here.keys()].sort();
   }
 
-  /** Asks someone over for a while (the plumber for a stuck agent, the client for a party). */
-  call(kind: VisitorKind, ms: number): void {
+  /**
+   * Asks someone over for a while (the plumber for a stuck agent, the client for a party).
+   * `at` sends them to a given spot (the plumber to the GitHub rack when checks turn red).
+   */
+  call(kind: VisitorKind, ms: number, at?: Point): void {
+    if (at) this.goTo(kind, at);
     const until = Date.now() + ms;
     if ((this.calls.get(kind) ?? 0) >= until) return;
     this.calls.set(kind, until);
     if (!this.here.has(kind)) this.sinceCheck = CHECK_MS;
+  }
+
+  /** The next visit of `kind` goes to `at`; one here now walks over. */
+  private goTo(kind: VisitorKind, at: Point): void {
+    this.spots.set(kind, at);
+    const v = this.here.get(kind);
+    if (v && v.phase !== 'out' && INDOOR.has(kind)) {
+      v.phase = 'in';
+      v.path = this.route(v.position, at);
+    }
   }
 
   /**
@@ -235,13 +251,14 @@ export class Visitors {
     if (INDOOR.has(kind)) {
       const from = kind === 'cat' ? CAT_DOOR : DOOR;
       const to =
-        kind === 'cat'
+        this.spots.get(kind) ??
+        (kind === 'cat'
           ? pick(CAT_SPOTS)
           : kind === 'plumber'
             ? pick(PLUMBER_SPOTS)
             : kind === 'mail'
               ? MAIL_AT
-              : CLIENT_AT;
+              : CLIENT_AT);
       const v = new Visitor(kind, this.frames[kind], from);
       v.path = this.route(from, to);
       this.actors.addChild(v);
@@ -264,6 +281,7 @@ export class Visitors {
 
   private leave(v: Visitor): void {
     v.phase = 'out';
+    this.spots.delete(v.kind);
     if (v.kind === 'cat') v.path = this.route(v.position, CAT_DOOR);
     else if (INDOOR.has(v.kind)) v.path = this.route(v.position, DOOR);
     else if (v.kind === 'cleaner') v.path = [{ x: v.x, y: v.y - 60 }];

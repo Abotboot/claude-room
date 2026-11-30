@@ -63,3 +63,19 @@ export function saveCoffeeTalk(on: boolean): void {
     // Not remembered in a private window.
   }
 }
+
+const SURPRISES_KEY = 'claude-room.surprises';
+export function loadSurprises(): boolean {
+  try {
+    return localStorage.getItem(SURPRISES_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+export function saveSurprises(on: boolean): void {
+  try {
+    localStorage.setItem(SURPRISES_KEY, on ? '1' : '0');
+  } catch {
+    // Not remembered in a private window.
+  }
+}
