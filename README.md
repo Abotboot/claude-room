@@ -115,6 +115,8 @@ Plugin files: `.claude-plugin/plugin.json` (manifest), `hooks/hooks.json` (the h
 sync with the installer by a unit test) and `.claude-plugin/marketplace.json` (lists the plugin,
 fetched from the `claude-room` npm package).
 
+If Claude Room made you smile, a ⭐ on GitHub helps other people find it.
+
 ## What you see
 
 | On screen                                              | What Claude is doing                                    |
