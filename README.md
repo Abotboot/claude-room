@@ -324,8 +324,9 @@ overlay or phone view. While no agent is in the room, a note says how agents wal
 check the setup with `npx claude-room doctor`.
 
 The bottom bar keeps the everyday buttons (sound, privacy, replay, bell, items, stats,
-recording, mini window). Everything else is in one **Settings** panel: the **Settings** button at
-the top of the sidebar, beside the title. Its section tabs stay pinned while you scroll:
+recording, mini window). Everything else is in one **Settings** panel. The menu bar across the top
+of the office opens it: **Settings**, or any section by name to go straight there. The section
+tabs inside the panel stay pinned while you scroll:
 
 - **Look:** office world (see [Worlds](#worlds)), everything unlocked (see [The office grows](#the-office-grows)), lighting, page theme, office colours, season and holiday decorations, and the decor
   (rug, plants, desk items, posters, employee of the month).

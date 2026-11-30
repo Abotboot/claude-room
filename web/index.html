@@ -27,6 +27,34 @@
   <body>
     <main class="app">
       <section class="stage" aria-label="Animated office">
+        <nav id="menubar" class="menubar" aria-label="Settings menu">
+          <button
+            type="button"
+            id="settings-toggle"
+            class="gear"
+            aria-label="Settings"
+            title="Settings: look, sound, privacy, opt-ins and characters"
+            aria-controls="settings"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M7 1h2v2h2v1h1v1h1v2h2v2h-2v2h-1v1h-1v1H9v2H7v-2H5v-1H4v-1H3V9H1V7h2V5h1V4h1V3h2zm0 4v1H6v1H5v2h1v1h1v1h2v-1h1V9h1V7h-1V6H9V5z"
+              />
+            </svg>
+            <span class="gear-label">Settings</span>
+          </button>
+          <button type="button" data-open-section="settings-sec-look">Look</button>
+          <button type="button" data-open-section="settings-sec-sound">Sound</button>
+          <button type="button" data-open-section="settings-sec-privacy">Privacy</button>
+          <button type="button" data-open-section="settings-sec-office">Office</button>
+          <button type="button" data-open-section="settings-sec-games" id="menu-games">
+            Games
+          </button>
+          <button type="button" data-open-section="settings-sec-optins">Opt-ins</button>
+          <button type="button" data-open-section="settings-sec-characters">Characters</button>
+        </nav>
         <div id="canvas"></div>
         <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
         <div id="empty" class="empty" hidden>
@@ -380,23 +408,6 @@
                 <span id="status" class="status" role="status">connecting</span>
               </div>
             </div>
-            <button
-              type="button"
-              id="settings-toggle"
-              class="gear"
-              aria-label="Settings"
-              title="Settings: look, sound, privacy, opt-ins and characters"
-              aria-controls="settings"
-              aria-expanded="false"
-            >
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path
-                  fill="currentColor"
-                  d="M7 1h2v2h2v1h1v1h1v2h2v2h-2v2h-1v1h-1v1H9v2H7v-2H5v-1H4v-1H3V9H1V7h2V5h1V4h1V3h2zm0 4v1H6v1H5v2h1v1h1v1h2v-1h1V9h1V7h-1V6H9V5z"
-                />
-              </svg>
-              <span class="gear-label">Settings</span>
-            </button>
           </div>
           <div class="chips">
             <span class="chip"

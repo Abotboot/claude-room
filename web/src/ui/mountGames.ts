@@ -38,7 +38,7 @@ const STATUS = {
 export function mountGames(d: GamesMountDeps): MountedGames {
   const button = $('settings-games');
   const status = $('settings-games-status');
-  for (const id of ['settings-sec-games', 'settings-games-box', 'settings-nav-games'])
+  for (const id of ['settings-sec-games', 'settings-games-box', 'settings-nav-games', 'menu-games'])
     if (!d.allowed) $(id)?.setAttribute('hidden', '');
   let config = emptyConfig();
   let running: RunningGames | null = null;
