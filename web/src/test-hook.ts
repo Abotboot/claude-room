@@ -41,6 +41,7 @@ export function exposeTestHook(p: TestHookParts): void {
     chars: () => p.director.snapshot(),
     frames: () => frames,
     planes: () => p.director.planesInFlight,
+    talk: () => p.director.talk.current,
     camera: () => p.camera.current,
     layers: () => [...p.layers()],
     visitors: () => p.visitors.present(),

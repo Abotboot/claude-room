@@ -21,6 +21,7 @@ export type PaletteAction =
   | { readonly kind: 'budget' }
   | { readonly kind: 'level' }
   | { readonly kind: 'unlock-all' }
+  | { readonly kind: 'coffee-talk' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -77,6 +78,8 @@ export interface PaletteInput {
   readonly level?: boolean;
   /** "Everything unlocked": on or off, or null where there is no such switch. */
   readonly unlockAll?: boolean | null;
+  /** Coffee talk (agents chat on breaks): on or off, or null where there is no such switch. */
+  readonly coffeeTalk?: boolean | null;
 }
 
 const cmd = (
@@ -221,7 +224,7 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
         'guard',
       ]),
     );
-  return [...out, ...levelCommands(input)];
+  return [...out, ...levelCommands(input), ...officeCommands(input)];
 }
 
 function levelCommands(input: PaletteInput): PaletteCommand[] {
@@ -249,6 +252,20 @@ function levelCommands(input: PaletteInput): PaletteCommand[] {
       ),
     );
   return out;
+}
+
+function officeCommands(input: PaletteInput): PaletteCommand[] {
+  if (input.coffeeTalk === undefined || input.coffeeTalk === null) return [];
+  return [
+    cmd(
+      'coffee-talk',
+      input.coffeeTalk ? 'Turn coffee talk off' : 'Turn coffee talk on',
+      'View',
+      { kind: 'coffee-talk' },
+      'Settings',
+      ['coffee', 'talk', 'chat', 'break', 'speech', 'bubbles', 'sofa'],
+    ),
+  ];
 }
 
 /** Every command the page offers now: agents first, then items, the view and the look. */

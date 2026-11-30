@@ -99,6 +99,7 @@ function readPage(deps: PaletteDeps): PaletteInput {
     budget: c && usable('settings-toggle') && !!deps.budget,
     level: !!deps.level && $('level-seg')?.hidden === false,
     unlockAll: c && usable('settings-unlock-all') ? pressed('settings-unlock-all') : null,
+    coffeeTalk: c && usable('settings-coffee-talk') ? pressed('settings-coffee-talk') : null,
   };
 }
 
@@ -153,6 +154,8 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
       return deps.level?.();
     case 'unlock-all':
       return $('settings-unlock-all')?.click();
+    case 'coffee-talk':
+      return $('settings-coffee-talk')?.click();
     case 'help':
       return help.open();
   }

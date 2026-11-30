@@ -54,6 +54,7 @@ import { createRooms } from './ui/room-feed';
 import { exposeTestHook } from './test-hook';
 import { mountWorlds } from './worlds/mountWorlds';
 import { bindSwitch } from './ui/switches';
+import { mountCoffeeTalk } from './ui/mountCoffeeTalk';
 import { SettingsPanel } from './ui/settings';
 import { Sidebar } from './ui/sidebar';
 import { Selection, deskOf, taskAgent, wallAgent } from './ui/selection';
@@ -507,6 +508,12 @@ async function boot(): Promise<void> {
     stuckAlerts = on;
     notifier.setStuckAlerts(on && !phone.phone);
     saveStuckAlerts(on);
+  });
+  // Coffee talk: agents on a break swap a line about their real work (not on phones).
+  mountCoffeeTalk(director.talk, {
+    log: () => liveLog,
+    hidden: () => privacy || phone.forcePrivacy || view.kiosk || view.overlay,
+    live: () => !phone.phone && !inReplay,
   });
   bindSwitch('settings-hide-names', hideNames, (on) => {
     hideNames = on;
