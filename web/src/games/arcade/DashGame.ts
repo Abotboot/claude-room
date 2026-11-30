@@ -41,19 +41,53 @@ function drawRoom(ctx: CanvasRenderingContext2D, distance: number): void {
   for (let x = -tile; x < DASH_W; x += 32) fill(ctx, x, GROUND, 2, DASH_H - GROUND, '#3a2f49');
 }
 
+/** A beetle seen from the side, head to the left (towards the runner), in its 24×18 box. */
+function drawBug(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  const legs = Math.floor(x / 6) % 2;
+  for (const lx of [8, 13, 18]) fill(ctx, x + lx + legs, y + 14, 2, 4, INK);
+  fill(ctx, x + 1, y + 1, 2, 2, INK);
+  fill(ctx, x + 3, y + 2, 2, 5, INK);
+  fill(ctx, x + 6, y + 3, 16, 12, INK);
+  fill(ctx, x + 4, y + 5, 20, 8, INK);
+  fill(ctx, x + 8, y + 4, 13, 9, '#e0644a');
+  fill(ctx, x + 14, y + 4, 1, 9, INK);
+  fill(ctx, x + 10, y + 6, 2, 2, INK);
+  fill(ctx, x + 17, y + 8, 2, 2, INK);
+  fill(ctx, x, y + 6, 7, 7, INK);
+  fill(ctx, x + 2, y + 8, 2, 2, CREAM);
+}
+
+/** A loose loop of cable hanging from the ceiling, its plug at the bottom of the box. */
+function drawCable(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void {
+  const wire = '#f2c232';
+  const bottom = y + h - 10;
+  for (const wx of [x + 4, x + w - 9]) {
+    fill(ctx, wx, 0, 5, bottom + 4, INK);
+    fill(ctx, wx + 1, 0, 3, bottom + 3, wire);
+  }
+  fill(ctx, x + 4, bottom - 1, w - 8, 5, INK);
+  fill(ctx, x + 5, bottom, w - 10, 3, wire);
+  const px = x + w / 2 - 6;
+  fill(ctx, px, bottom + 2, 12, 8, INK);
+  fill(ctx, px + 2, bottom + 3, 8, 5, '#9aa3b5');
+  fill(ctx, px + 3, y + h - 2, 2, 2, INK);
+  fill(ctx, px + 7, y + h - 2, 2, 2, INK);
+}
+
 function drawThing(ctx: CanvasRenderingContext2D, t: Thing): void {
   const { x, y, w, h } = t.box;
   if (t.kind === 'bug') {
-    fill(ctx, x + 2, y + 4, w - 4, h - 8, '#e0644a');
-    fill(ctx, x + w - 8, y + 2, 6, 6, INK);
-    for (const lx of [4, 10, 16]) fill(ctx, x + lx, y + h - 4, 2, 4, INK);
+    drawBug(ctx, x, y);
     return;
   }
   if (t.kind === 'cable') {
-    fill(ctx, x + w / 2 - 1, 0, 3, y + 8, INK);
-    fill(ctx, x, y, w, h, INK);
-    fill(ctx, x + 3, y + 3, w - 6, h - 6, '#f2c232');
-    fill(ctx, x + 6, y + h / 2 - 2, w - 12, 4, INK);
+    drawCable(ctx, x, y, w, h);
     return;
   }
   fill(ctx, x, y, w, h, '#62b86f');
