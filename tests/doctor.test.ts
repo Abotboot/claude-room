@@ -20,6 +20,7 @@ const healthy: DoctorFacts = {
   port: { checked: 4777, hooks: 4777, fallback: 4777 },
   server: 'office',
   serverInfo: null,
+  autostart: { on: false, appVersion: null, loginItem: false, version: '1.2.3' },
 };
 const run = (patch: Partial<DoctorFacts>): Check[] => doctorChecks({ ...healthy, ...patch });
 const fails = (checks: Check[]) => checks.filter((c) => c.status === 'fail');
@@ -60,11 +61,64 @@ describe('doctor checks', () => {
       { messages: { ...healthy.messages, on: true }, serverInfo: { port: 4777, alive: true } },
       { github: { on: false, broken: true, ghFound: false } },
       { github: { on: true, broken: false, ghFound: false } },
+      { loginItem: 'node-missing' },
+      { autostart: { ...healthy.autostart, on: true } },
     ];
     for (const patch of broken) {
       const c = only(patch);
       expect(c.fix.length).toBeGreaterThan(10);
     }
+  });
+
+  it('does not call autostart on when it is blocked, and flags a failed start', () => {
+    const line = (patch: Partial<DoctorFacts>) =>
+      run(patch).find((c) => c.text.startsWith('Office starts by itself')) as Check;
+    const on = { ...healthy.autostart, on: true, appVersion: '1.2.3' };
+    const blocked = line({ autostart: { ...on, blocked: true } });
+    expect(blocked.status).toBe('info');
+    expect(blocked.text).toContain('stays off while CLAUDE_ROOM_HOME or CLAUDE_CONFIG_DIR is set');
+    const failed = line({ autostart: { ...on, failed: { log: '/r/office.log' } } });
+    expect(failed.status).toBe('fail');
+    expect(failed.fix).toContain('/r/office.log');
+  });
+
+  it('says whether the office starts by itself, and fixes a missing or old copy', () => {
+    const line = (patch: Partial<DoctorFacts>) =>
+      run(patch).find((c) => c.text.startsWith('Office starts by itself')) as Check;
+    const off = line({});
+    expect(off.status).toBe('ok');
+    expect(off.text).toBe('Office starts by itself: off');
+    expect(off.fix).toBe('Turn on: npx claude-room install --autostart');
+
+    const fine = line({ autostart: { ...healthy.autostart, on: true, appVersion: '1.2.3' } });
+    expect(fine.status).toBe('ok');
+    expect(fine.fix).toBe('Turn off: npx claude-room install --no-autostart');
+
+    const missing = only({ autostart: { ...healthy.autostart, on: true, appVersion: null } });
+    expect(missing.text).toMatch(/copy of the office is missing/);
+    expect(missing.fix).toBe('Run: npx claude-room install --autostart');
+    const old = only({ autostart: { ...healthy.autostart, on: true, appVersion: '1.0.0' } });
+    expect(old.text).toMatch(/copy of the office is old/);
+    expect(old.fix).toBe('Run: npx claude-room install --autostart');
+    // An older doctor (say a cached npx) must not call a newer copy old, nor offer a downgrade.
+    const newer = line({ autostart: { ...healthy.autostart, on: true, appVersion: '9.0.0' } });
+    expect(newer.status).toBe('ok');
+    expect(newer.fix).toBe('Turn off: npx claude-room install --no-autostart');
+    const newerLogin = run({
+      autostart: { ...healthy.autostart, loginItem: true, appVersion: '9.0.0' },
+    });
+    expect(fails(newerLogin)).toEqual([]);
+
+    // Start at login runs the same copy, so it needs it too.
+    const login = only({ autostart: { ...healthy.autostart, loginItem: true } });
+    expect(login.fix).toBe('Run: npx claude-room install --start-at-login');
+  });
+
+  it('says nothing about a working login item', () => {
+    expect(fails(run({ loginItem: 'on' }))).toEqual([]);
+    expect(only({ loginItem: 'node-missing' }).fix).toBe(
+      'Run: npx claude-room install --start-at-login',
+    );
   });
 
   it('names the exact commands', () => {
@@ -132,6 +186,8 @@ describe('doctor facts', () => {
     approve: null,
     messages: null,
     github: null,
+    autostart: false,
+    startAtLogin: null,
   };
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), 'claude-room-doctor-'));
@@ -158,6 +214,17 @@ describe('doctor facts', () => {
     expect(f.github.on).toBe(true);
     expect(f.port).toEqual({ checked: 1, hooks: 1, fallback: 4777 });
     expect(f.server).toBe('nothing');
+    expect(f.autostart).toMatchObject({ on: false, appVersion: null, loginItem: false });
+  });
+
+  it('reads the version of the app copy', async () => {
+    const app = join(home, '.claude-room', 'app');
+    mkdirSync(app, { recursive: true });
+    writeFileSync(join(home, '.claude-room', 'autostart.json'), '{"version":1,"enabled":true}');
+    writeFileSync(join(app, 'version.txt'), '9.9.9');
+    expect((await gatherFacts(1)).autostart).toMatchObject({ on: true, appVersion: null });
+    writeFileSync(join(app, 'office.mjs'), '');
+    expect((await gatherFacts(1)).autostart).toMatchObject({ on: true, appVersion: '9.9.9' });
   });
 
   it('reports a broken settings file instead of crashing', async () => {

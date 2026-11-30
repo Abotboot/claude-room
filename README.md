@@ -422,6 +422,49 @@ and run `gh auth login` first. If `gh` is missing or not logged in, or GitHub re
 
 <p align="center"><img src="docs/screenshots/github.png" alt="The GitHub rack card: your pull requests with their checks and one waiting for your review" width="720"></p>
 
+### The office starts by itself (opt-in)
+
+`install` asks once: "Start the office by itself when Claude Code starts?". Say yes, and when a
+session starts while the office is not running, the hook starts it in the background. No
+terminal window and no browser tab. A private copy of the office is kept in
+`~/.claude-room/app/`, so it keeps working after the npx cache is cleaned. `--yes` skips the
+question and leaves autostart off; only `--autostart` turns it on without asking.
+
+```bash
+npx claude-room install --autostart          # turn on without asking
+npx claude-room install --no-autostart       # turn off
+npx claude-room install --start-at-login     # also start it when you log in (macOS)
+npx claude-room install --no-start-at-login  # turn start at login off
+npx claude-room status                       # is the office running, and how
+npx claude-room stop                         # stop the background office
+```
+
+The first time each day the office starts this way, macOS shows a notification: "Claude Room
+is running at http://localhost:4777". Open that address to see it. The settings panel says
+"Running in the background." for an office started this way, and lists "Office starts by
+itself" with the command that turns it on or off. `npx claude-room doctor` says whether it is
+on, and tells you to run `npx claude-room install --autostart` when the private copy is missing
+or older than the Claude Room you ran doctor with. A newer copy is fine and is left alone.
+
+It never starts an office for a test or a throwaway office: it stays off when
+`CLAUDE_ROOM_HOME` or `CLAUDE_CONFIG_DIR` points somewhere else, or when
+`CLAUDE_ROOM_NO_AUTOSTART=1` is set. To turn it off for good, run
+`npx claude-room install --no-autostart` (and `--no-start-at-login` if you turned that on).
+`npx claude-room uninstall` removes the copy, the login item and the setting. Turning it off
+or uninstalling first stops a background office that runs from the copy.
+
+If a start fails (say another program holds the port), sessions skip starting it for five
+minutes, so Claude Code never gets slower. `status` and `doctor` say so and point to
+`~/.claude-room/office.log`. When you run a newer `npx claude-room` while an older background
+office runs, the copy is left alone and you are told to run `npx claude-room stop` first.
+Start at login keeps the `PATH` you turned it on with, so the office finds `gh` as your
+terminal does.
+
+Start at login runs the Node.js you used to turn it on. If you remove or upgrade that Node.js
+(for example with nvm or Homebrew), the office cannot start at login. `status` and `doctor` say
+so: run `npx claude-room install --start-at-login` again to fix it. Turning start at login off
+also stops an office it started; the command tells you when it did.
+
 ## Screenshots
 
 |                                                                                                                                                |                                                                                                                               |
@@ -625,7 +668,7 @@ Regenerate them, and the ones in Features, with `pnpm build && pnpm screenshots`
 ## Uninstall
 
 ```bash
-npx claude-room uninstall          # removes only Claude Room's hooks (backup made first)
+npx claude-room uninstall          # removes Claude Room's hooks (backup made first) and autostart
 npx claude-room uninstall --project  # if you installed with --project
 rm -rf ~/.claude-room              # optional: event history, settings, hook script
 ```
@@ -714,6 +757,10 @@ The office runs, the hooks are installed, but the room stays empty.
   by itself once the office is back.
 - **The session is older than the office.** Agents walk in at their next step. Send the session
   a new prompt, or restart it.
+- **The office was not running when the session started.** Without autostart, events sent while
+  the office is closed are dropped. Turn it on with `npx claude-room install --autostart`, so
+  the next session starts the office by itself. `npx claude-room status` shows whether it runs.
+  Already on? Run `npx claude-room doctor`: the private copy of the office may be missing.
 
 ### Messages not listening
 

@@ -1,4 +1,4 @@
-import { execSync, spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -15,8 +15,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { bodyDigest, helloProof, serverProof } from '../src/server/hook-auth';
 import { startServer, type RoomServer, type RoomServerOptions } from '../src/server/server';
 import { hooks } from './fixtures/hooks';
+import { privateBuild } from './helpers/private-build';
 
-const BUILT = 'dist/permission.mjs';
+let built = '';
 const SECRET = 'c'.repeat(64);
 let server: RoomServer | null = null;
 /**
@@ -25,15 +26,15 @@ let server: RoomServer | null = null;
  */
 let room = '';
 
-beforeAll(() => {
-  // Always rebuild: a stale dist/permission.mjs would test old code.
-  // On Windows pnpm is pnpm.cmd, which needs a shell. The command line is fixed, no input.
-  execSync('pnpm exec tsup', { stdio: 'ignore' });
-  expect(existsSync(BUILT)).toBe(true);
+beforeAll(async () => {
+  // Built from source into a private folder: never stale, and never a file another test's
+  // build is rewriting while this one copies it.
+  built = join(await privateBuild('permission', 'src/cli/permission.ts'), 'permission.mjs');
+  expect(existsSync(built)).toBe(true);
 }, 60_000);
 beforeEach(() => {
   room = mkdtempSync(join(tmpdir(), 'claude-room-hook-room-'));
-  copyFileSync(BUILT, join(room, 'permission.mjs'));
+  copyFileSync(built, join(room, 'permission.mjs'));
 });
 afterEach(async () => {
   await server?.close();

@@ -9,7 +9,11 @@ import {
   uninstall,
   type Flags,
 } from './commands';
+import { parseArgs } from './args';
 import { setGithub } from './github-cmd';
+import { setAutostart } from './autostart-cmd';
+import { loginItemOn, setStartAtLogin } from './login-item';
+import { printStatus, stop } from './status-cmd';
 import { red } from './ui';
 
 const HELP = `
@@ -41,43 +45,27 @@ Messages from the screen (off by default):
 GitHub in the office (off by default, uses your gh login):
   npx claude-room install --github                   CI lights and your pull requests
   npx claude-room install --no-github                Turn it off again
+
+Office starts by itself (install asks once):
+  npx claude-room install --autostart                Start the office when Claude Code starts
+  npx claude-room install --no-autostart             Only when you run npx claude-room
+  npx claude-room install --start-at-login           Also start it when you log in (macOS)
+  npx claude-room install --no-start-at-login        Turn start at login off again
+  npx claude-room status                             Is the office running, and how
+  npx claude-room stop                               Stop the background office
 `;
 
-function parse(argv: string[]): { command: string; flags: Flags } {
-  const portIdx = argv.indexOf('--port');
-  const port =
-    portIdx >= 0 ? Number(argv[portIdx + 1]) : Number(process.env.CLAUDE_ROOM_PORT) || DEFAULT_PORT;
-  if (!Number.isInteger(port) || port < 1 || port > 65535)
-    throw new Error('--port must be 1-65535');
-  const positional = argv.filter((a, i) => !a.startsWith('-') && argv[i - 1] !== '--port');
-  return {
-    command: positional[0] ?? 'start',
-    flags: {
-      yes: argv.includes('--yes') || argv.includes('-y'),
-      project: argv.includes('--project'),
-      open: !argv.includes('--no-open'),
-      port,
-      lan: argv.includes('--lan'),
-      approve: argv.includes('--no-approve-from-screen')
-        ? false
-        : argv.includes('--approve-from-screen')
-          ? true
-          : null,
-      messages: argv.includes('--no-messages-from-screen')
-        ? false
-        : argv.includes('--messages-from-screen')
-          ? true
-          : null,
-      github: argv.includes('--no-github') ? false : argv.includes('--github') ? true : null,
-    },
-  };
+/** Only turning something off: leave the rest of the setup alone. */
+function onlyTurningOff(f: Flags): boolean {
+  const toggles = [f.approve, f.messages, f.github, f.autostart, f.startAtLogin];
+  return toggles.includes(false) && !toggles.includes(true);
 }
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   if (argv.includes('--help') || argv.includes('-h')) return void console.log(HELP);
   if (argv.includes('--version') || argv.includes('-v')) return void console.log(pkg.version);
-  const { command, flags } = parse(argv);
+  const { command, flags } = parseArgs(argv, process.env);
   switch (command) {
     case 'start':
       return start(flags, pkg.version);
@@ -85,18 +73,21 @@ async function main(): Promise<void> {
       if (flags.approve === false) await setApproveFromScreen(flags, false);
       if (flags.messages === false) await setMessages(flags, false);
       if (flags.github === false) await setGithub(flags, false);
-      // Only turning something off: leave the rest of the setup alone.
-      if (
-        (flags.approve === false || flags.messages === false || flags.github === false) &&
-        !flags.approve &&
-        !flags.messages &&
-        !flags.github
-      )
-        return;
+      // Turning autostart off keeps the app copy while the login item still runs it.
+      if (flags.autostart === false) await setAutostart({ ...flags, loginItemOn }, false);
+      if (flags.startAtLogin === false) await setStartAtLogin(flags, false);
+      if (onlyTurningOff(flags)) return;
       if (!(await install(flags))) return;
       if (flags.approve) await setApproveFromScreen(flags, true);
       if (flags.messages) await setMessages(flags, true);
       if (flags.github) await setGithub(flags, true);
+      // The flag is the answer, as with --autostart: no second question.
+      if (flags.startAtLogin) await setStartAtLogin({ ...flags, yes: true }, true);
+      return;
+    case 'status':
+      return printStatus(flags.port);
+    case 'stop':
+      if (!(await stop(flags.port))) process.exitCode = 1;
       return;
     case 'uninstall':
       return uninstall(flags);

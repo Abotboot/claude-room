@@ -1,7 +1,7 @@
 import { request } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startServer, type RoomServer } from '../src/server/server';
-import { optInRows, parseOptIns } from '../src/shared/opt-ins';
+import { backgroundNote, optInRows, parseOptIns } from '../src/shared/opt-ins';
 
 let server: RoomServer | null = null;
 afterEach(async () => {
@@ -26,8 +26,15 @@ const get = (path: string, headers: Record<string, string> = {}) =>
 
 describe('opt-in rows for the settings panel', () => {
   it('shows each opt-in with the command that flips it', () => {
-    const rows = optInRows({ approve: true, messages: false, github: false });
-    expect(rows.map((r) => r.key)).toEqual(['approve', 'messages', 'github']);
+    const rows = optInRows({
+      approve: true,
+      messages: false,
+      github: false,
+      autostart: false,
+      background: false,
+    });
+    expect(rows).toHaveLength(4);
+    expect(rows.map((r) => r.key)).toEqual(['approve', 'messages', 'github', 'autostart']);
     expect(rows[0]).toMatchObject({
       name: 'Approve from the screen',
       on: true,
@@ -41,6 +48,41 @@ describe('opt-in rows for the settings panel', () => {
     expect(rows[0]?.after).toMatch(/npx claude-room doctor/);
   });
 
+  it('flips the office starts by itself', () => {
+    const off = optInRows({
+      approve: false,
+      messages: false,
+      github: false,
+      autostart: false,
+      background: false,
+    })[3];
+    expect(off).toMatchObject({
+      key: 'autostart',
+      name: 'Office starts by itself',
+      on: false,
+      command: 'npx claude-room install --autostart',
+      after: 'Takes effect with your next Claude Code session.',
+    });
+    const on = optInRows({
+      approve: false,
+      messages: false,
+      github: false,
+      autostart: true,
+      background: true,
+    })[3];
+    expect(on?.command).toBe('npx claude-room install --no-autostart');
+    expect(optInRows(null)[3]?.command).toBe(
+      'npx claude-room install --autostart (or --no-autostart)',
+    );
+  });
+
+  it('says "Running in the background." only for an office started in the background', () => {
+    const base = { approve: false, messages: false, github: false, autostart: true };
+    expect(backgroundNote({ ...base, background: true })).toBe('Running in the background.');
+    expect(backgroundNote({ ...base, background: false })).toBeNull();
+    expect(backgroundNote(null)).toBeNull();
+  });
+
   it('gives both commands while the status is unknown', () => {
     const rows = optInRows(null);
     expect(rows.every((r) => r.on === null)).toBe(true);
@@ -48,12 +90,16 @@ describe('opt-in rows for the settings panel', () => {
   });
 
   it('accepts only the exact shape from the office', () => {
-    expect(parseOptIns({ approve: true, messages: false, github: true })).toEqual({
+    const all = {
       approve: true,
       messages: false,
       github: true,
-    });
-    expect(parseOptIns({ approve: 'yes', messages: false, github: true })).toBeNull();
+      autostart: true,
+      background: false,
+    };
+    expect(parseOptIns(all)).toEqual(all);
+    expect(parseOptIns({ ...all, approve: 'yes' })).toBeNull();
+    expect(parseOptIns({ approve: true, messages: false, github: true })).toBeNull();
     expect(parseOptIns(null)).toBeNull();
     expect(parseOptIns('on')).toBeNull();
   });
@@ -64,7 +110,13 @@ describe('GET /api/opt-ins', () => {
     server = await startServer({ port: 0, webDir: null });
     const res = await get('/api/opt-ins');
     expect(res.status).toBe(200);
-    expect(JSON.parse(res.body)).toEqual({ approve: false, messages: false, github: false });
+    expect(JSON.parse(res.body)).toEqual({
+      approve: false,
+      messages: false,
+      github: false,
+      autostart: false,
+      background: false,
+    });
   });
 
   it('reports what the office runs with, and asks about approve each time', async () => {
@@ -81,9 +133,36 @@ describe('GET /api/opt-ins', () => {
       approve: false,
       messages: true,
       github: true,
+      autostart: false,
+      background: false,
     });
     approve = true;
     expect(JSON.parse((await get('/api/opt-ins')).body).approve).toBe(true);
+  });
+
+  it('reports autostart, asked each time, and whether it runs in the background', async () => {
+    let autostart = true;
+    server = await startServer({
+      port: 0,
+      webDir: null,
+      background: true,
+      autostartOn: () => autostart,
+    });
+    const first = JSON.parse((await get('/api/opt-ins')).body);
+    expect(first).toMatchObject({ autostart: true, background: true });
+    autostart = false;
+    expect(JSON.parse((await get('/api/opt-ins')).body).autostart).toBe(false);
+  });
+
+  it('counts an autostart check that throws as off', async () => {
+    server = await startServer({
+      port: 0,
+      webDir: null,
+      autostartOn: () => {
+        throw new Error('unreadable');
+      },
+    });
+    expect(JSON.parse((await get('/api/opt-ins')).body).autostart).toBe(false);
   });
 
   it('counts an approve check that throws as off', async () => {

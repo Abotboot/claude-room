@@ -74,7 +74,7 @@ export default defineConfig({
         'web/src/worlds/world-picker.ts',
         'web/src/scene/shirts.ts',
       ],
-      exclude: ['src/cli/index.ts', 'src/cli/ui.ts'],
+      exclude: ['src/cli/index.ts', 'src/cli/office.ts', 'src/cli/ui.ts'],
       thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },
     },
   },

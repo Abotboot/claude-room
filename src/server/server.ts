@@ -86,6 +86,8 @@ export interface RoomServerOptions {
   tickMs?: number;
   now?: () => number;
   version?: string;
+  /** Started by itself (the hook or a login item), not from a terminal. Shown on /health. */
+  background?: boolean;
   /** Read model/usage/todos from transcripts under this root (e.g. ~/.claude/projects). Off when omitted. */
   transcripts?: { root: string; debounceMs?: number } | null;
   /** Where accepted events are persisted for replay. The caller owns opening/closing it. */
@@ -126,7 +128,18 @@ export interface RoomServerOptions {
    * hook can be added while the office runs). Off when omitted.
    */
   approveOn?: () => boolean;
+  /** Whether the office starts by itself, asked on every GET /api/opt-ins. Off when omitted. */
+  autostartOn?: () => boolean;
 }
+
+/** Asks a status check; a missing one or one that throws counts as off. */
+const askSafely = (check: (() => boolean) | undefined): boolean => {
+  try {
+    return check?.() ?? false;
+  } catch {
+    return false;
+  }
+};
 
 export interface RoomServer {
   readonly port: number;
@@ -232,16 +245,13 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
 
   /** Status only, for the settings panel: the page can never turn an opt-in on or off. */
   const handleOptIns = (res: ServerResponse) => {
-    let approveOn = false;
-    try {
-      approveOn = opts.approveOn?.() ?? false;
-    } catch {
-      // An unreadable settings file means the hook cannot run either: report it as off.
-    }
     const status: OptIns = {
-      approve: approveOn,
+      // An unreadable settings file means the hook cannot run either: report it as off.
+      approve: askSafely(opts.approveOn),
       messages: messages !== null,
       github: opts.github != null,
+      autostart: askSafely(opts.autostartOn),
+      background: opts.background === true,
     };
     send(res, 200, status);
   };
@@ -435,7 +445,14 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (url.startsWith('/api/') && isCrossSiteRead(req))
       return send(res, 403, { error: 'forbidden origin' });
     if (url === '/health') {
-      return send(res, 200, { ok: true, name: 'claude-room', version: opts.version ?? 'dev' });
+      return send(res, 200, {
+        ok: true,
+        name: 'claude-room',
+        version: opts.version ?? 'dev',
+        background: opts.background === true,
+        // Lets `claude-room stop` check that its server.json is for this very office.
+        ...(viewer === 'local' ? { pid: process.pid } : {}),
+      });
     }
     if (url === '/api/state')
       return send(res, 200, viewer === 'phone' ? privateState(state) : state);

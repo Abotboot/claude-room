@@ -123,7 +123,14 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
       ),
     );
   if (input.settings)
-    out.push(cmd('settings', 'Open settings', 'View', { kind: 'settings' }, '', ['preferences']));
+    out.push(
+      cmd('settings', 'Open settings', 'View', { kind: 'settings' }, '', [
+        'preferences',
+        'opt-ins',
+        'autostart',
+        'background',
+      ]),
+    );
   if (input.replay !== null)
     out.push(
       cmd('replay', input.replay ? 'Leave replay' : 'Open replay', 'View', { kind: 'replay' }, '', [

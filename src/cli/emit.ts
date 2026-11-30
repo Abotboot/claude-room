@@ -3,6 +3,8 @@
  * Rules: never print to stdout, never fail, never wait long. Claude must not notice it.
  */
 import { request } from 'node:http';
+import { homedir } from 'node:os';
+import { autostartAndRetry } from './autostart';
 import { shrinkPayload } from './shrink';
 
 const PORT = Number(process.env.CLAUDE_ROOM_PORT) || 4777;
@@ -24,7 +26,8 @@ function readStdin(): Promise<string> {
   });
 }
 
-function send(body: string): Promise<void> {
+/** Resolves true once the office answered, false on any error or timeout. */
+function send(body: string, timeout = SEND_TIMEOUT_MS): Promise<boolean> {
   return new Promise((resolve) => {
     const req = request(
       {
@@ -33,24 +36,40 @@ function send(body: string): Promise<void> {
         method: 'POST',
         path: '/event',
         headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) },
-        timeout: SEND_TIMEOUT_MS,
+        timeout: Math.min(timeout, SEND_TIMEOUT_MS),
       },
       (res) => {
         res.resume();
-        res.on('end', resolve);
+        res.on('end', () => resolve(true));
+        res.on('error', () => resolve(true));
       },
     );
     req.on('timeout', () => req.destroy());
-    req.on('error', () => resolve());
+    req.on('error', () => resolve(false));
     req.end(body);
   });
 }
+
+const isSessionStart = (event: unknown): boolean =>
+  typeof event === 'object' &&
+  event !== null &&
+  (event as { hook_event_name?: unknown }).hook_event_name === 'SessionStart';
 
 async function main(): Promise<void> {
   try {
     const text = await readStdin();
     if (!text.trim()) return;
-    await send(JSON.stringify(shrinkPayload(JSON.parse(text))));
+    const event: unknown = JSON.parse(text);
+    const body = JSON.stringify(shrinkPayload(event));
+    if (await send(body)) return;
+    // The office is not running: on a session start it may start itself (opt-in).
+    if (!isSessionStart(event)) return;
+    await autostartAndRetry({
+      env: process.env,
+      home: homedir(),
+      port: PORT,
+      send: (ms) => send(body, ms),
+    });
   } catch {
     // Intentionally silent: a visualizer must never disturb Claude Code.
   }

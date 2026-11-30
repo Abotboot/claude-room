@@ -1,4 +1,10 @@
-import { optInRows, parseOptIns, type OptIns, type OptInRow } from '../../../src/shared/opt-ins';
+import {
+  backgroundNote,
+  optInRows,
+  parseOptIns,
+  type OptIns,
+  type OptInRow,
+} from '../../../src/shared/opt-ins';
 
 /** Where the status comes from: the live office, or nowhere (the demo has no office). */
 export type OptInsSource = 'live' | 'demo';
@@ -43,8 +49,8 @@ async function fetchOptIns(): Promise<OptIns | null> {
 }
 
 /**
- * The Opt-ins part of the settings panel: approve, messages and GitHub, each On or Off with the
- * command that changes it. Read-only by design: the page can never turn one on.
+ * The Opt-ins part of the settings panel: approve, messages, GitHub and autostart, each On or
+ * Off with the command that changes it. Read-only by design: the page can never turn one on.
  */
 export class OptInsSection {
   constructor(
@@ -64,6 +70,10 @@ export class OptInsSection {
   private draw(status: OptIns | null, note: string): void {
     const list = el('ul', 'optins');
     list.append(...optInRows(status).map(rowFor));
-    this.box.replaceChildren(el('p', 'settings-hint', note), list);
+    const head = el('p', 'settings-hint', note);
+    // Started by the hook or at login: say so, since no terminal shows it.
+    const background = backgroundNote(status);
+    if (background === null) return this.box.replaceChildren(head, list);
+    this.box.replaceChildren(el('p', 'settings-hint optins-background', background), head, list);
   }
 }

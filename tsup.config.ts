@@ -27,4 +27,21 @@ export default defineConfig([
     splitting: false,
     noExternal: [/.*/],
   },
+  {
+    // The office copy in ~/.claude-room/app/ that the hook starts: ws and zod live inside it,
+    // so it keeps working after the npx cache is cleaned.
+    entry: { office: 'src/cli/office.ts' },
+    format: ['esm'],
+    platform: 'node',
+    target: 'node18',
+    outDir: 'dist',
+    outExtension: () => ({ js: '.mjs' }),
+    clean: false,
+    splitting: false,
+    noExternal: [/.*/],
+    // ws is CommonJS and calls require() for Node built-ins; give the ESM bundle a real one.
+    banner: {
+      js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
+    },
+  },
 ]);

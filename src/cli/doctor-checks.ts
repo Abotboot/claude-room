@@ -3,6 +3,7 @@
  * step that fixes it, and every opt-in says how to turn it on or off. Pure, so it is easy to test;
  * doctor.ts gathers the facts and prints the lines.
  */
+import { compareVersions } from '../shared/versions';
 
 export type CheckStatus = 'ok' | 'fail' | 'info';
 
@@ -55,6 +56,21 @@ export interface DoctorFacts {
   readonly server: 'office' | 'other' | 'nothing';
   /** server.json, when an opt-in hook needs it and the office runs. */
   readonly serverInfo: { readonly port: number; readonly alive: boolean } | null;
+  /** The office starts by itself, and the private app copy it (and the login item) runs. */
+  readonly autostart: {
+    readonly on: boolean;
+    /** version.txt of the app copy; null when the copy (or its office.mjs) is missing. */
+    readonly appVersion: string | null;
+    readonly loginItem: boolean;
+    /** This Claude Room's version, which the copy should match. */
+    readonly version: string;
+    /** CLAUDE_ROOM_HOME or CLAUDE_CONFIG_DIR is set, so the hook never starts the office. */
+    readonly blocked?: boolean;
+    /** The last start did not answer, so sessions skip it for a few minutes. */
+    readonly failed?: { readonly log: string } | null;
+  };
+  /** The macOS login item; 'node-missing' when the Node.js it runs is gone. */
+  readonly loginItem?: 'off' | 'on' | 'node-missing';
 }
 
 const ok = (text: string, fix = ''): Check => ({ status: 'ok', text, fix });
@@ -212,6 +228,63 @@ function githubChecks(f: DoctorFacts): Check[] {
   ];
 }
 
+/**
+ * The app copy against this Claude Room. A newer copy (an older doctor run after a newer
+ * install) is fine: suggesting `install` here would put the older version back.
+ */
+function copyState(appVersion: string | null, version: string): 'missing' | 'old' | 'fine' {
+  if (appVersion === null) return 'missing';
+  return compareVersions(appVersion, version) < 0 ? 'old' : 'fine';
+}
+
+function autostartChecks(f: DoctorFacts): Check[] {
+  const a = f.autostart;
+  const copy = copyState(a.appVersion, a.version);
+  const problem = `the copy of the office is ${copy}`;
+  if (!a.on) {
+    const off = ok('Office starts by itself: off', 'Turn on: npx claude-room install --autostart');
+    // Start at login runs the same copy, so it needs it even with autostart off.
+    if (!a.loginItem || copy === 'fine') return [off];
+    return [
+      off,
+      fail(`Start at login: ${problem}`, 'Run: npx claude-room install --start-at-login'),
+    ];
+  }
+  if (a.blocked)
+    return [
+      info(
+        'Office starts by itself: saved as on, but it stays off while CLAUDE_ROOM_HOME or CLAUDE_CONFIG_DIR is set',
+        'Unset them to use it',
+      ),
+    ];
+  if (a.failed && copy === 'fine')
+    return [
+      fail(
+        'Office starts by itself: on, but the last start failed',
+        `See ${a.failed.log}. Sessions try again in a few minutes.`,
+      ),
+    ];
+  return [
+    copy === 'fine'
+      ? ok('Office starts by itself: on', 'Turn off: npx claude-room install --no-autostart')
+      : fail(
+          `Office starts by itself: on, but ${problem}`,
+          'Run: npx claude-room install --autostart',
+        ),
+  ];
+}
+
+/** Only a broken login item is worth a line: launchd fails at login and says nothing. */
+function loginItemChecks(f: DoctorFacts): Check[] {
+  if (f.loginItem !== 'node-missing') return [];
+  return [
+    fail(
+      'Start at login (macOS): the Node.js it runs is gone, so the office will not start at login',
+      'Run: npx claude-room install --start-at-login',
+    ),
+  ];
+}
+
 export function doctorChecks(f: DoctorFacts): Check[] {
   return [
     nodeCheck(f.node),
@@ -222,5 +295,7 @@ export function doctorChecks(f: DoctorFacts): Check[] {
     ...approveChecks(f),
     ...messageChecks(f),
     ...githubChecks(f),
+    ...autostartChecks(f),
+    ...loginItemChecks(f),
   ];
 }
