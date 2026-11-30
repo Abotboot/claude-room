@@ -12,6 +12,7 @@ import { formatUsd } from '../../../src/shared/pricing';
 import type { Agent } from '../../../src/shared/state';
 import { loadHistoryRange } from '../replay/history';
 import { AwayCard } from './AwayCard';
+import { firstVisitCards } from './card-gate';
 import { loadLastSeen, saveLastSeen, spentSince, type LastSeen } from './away-seen';
 
 /** How often "last seen" moves on while you look, so a closed tab leaves a recent time. */
@@ -113,6 +114,8 @@ export function mountAway(deps: AwayDeps): MountedAway {
     try {
       const s = await summarise(seen, now);
       if (!s) return;
+      // Never over the welcome tour: wait until it is closed or finished.
+      await firstVisitCards.whenClear();
       shown = s;
       draw(s, false);
     } catch {
