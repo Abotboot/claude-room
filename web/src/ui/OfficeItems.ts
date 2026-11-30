@@ -6,7 +6,7 @@ import { menuItems, menuLabel, type Hotspot } from '../scene/hotspots';
 import type { Plant, PlantSpot, Season, Theme } from '../scene/office-look';
 import { loadHistory } from '../replay/history';
 import { daySummary, namedDay, type DaySummary } from './day-summary';
-import type { ItemCardModel } from './item-card';
+import { card, type ItemCardModel } from './item-card';
 import { ItemCard } from './ItemCard';
 import {
   bookshelfCard,
@@ -92,6 +92,8 @@ export class OfficeItems {
   private todayLoading = false;
   private employee: EmployeeInfo = LOADING;
   private seq = 0;
+  /** Opens items whose card lives elsewhere (the games add-on's shop); true when it did. */
+  external: ((spot: Hotspot) => boolean) | null = null;
 
   constructor(
     host: HTMLElement,
@@ -131,6 +133,11 @@ export class OfficeItems {
   }
 
   open(spot: Hotspot): void {
+    if (this.external?.(spot)) {
+      this.close();
+      this.act.opened();
+      return;
+    }
     this.current = spot;
     this.act.opened();
     this.load(spot);
@@ -203,6 +210,8 @@ export class OfficeItems {
           hideNames: v.hideNames(),
           readOnly: v.readOnly,
         });
+      case 'shop':
+        return card(spot.name);
       case 'plant': {
         const where = spot.spot ?? 'right';
         return plantCard({

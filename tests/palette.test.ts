@@ -181,6 +181,16 @@ describe('paletteCommands', () => {
     );
   });
 
+  it('turns games on and off, and opens the shop while they are on', () => {
+    const off = paletteCommands({ ...full, games: false });
+    expect(rankCommands(off, 'games')[0]?.label).toBe('Turn on games');
+    expect(off.some((x) => x.key === 'shop')).toBe(false);
+    const on = paletteCommands({ ...full, games: true, shop: true });
+    expect(on.find((x) => x.key === 'games')?.label).toBe('Turn games off');
+    expect(rankCommands(on, 'coins')[0]?.action).toEqual({ kind: 'shop' });
+    expect(paletteCommands({ ...full, games: null }).some((x) => x.key === 'games')).toBe(false);
+  });
+
   it('names the switch the other way when privacy or replay is on', () => {
     const labels = paletteCommands({ ...full, privacy: true, replay: true }).map((x) => x.label);
     expect(labels).toContain('Turn privacy mode off');

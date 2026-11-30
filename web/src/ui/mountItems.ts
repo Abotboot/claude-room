@@ -1,6 +1,12 @@
 import { Rectangle, type Application, type Container } from 'pixi.js';
 import { HotspotLayer } from '../scene/HotspotLayer';
-import { BASE_ITEMS, officeHotspots, WORKFLOW_ITEM, type KitBounds } from '../scene/hotspots';
+import {
+  BASE_ITEMS,
+  officeHotspots,
+  WORKFLOW_ITEM,
+  type Hotspot,
+  type KitBounds,
+} from '../scene/hotspots';
 import { ItemsMenu, OfficeItems, type ItemsActions, type ItemsView } from './OfficeItems';
 
 const WINDOW = BASE_ITEMS.find((i) => i.id === 'window')?.rect ?? { x: 660, y: 8, w: 234, h: 114 };
@@ -44,6 +50,8 @@ export interface MountedItems {
   readonly setLayers: (layers: readonly string[]) => void;
   /** Whether the workflow board stands in the room (a helper run is on show). */
   readonly setWorkflow: (on: boolean) => void;
+  /** Games add-on: one more item and how to open it (null takes it away again). */
+  readonly setExtra: (spot: Hotspot | null, open: (() => void) | null) => void;
 }
 
 /** The clickable office: hit areas in the scene, the card and the "Office items" menu. */
@@ -58,12 +66,17 @@ export function mountItems(host: HTMLElement, view: ItemsView, act: ItemsActions
   let seq = 0;
   let shownLayers: readonly string[] = [];
   let workflow = false;
+  let extra: Hotspot | null = null;
   const setLayers = (layers: readonly string[]) => {
     shownLayers = layers;
     const mine = ++seq;
     void bounds.then((b) => {
       if (mine !== seq) return;
-      const spots = [...officeHotspots(layers, b), ...(workflow ? [WORKFLOW_ITEM] : [])];
+      const spots = [
+        ...officeHotspots(layers, b),
+        ...(workflow ? [WORKFLOW_ITEM] : []),
+        ...(extra ? [extra] : []),
+      ];
       layer.setSpots(spots);
       items.setSpots(spots);
     });
@@ -73,6 +86,11 @@ export function mountItems(host: HTMLElement, view: ItemsView, act: ItemsActions
     workflow = on;
     setLayers(shownLayers);
   };
+  const setExtra = (spot: Hotspot | null, open: (() => void) | null) => {
+    extra = spot;
+    items.external = spot && open ? (s) => (s.id === spot.id ? (open(), true) : false) : null;
+    setLayers(shownLayers);
+  };
   setLayers([]);
-  return { layer, items, setLayers, setWorkflow };
+  return { layer, items, setLayers, setWorkflow, setExtra };
 }

@@ -24,6 +24,8 @@ export type PaletteAction =
   | { readonly kind: 'coffee-talk' }
   | { readonly kind: 'surprises' }
   | { readonly kind: 'morning' }
+  | { readonly kind: 'games' }
+  | { readonly kind: 'shop' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -86,6 +88,10 @@ export interface PaletteInput {
   readonly surprises?: boolean | null;
   /** A morning paper lies on the boss desk today. */
   readonly morning?: boolean;
+  /** The games add-on: on or off, or null where there is no such switch (phones). */
+  readonly games?: boolean | null;
+  /** The games' shop is in the office now. */
+  readonly shop?: boolean;
 }
 
 const cmd = (
@@ -273,7 +279,33 @@ function officeCommands(input: PaletteInput): PaletteCommand[] {
         ['coffee', 'talk', 'chat', 'break', 'speech', 'bubbles', 'sofa'],
       ),
     );
-  return [...out, ...surpriseCommands(input)];
+  return [...out, ...surpriseCommands(input), ...gameCommands(input)];
+}
+
+function gameCommands(input: PaletteInput): PaletteCommand[] {
+  const out: PaletteCommand[] = [];
+  if (input.games !== undefined && input.games !== null)
+    out.push(
+      cmd(
+        'games',
+        input.games ? 'Turn games off' : 'Turn on games',
+        'View',
+        { kind: 'games' },
+        'Settings',
+        ['games', 'play', 'coins', 'shop', 'add-on', 'fun'],
+      ),
+    );
+  if (input.shop)
+    out.push(
+      cmd('shop', 'Open the shop', 'View', { kind: 'shop' }, 'Games', [
+        'shop',
+        'coins',
+        'buy',
+        'store',
+        'upgrades',
+      ]),
+    );
+  return out;
 }
 
 function surpriseCommands(input: PaletteInput): PaletteCommand[] {

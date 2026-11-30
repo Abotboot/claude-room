@@ -34,6 +34,8 @@ export interface PaletteDeps {
   readonly level?: (() => void) | null;
   /** Opens today's morning paper; gives null while there is none on the desk. */
   readonly morning?: () => (() => void) | null;
+  /** Opens the games' shop; gives null while games are off. */
+  readonly shop?: () => (() => void) | null;
 }
 
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
@@ -104,6 +106,8 @@ function readPage(deps: PaletteDeps): PaletteInput {
     coffeeTalk: c && usable('settings-coffee-talk') ? pressed('settings-coffee-talk') : null,
     surprises: c && usable('settings-surprises') ? pressed('settings-surprises') : null,
     morning: !!deps.morning?.(),
+    games: c && usable('settings-games') ? pressed('settings-games') : null,
+    shop: !!deps.shop?.(),
   };
 }
 
@@ -164,6 +168,10 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
       return $('settings-surprises')?.click();
     case 'morning':
       return deps.morning?.()?.();
+    case 'games':
+      return $('settings-games')?.click();
+    case 'shop':
+      return deps.shop?.()?.();
     case 'help':
       return help.open();
   }
