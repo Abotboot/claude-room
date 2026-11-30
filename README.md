@@ -212,6 +212,26 @@ Passing tests throw confetti, a commit rings a bell, a push launches a rocket, a
 arrive by courier with the connector's name on the box. Turn them all off with **Effects** in
 Settings.
 
+### Surprises
+
+A few small surprises, each set off by something that really happened:
+
+| Surprise                               | When it happens                                                                 | At most                              |
+| -------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------ |
+| Desk bell and a short cheer            | An agent merges a pull request with `gh pr merge`                               | Once every 2 minutes                 |
+| The plumber goes to the GitHub rack    | Checks on one of your pull requests turn red (needs GitHub in the office)       | Once every 15 minutes                |
+| Morning paper on the boss desk         | The first event after 6 quiet hours. It sums up the last working day            | Once a day                           |
+| A small trophy over the workflow board | A helper run of 10 minutes or more finishes                                     | Once every 5 minutes                 |
+| Pizza delivery                         | Friday from noon to 6 pm, someone is working, and the week had 15+ active hours | Once a day (shared with pizza night) |
+
+Their sounds play only when **Sound** is on. With reduced motion, you get a short note instead
+of anything that walks or pops. No surprise goes off in focus mode, replay, the stream overlay or
+on a phone. Privacy mode keeps names out of the morning paper. Turn them
+all off with **Surprises** in Settings, or type `surprises` in the command palette; type
+`morning` to read today's paper.
+
+<p align="center"><img src="docs/screenshots/surprises.png" alt="The plumber fixing the GitHub rack, its lights red" width="720"></p>
+
 ### Coffee talk
 
 When two agents take a break together at the coffee machine or on the sofa, they swap a short
@@ -474,7 +494,8 @@ and the kiosk and stream overlay have no palette.
 ### Sounds
 
 **Off by default.** The speaker button turns on soft typing, footsteps, a ding when someone
-reaches the boss, a bell and an error buzz, each rate-limited so a busy office stays calm. A
+reaches the boss, a bell, an error buzz and, for surprises, a desk bell and a short cheer, each
+rate-limited so a busy office stays calm. A
 volume slider and an optional ambient **Lo-fi** loop appear in Settings (**Sound**) once sound
 is on. Everything is
 synthesized in the browser; nothing is downloaded.
