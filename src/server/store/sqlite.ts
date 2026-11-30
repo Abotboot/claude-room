@@ -14,11 +14,21 @@ export type SqliteModule = typeof Sqlite;
  * Returns null otherwise so callers can fall back to the JSONL store.
  */
 export function loadSqlite(): SqliteModule | null {
+  // Node prints "ExperimentalWarning: SQLite is an experimental feature" on first load,
+  // which reads like an error on every start. Drop only that one warning.
+  const emit = process.emitWarning;
+  process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
+    const text = typeof warning === 'string' ? warning : warning.message;
+    if (/SQLite/i.test(text)) return;
+    (emit as (...a: unknown[]) => void).call(process, warning, ...rest);
+  }) as typeof process.emitWarning;
   try {
     const mod = createRequire(import.meta.url)('node:sqlite') as SqliteModule;
     return typeof mod.DatabaseSync === 'function' ? mod : null;
   } catch {
     return null;
+  } finally {
+    process.emitWarning = emit;
   }
 }
 
