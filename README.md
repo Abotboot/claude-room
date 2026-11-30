@@ -194,6 +194,24 @@ Passing tests throw confetti, a commit rings a bell, a push launches a rocket, a
 arrive by courier with the connector's name on the box. Turn them all off with **Effects** in
 Settings.
 
+### Stuck agents
+
+The office notices when an agent goes in circles, from its real events only:
+
+- the same command fails 3 times in 10 minutes;
+- the same file is edited 6 times in 10 minutes, with failures in between;
+- the agent is working but nothing new has happened for 10 minutes, and no tool is still
+  running. Waiting for your answer, or for its helpers to finish, never counts.
+
+A stuck agent gets a red **!** by its head, and its monitor says why in plain words ("npm test
+failed 4 times in 6 minutes"). With the **Bell** on, you also get a notification while the tab
+is hidden. Everything clears by itself once work moves on: the command passes, tests pass or a
+new prompt comes in. Open the command palette and type `stuck` to see who is stuck and why.
+**Stuck alerts** in Settings turns the toasts and notifications off. Privacy mode keeps the
+reason and hides the command and file name.
+
+<p align="center"><img src="docs/screenshots/stuck.png" alt="The monitor of a stuck agent: Looks stuck: npm test failed 4 times in 1 minute" width="720"></p>
+
 ### Replay
 
 Press **Replay** (or open `http://localhost:4777/?replay`) to scrub through the last 24 hours at
@@ -229,7 +247,7 @@ recording, mini window). Everything else is in one **Settings** panel (the gear)
   (rug, plants, desk items, posters, employee of the month).
 - **Sound:** sound on or off, volume and the lo-fi loop.
 - **Privacy:** privacy mode and hiding project names.
-- **Office:** energy bars, effects, focus mode, stuck alerts and an optional **daily cost
+- **Office:** energy bars, effects, focus mode, [stuck alerts](#stuck-agents) and an optional **daily cost
   limit**: when today's estimated cost passes it, the cost chip turns red and you get one note
   that day.
 - **Opt-ins:** whether approve from the screen, messages from the screen and GitHub in the
