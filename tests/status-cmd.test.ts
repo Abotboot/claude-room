@@ -103,6 +103,7 @@ describe('status', () => {
 
   it('says when the last start failed', async () => {
     vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home); // os.homedir() reads this on Windows
     mkdirSync(join(home, '.claude-room'), { recursive: true });
     writeFileSync(join(home, '.claude-room', 'autostart.json'), '{"version":1,"enabled":true}');
     writeFileSync(join(home, '.claude-room', 'autostart.failed'), 'x');
@@ -125,6 +126,7 @@ describe('status', () => {
     );
     // HOME is the temp home, so the room and Claude folders count as the default ones.
     vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home); // os.homedir() reads this on Windows
     const s = await status(server.port, { agentsDir: agents, platform: 'darwin' });
     expect(s.running).toBe(true);
     const text = s.lines.join('\n');

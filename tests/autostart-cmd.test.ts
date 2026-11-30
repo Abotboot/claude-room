@@ -178,6 +178,7 @@ describe('install and uninstall', () => {
   it('--autostart turns it on without --yes and without a terminal', async () => {
     // HOME is the temp home, so the room and Claude folders count as the default ones.
     vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home); // os.homedir() reads this on Windows
     // Tests have no TTY, so confirm() would answer no: the flag must not ask at all.
     await askAutostart({ yes: false, port: 1, autostart: true, from });
     expect(autostartOn()).toBe(true);
@@ -251,6 +252,7 @@ describe('autostart outside the default folders', () => {
 
   it('says it is on when the folders are the default ones', async () => {
     vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home); // os.homedir() reads this on Windows
     expect(autostartWorksHere()).toBe(true);
     await setAutostart({ yes: true, port: 1, from }, true);
     expect(logs.join('\n')).toContain('The office starts by itself with your');

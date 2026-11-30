@@ -32,7 +32,7 @@ beforeAll(() => {
       '--out-dir',
       OUT,
     ],
-    { stdio: 'ignore' },
+    { stdio: 'ignore', shell: process.platform === 'win32' }, // pnpm is pnpm.cmd on Windows
   );
 }, 60_000);
 afterAll(() => rmSync(OUT, { recursive: true, force: true }));
