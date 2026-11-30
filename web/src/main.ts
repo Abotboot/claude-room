@@ -76,6 +76,7 @@ import {
 } from './ui/local-prefs';
 import { mountGithub } from './ui/mountGithub';
 import { mountPalette } from './ui/mountPalette';
+import { mountAway, type MountedAway } from './ui/mountAway';
 import { scrollBehavior } from './ui/motion';
 import { OptInsSection } from './ui/OptInsSection';
 import { showWelcome, welcomeSeen } from './ui/Welcome';
@@ -451,6 +452,8 @@ async function boot(): Promise<void> {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && focusDesk !== null && !monitor.isOpen) zoomDesk(null);
   });
+  // Set once the away card is mounted below (privacy applies before that).
+  let away: MountedAway | null = null;
   let sound: SoundBoard | null = null;
   const prefs = bindSoundControls((p) => sound?.setPrefs(p));
   sound = new SoundBoard(prefs);
@@ -462,6 +465,7 @@ async function boot(): Promise<void> {
     showState(shownState);
     sidebar.setLog(viewLog(shownLog));
     refreshApprovals();
+    away?.refresh();
   }, phone.forcePrivacy);
   // Stuck alerts: a toast when an agent starts going in circles (the tag shows regardless).
   let stuckAlerts = loadStuckAlerts();
@@ -575,6 +579,29 @@ async function boot(): Promise<void> {
     window.setInterval(() => items.refresh(), 5_000);
   }
 
+  // "While you were away": the live office on this computer only (no wall display, overlay,
+  // phone or demo, which has no history).
+  away =
+    view.overlay || view.kiosk || phone.phone || demo
+      ? null
+      : mountAway({
+          host: host.closest<HTMLElement>('.stage') ?? document.body,
+          privacy: () => privacy || phone.forcePrivacy,
+          agents: () => (liveState ? Object.values(liveState.agents) : []),
+          github: () => github?.view() ?? null,
+          costToday: () => costTodayUsd,
+          canOpenAgent: (a) => !!latest?.agents[a.id] || (!!talk && !privacy),
+          openAgent: (a) => {
+            if (latest?.agents[a.id]) return pick(a.id);
+            if (talk && !privacy) talk.open(a.sessionId, a.name, a.sub);
+          },
+          openGithub: () => {
+            const spot = mounted?.items.list.find((s) => s.id === 'github-rack');
+            return spot ? () => mounted?.items.open(spot) : null;
+          },
+          openStats: () => void statsPanel.open(),
+        });
+
   // Ctrl+K / Cmd+K and "?": not on the wall display or the stream overlay (no controls there).
   if (!view.overlay && !view.kiosk)
     mountPalette({
@@ -584,6 +611,7 @@ async function boot(): Promise<void> {
       items: () => mounted?.items.list ?? [],
       openItem: (spot) => mounted?.items.open(spot),
       controls: !phone.phone,
+      away: away ? () => away?.open() : null,
     });
 
   const handlers: FeedHandlers = {
@@ -599,6 +627,7 @@ async function boot(): Promise<void> {
       compact.update(forShow(s));
       settings.setState(s);
       if (!replay.active) showState(s);
+      away?.ready();
       // The plumber comes while any agent is stuck and leaves once nobody is.
       visitors.hold(
         'plumber',

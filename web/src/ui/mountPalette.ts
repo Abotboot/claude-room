@@ -22,6 +22,8 @@ export interface PaletteDeps {
   readonly openItem: (spot: Hotspot) => void;
   /** False on phones: no view controls or settings there. */
   readonly controls: boolean;
+  /** Opens the "While you were away" card, or null where there is none. */
+  readonly away?: (() => void) | null;
 }
 
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
@@ -71,6 +73,7 @@ function readPage(deps: PaletteDeps): PaletteInput {
     replay: c && usable('replay-toggle') ? pressed('replay-toggle') : null,
     stats: c && usable('stats-toggle'),
     settings: c && usable('settings-toggle'),
+    away: !!deps.away,
   };
 }
 
@@ -112,6 +115,8 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
     case 'settings':
     case 'stats':
       return openWith(`${a.kind}-toggle`);
+    case 'away':
+      return deps.away?.();
     case 'help':
       return help.open();
   }

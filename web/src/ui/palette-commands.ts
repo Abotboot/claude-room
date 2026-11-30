@@ -15,6 +15,7 @@ export type PaletteAction =
   | { readonly kind: 'settings' }
   | { readonly kind: 'replay' }
   | { readonly kind: 'stats' }
+  | { readonly kind: 'away' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -57,6 +58,8 @@ export interface PaletteInput {
   readonly replay: boolean | null;
   readonly stats: boolean;
   readonly settings: boolean;
+  /** "What happened while I was away" (not on phones or in the demo). */
+  readonly away?: boolean;
 }
 
 const cmd = (
@@ -141,6 +144,16 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
     );
   if (input.stats)
     out.push(cmd('stats', "Open today's stats", 'View', { kind: 'stats' }, '', ['day', 'report']));
+  if (input.away)
+    out.push(
+      cmd('away', 'What happened while I was away', 'View', { kind: 'away' }, '', [
+        'away',
+        'missed',
+        'summary',
+        'catch up',
+        'since',
+      ]),
+    );
   return out;
 }
 
