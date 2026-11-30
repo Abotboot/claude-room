@@ -1,0 +1,82 @@
+/* Games add-on: the coins badge next to the level badge (loaded with the games only). */
+.games-host {
+  display: contents;
+}
+.seg button.coins-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.coins-icon {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: #f2c232;
+  border: 2px solid #b38b12;
+  border-radius: 50%;
+}
+.coins-num {
+  font-family: var(--pixel);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coins-badge.coins-gain .coins-icon {
+    animation: coins-gain 0.6s ease-out;
+  }
+}
+@keyframes coins-gain {
+  40% {
+    transform: translateY(-4px) scale(1.25);
+  }
+}
+
+/* Bug Hunt: one button per bug, for the keyboard. Invisible until focused, then a ring over
+   the bug on screen (clicks and taps go to the bug in the office itself). */
+.bug-buttons {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.bug-button {
+  position: absolute;
+  left: -100px;
+  top: -100px;
+  width: 48px;
+  height: 48px;
+  margin: -36px 0 0 -24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+.bug-button:focus {
+  opacity: 1;
+  outline: 3px solid #f2c232;
+  outline-offset: 2px;
+}
+
+/* Daily puzzle: the snippet in a fixed-width box, and the choices as plain buttons. */
+.item-rows.item-code {
+  gap: 0;
+  padding: 6px 8px;
+  background: var(--card-sunk);
+  border: 2px solid var(--edge);
+}
+.item-code .item-text {
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.puzzle-host .item-rows button.item-link {
+  width: 100%;
+  padding: 6px 8px;
+  border: 2px solid var(--edge);
+  background: var(--card-sunk);
+  color: inherit;
+  text-decoration: none;
+}
+.puzzle-host .item-rows button.item-link:hover {
+  border-color: var(--accent);
+}

@@ -13,6 +13,8 @@ export const auditLogPath = () => join(roomDir(), 'approvals.log');
 export const costBookPath = () => join(roomDir(), 'costs.json');
 /** The office level's counts (hours, tasks, sessions, streak, pull requests merged). */
 export const levelPath = () => join(roomDir(), 'levels.json');
+/** Games add-on: the coin ledger (earned, spent, what was bought). */
+export const coinPath = () => join(roomDir(), 'coins.json');
 /** Opt-in GitHub in the office: on or off, set only by `install --github`. */
 export const githubSettingPath = () => join(roomDir(), 'github.json');
 /** Per-launch secret shared with the permission hook (approve from the screen). */

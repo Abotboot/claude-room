@@ -1,7 +1,11 @@
 import { githubOff } from '../shared/github';
-import { withDailyBudget } from '../shared/config';
+import { withBugHunt, withDailyBudget, withGames, type RoomConfig } from '../shared/config';
 import { privateLog, privateState } from '../shared/privacy';
 import type { ServerMessage } from './server';
+
+/** Phones get no budget (it is for this computer) and never games. */
+export const phoneConfig = (c: RoomConfig): RoomConfig =>
+  withBugHunt(withGames(withDailyBudget(c, null), false), true);
 
 /**
  * Phones on the Wi-Fi always get the privacy view: no file names, commands or questions,
@@ -15,11 +19,11 @@ export function forPhone(msg: ServerMessage): ServerMessage {
         state: privateState(msg.state),
         log: privateLog(msg.log),
         approvals: [],
-        config: withDailyBudget(msg.config, null),
+        config: phoneConfig(msg.config),
       };
-    // The cost guard is for this computer: phones get no budget.
+    // The cost guard and games are for this computer: phones get neither.
     case 'config':
-      return { ...msg, config: withDailyBudget(msg.config, null) };
+      return { ...msg, config: phoneConfig(msg.config) };
     case 'approvals':
       return { ...msg, items: [] };
     case 'state':

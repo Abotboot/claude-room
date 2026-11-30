@@ -39,7 +39,8 @@ import { Visitors } from './scene/Visitors';
 import { mountNewspaper } from './ui/mountNewspaper';
 import { mountSurprises } from './ui/mountSurprises';
 import { LAYOUT, walkableGrid } from './scene/layout';
-import { konamiStep } from './scene/rare';
+import { bindKonami } from './ui/konami';
+import { mountGames } from './ui/mountGames';
 import { CameraRig } from './scene/CameraRig';
 import { collectStaleTextKeys } from './scene/text-gc';
 import { deskCard } from './ui/desk-card';
@@ -164,9 +165,8 @@ async function boot(): Promise<void> {
   let focusDesk: number | null = null;
   const camera = new CameraRig(app, world);
 
-  // Clicking a character selects it (tasks panel, whiteboard) and opens the monitor zoom
-  // with its real code. The monitor reads the state on screen (privacy-filtered, or the
-  // replayed moment), and checks privacy again as a second guard.
+  // A click on a character selects it and opens the monitor zoom with its real code, read from
+  // the state on screen (privacy-filtered, or the replayed moment); privacy is checked again.
   let privacy = false;
   let latest: RoomState | null = null;
   // The tasks panel and whiteboard follow the room on screen (no guests from other rooms).
@@ -191,8 +191,7 @@ async function boot(): Promise<void> {
   let fxOn = true;
   // `?focus` turns the extras off for this page only (tests, demos), without saving it.
   let focus = params.has('focus') || loadFocus();
-  // Replay shows the past: idle breaks, desk clutter and rare moments follow the real clock,
-  // so they pause while replaying.
+  // Idle breaks, desk clutter and rare moments follow the real clock: they pause in replay.
   let inReplay = false;
   // A drawn world with its own view draws its own weather: no Classic rain or window visitors.
   let windowClassic = true;
@@ -216,14 +215,7 @@ async function boot(): Promise<void> {
     saveFocus(on);
     applyExtras();
   });
-  // The secret: ↑ ↑ ↓ ↓ ← → ← → B A throws an office party.
-  let konami = 0;
-  document.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-    const r = konamiStep(konami, e.key);
-    konami = r.pos;
-    if (r.done) director.party();
-  });
+  bindKonami(() => director.party());
   office.setBackdrop(!view.overlay);
   // Phones are read-only: they never get an approver (the server refuses them anyway).
   const pageFetch = (url: string, init?: RequestInit) => fetch(url, init);
@@ -486,6 +478,7 @@ async function boot(): Promise<void> {
   });
   // Set once the away card is mounted below (privacy applies before that).
   let away: MountedAway | null = null;
+  let gamesPrivacy: (() => void) | null = null;
   let sound: SoundBoard | null = null;
   const prefs = bindSoundControls((p) => sound?.setPrefs(p));
   sound = new SoundBoard(prefs);
@@ -499,9 +492,9 @@ async function boot(): Promise<void> {
     refreshApprovals();
     away?.refresh();
     insights?.refresh();
+    gamesPrivacy?.();
   }, phone.forcePrivacy);
-  // Stuck alerts: a toast (and a notification when the bell is on and the tab is hidden) when
-  // an agent starts looking stuck. The red "!" over its head shows regardless.
+  // Stuck alerts: a toast (and a notification with the bell on) when an agent looks stuck.
   let stuckAlerts = loadStuckAlerts();
   // The phone view gets no stuck notifications (it stays as it was).
   notifier.setStuckAlerts(stuckAlerts && !phone.phone);
@@ -560,6 +553,7 @@ async function boot(): Promise<void> {
     sidebar.setConfig(config);
     settings.setConfig(config);
     budget.guard.setConfig(config);
+    games.setConfig(config);
     portrait?.show();
   };
   // The demo has no server to save to: changes only apply to this tab.
@@ -578,6 +572,26 @@ async function boot(): Promise<void> {
     notify: (n) => notifier.sendNow(n),
     privacy: () => privacy || phone.forcePrivacy,
   });
+  // Games add-on: off until Settings > Games is on; then its code loads on demand.
+  const stage = host.closest<HTMLElement>('.stage') ?? document.body;
+  const games = mountGames({
+    allowed: !phone.phone && !view.overlay,
+    save,
+    page: () => ({
+      ...{ actors, stage, readOnly: view.kiosk, demo, toast: (text: string) => toasts.note(text) },
+      theme: () => office.sceneTheme(),
+      classic: () => worlds.classic(),
+      setItem: (id, spot, open) => mounted?.setExtra(id, spot, open),
+      cue: (c) => sound?.blip(c),
+      room: () => roomState && forShow(roomState),
+      everyone: () => latest && forShow(latest),
+      privacy: () => privacy || phone.forcePrivacy,
+      hideNames: named,
+      live: () => !inReplay,
+      monitor: pick,
+    }),
+  });
+  gamesPrivacy = () => games.privacyChanged();
   // Opt-ins are status only: asked from the office each time the panel opens.
   const optIns = new OptInsSection($el('settings-optins'), demo ? 'demo' : 'live');
   settings.onOpen = () => void optIns.refresh();
@@ -636,8 +650,7 @@ async function boot(): Promise<void> {
     window.setInterval(() => items.refresh(), 5_000);
   }
 
-  // "While you were away": the live office on this computer only (no wall display, overlay,
-  // phone or demo, which has no history).
+  // "While you were away": the live office on this computer only (no kiosk, overlay, phone, demo).
   away =
     view.overlay || view.kiosk || phone.phone || demo
       ? null
@@ -674,6 +687,9 @@ async function boot(): Promise<void> {
       budget: phone.phone ? null : () => budget.guard.focus(),
       level: level?.open ?? null,
       morning: () => paper?.openMorning ?? null,
+      shop: () => games.shop(),
+      arcade: () => games.arcade(),
+      puzzle: () => games.puzzle(),
     });
 
   // Surprises tied to real events: desk bell, plumber, morning paper, trophy, Friday pizza.

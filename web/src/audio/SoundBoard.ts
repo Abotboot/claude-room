@@ -59,6 +59,11 @@ export class SoundBoard {
     if (r.ok) this.synth.play(cue);
   }
 
+  /** A game sound, when sound is on (the games pace their own). */
+  blip(cue: Cue): void {
+    if (this.audible) this.synth.play(cue);
+  }
+
   tick(chars: () => readonly CharView[]): void {
     if (!this.audible) return;
     const r = frameCues(chars(), this.limiter, performance.now());

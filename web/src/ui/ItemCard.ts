@@ -64,6 +64,8 @@ export class ItemCard {
   private readonly box: HTMLElement;
   private shownKey = '';
   private returnFocus: Element | null = null;
+  /** Takes the card's page-wide Esc listener away again (destroy). */
+  private readonly listening = new AbortController();
 
   constructor(
     host: HTMLElement,
@@ -75,9 +77,20 @@ export class ItemCard {
     this.box.setAttribute('role', 'dialog');
     this.box.hidden = true;
     host.append(this.box);
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.open && !this.escBlocked()) this.handlers.onClose();
-    });
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape' && this.open && !this.escBlocked()) this.handlers.onClose();
+      },
+      { signal: this.listening.signal },
+    );
+  }
+
+  /** Closes the card and takes it out for good: nothing of it stays on the page. */
+  destroy(): void {
+    this.hide();
+    this.listening.abort();
+    this.box.remove();
   }
 
   get open(): boolean {
@@ -148,7 +161,7 @@ export class ItemCard {
     const bar = s.progress ? [progressBar(s.progress)] : [];
     if (s.rows.length === 0)
       return s.empty ? [heading, ...bar, el('p', 'item-empty', s.empty)] : [];
-    const list = el('ul', 'item-rows');
+    const list = el('ul', s.code ? 'item-rows item-code' : 'item-rows');
     for (const r of s.rows) {
       const li = el('li', 'item-row');
       const action = r.action;

@@ -24,6 +24,11 @@ export type PaletteAction =
   | { readonly kind: 'coffee-talk' }
   | { readonly kind: 'surprises' }
   | { readonly kind: 'morning' }
+  | { readonly kind: 'games' }
+  | { readonly kind: 'bug-hunt' }
+  | { readonly kind: 'shop' }
+  | { readonly kind: 'arcade' }
+  | { readonly kind: 'puzzle' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -86,6 +91,16 @@ export interface PaletteInput {
   readonly surprises?: boolean | null;
   /** A morning paper lies on the boss desk today. */
   readonly morning?: boolean;
+  /** The games add-on: on or off, or null where there is no such switch (phones). */
+  readonly games?: boolean | null;
+  /** Bug Hunt (games on only): on or off, or null while there is no such switch. */
+  readonly bugHunt?: boolean | null;
+  /** The games' shop is in the office now. */
+  readonly shop?: boolean;
+  /** The arcade cabinet is in the office now. */
+  readonly arcade?: boolean;
+  /** Today's puzzle can be opened. */
+  readonly puzzle?: boolean;
 }
 
 const cmd = (
@@ -273,7 +288,66 @@ function officeCommands(input: PaletteInput): PaletteCommand[] {
         ['coffee', 'talk', 'chat', 'break', 'speech', 'bubbles', 'sofa'],
       ),
     );
-  return [...out, ...surpriseCommands(input)];
+  return [...out, ...surpriseCommands(input), ...gameCommands(input)];
+}
+
+function gameCommands(input: PaletteInput): PaletteCommand[] {
+  const out: PaletteCommand[] = [];
+  if (input.games !== undefined && input.games !== null)
+    out.push(
+      cmd(
+        'games',
+        input.games ? 'Turn games off' : 'Turn on games',
+        'View',
+        { kind: 'games' },
+        'Settings',
+        ['games', 'play', 'coins', 'shop', 'add-on', 'fun'],
+      ),
+    );
+  if (input.bugHunt !== undefined && input.bugHunt !== null)
+    out.push(
+      cmd(
+        'bug-hunt',
+        input.bugHunt ? 'Turn bug hunt off' : 'Turn on bug hunt',
+        'View',
+        { kind: 'bug-hunt' },
+        'Games',
+        ['bugs', 'bug hunt', 'squash', 'failures', 'game'],
+      ),
+    );
+  if (input.shop)
+    out.push(
+      cmd('shop', 'Open the shop', 'View', { kind: 'shop' }, 'Games', [
+        'shop',
+        'coins',
+        'buy',
+        'store',
+        'upgrades',
+      ]),
+    );
+  if (input.arcade)
+    out.push(
+      cmd('arcade', 'Play arcade games', 'View', { kind: 'arcade' }, 'Games', [
+        'arcade',
+        'play',
+        'merge conflict',
+        'deploy dash',
+        'bug squash',
+        'high scores',
+      ]),
+    );
+  if (input.puzzle)
+    out.push(
+      cmd('puzzle', "Solve today's puzzle", 'View', { kind: 'puzzle' }, 'Games', [
+        'puzzle',
+        'daily',
+        'quiz',
+        'regex',
+        'git',
+        'shell',
+      ]),
+    );
+  return out;
 }
 
 function surpriseCommands(input: PaletteInput): PaletteCommand[] {

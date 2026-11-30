@@ -24,7 +24,11 @@ export type ItemKind =
   | 'plant'
   | 'github-rack'
   | 'mail-tray'
-  | 'workflow';
+  | 'workflow'
+  /** Games add-on: the shop counter, the arcade and the puzzle note (cards in the games code). */
+  | 'shop'
+  | 'arcade'
+  | 'puzzle';
 
 export interface Hotspot {
   /** Unique per item in the room (poster-2, plant-right …). */

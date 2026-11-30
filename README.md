@@ -332,6 +332,7 @@ recording, mini window). Everything else is in one **Settings** panel (the gear)
 - **Privacy:** privacy mode and hiding project names.
 - **Office:** energy bars, effects, focus mode, [coffee talk](#coffee-talk),
   [stuck alerts](#stuck-agents) and an optional [daily budget](#cost-guard).
+- **Games:** the optional [games add-on](#games-optional-add-on).
 - **Opt-ins:** whether approve from the screen, messages from the screen and GitHub in the
   office are on, with the command that turns each one on or off. The page only shows this; the
   terminal command changes it. Approve from the screen is checked in your global settings and
@@ -442,6 +443,111 @@ show the full office, and the stream overlay shows none of it.
 | Level 1, the garage                                                                                                                            | Everything unlocked                                                                                                                                                 |
 
 <p align="center"><img src="docs/screenshots/level-card.png" alt="The office level card: progress to the next level, what counted and what each level brings" width="720"></p>
+
+### Games (optional add-on)
+
+Off by default. Turn on **Get games** in Settings, under Games (or type `games` in the command
+palette and pick **Turn on games**). Until then nothing game-related is downloaded or runs: the
+game code is a separate file of about 33 KB (13 KB zipped) that the page fetches only when the
+switch is on. The arcade's games are one more file of about 21 KB (9 KB zipped), fetched the
+first time you open the cabinet, and the daily puzzles one of about 10 KB (4 KB zipped), fetched
+the first time you open the puzzle. Turning it off takes everything back out of the office. The switch is kept in
+`~/.claude-room/config.json`, so every tab on this computer agrees. Phones never get games.
+
+- **Coins** come only from real work, counted by the office from its own history:
+
+  | What happened                                                 | Coins | Most per day |
+  | ------------------------------------------------------------- | ----- | ------------ |
+  | A task on an agent's todo list is done                        | 2     | 30           |
+  | A session ends                                                | 5     | 25           |
+  | A step that failed works later (same agent and command)       | 3     | 30           |
+  | Checks on a pull request turn green (GitHub in the office on) | 5     | 25           |
+  | A pull request is merged with `gh pr merge` (GitHub on)       | 10    | 50           |
+  | A bug squashed in Bug Hunt (one per real failure; golden: 3)  | 1     | 20           |
+  | Today's puzzle answered right (one try a day)                 | 5     | 5            |
+
+  The daily caps mean a flood of events can never earn more than a normal busy day. When games
+  are first turned on, the last week of history counts.
+
+- **The shop counter** stands by the left wall, and the coins badge sits next to the level badge.
+  Click either (or pick **Open the shop** in the palette) for the shop card: desk styles,
+  chairs, lamps, pets, rugs, window views, office plants and trophies. A bought item goes
+  straight into the office, in every world where it fits (window views only in Classic). Click an
+  item you own to put it away or use it again. Everything is just for looks.
+
+The coins are kept in `~/.claude-room/coins.json` (private to you). Only the office writes it: the
+page can read the coins, buy and pick what is in use, and the only ways it can add a coin are a
+Bug Hunt squash, which the office checks against a real failed step, and the day's puzzle,
+which the office checks against its own copy. Wall displays (kiosk) show
+the shop but cannot buy. The demo has no coins.
+
+|                                                                                                                                                       |                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/games-office.png" alt="The shop counter by the left wall, a cat, striped desks, blue chairs and a runner rug" width="420"> | <img src="docs/screenshots/games-shop.png" alt="The shop card: ways to earn today and the desk styles, chairs and lamps on sale" width="420"> |
+| Bought upgrades in the office                                                                                                                         | The shop card                                                                                                                                 |
+
+#### Bug Hunt
+
+On with the games (Settings > Games > **Bug hunt**, or **Turn bug hunt off** in the palette).
+Every real failed step becomes a small bug that crawls out of that agent's desk and wanders the
+floor. At most 8 are out at once; older ones wait their turn. Click or tap a bug to squash it,
+or press Tab until a bug's ring shows and press Enter. The office pays each failure once. A
+card then says what failed (the first line, secrets hidden), which agent and project, with a
+button to open that agent's monitor. When the same command works later, its bug turns gold:
+slower, easier to hit, and worth 3 coins. Privacy mode hides what failed. With reduced motion,
+bugs fade in and out in place instead of crawling. Not on wall displays, phones or the demo.
+
+<img src="docs/screenshots/games-bug-hunt.png" alt="Two red bugs and a golden bug on the office floor, one with a yellow keyboard focus ring" width="420">
+
+#### Arcade
+
+An arcade cabinet stands near the lower desks, with a small score board beside it showing each
+game's best. Click it (or pick **Play arcade games** in the palette) for a full-screen arcade
+with three short games, each over in three minutes at most:
+
+- **Merge Conflict**: coloured code lines fall in stacks of three. Move them, turn the colours
+  and line up three or more of one colour (in a row, a column or a diagonal) to resolve them.
+  It speeds up as you go, and ends when the stack reaches the top.
+- **Deploy Dash**: run through a server room. Jump the bugs, duck the cables, grab the green
+  checks. Your score is the distance plus 50 a check.
+- **Bug Squash**: bugs come down in eight waves. Squash them before they reach the desks.
+  Quick squashes in a row make a combo, up to ×5.
+
+Play with the arrow keys (or WASD) and Space, the mouse, or touch (on-screen buttons and taps).
+Esc or P pauses. **Calm speed** slows every game down; it starts on when your system asks for
+less motion. Sounds use the office's sound setting. The top 10 scores of each game are kept in
+this browser only. When an agent needs you (an approval or a question), the arcade pauses and a
+banner names the agent, with a button that takes you to it. Not on wall displays or phones.
+
+|                                                                                                                                               |                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/games-arcade-office.png" alt="A purple arcade cabinet and a small score board with three best scores" width="420"> | <img src="docs/screenshots/games-arcade.png" alt="The arcade: three games with their best scores and the high score card" width="420"> |
+| The cabinet and its score board                                                                                                               | The arcade and its high scores                                                                                                         |
+
+<img src="docs/screenshots/games-arcade-merge.png" alt="Merge Conflict: stacks of coloured code lines on a dark board, the next piece beside it" width="420">
+
+#### Daily puzzle
+
+One small developer puzzle a day, with games on. A yellow sticky note hangs on the wall next to
+the whiteboard until you answer it. Click it (or pick **Solve today's puzzle** in the palette).
+The kinds take turns, day by day:
+
+- **Shell output**: what does this short shell command print?
+- **Spot the bug**: what is wrong in a 5-line snippet?
+- **Regex match**: which string matches the pattern?
+- **Git puzzle**: which command gets you there?
+
+There are 32 hand-written puzzles built in. The day picks one: the same day always gets the same
+puzzle, and none comes back within 30 days. Nothing is fetched from the internet and no model is
+asked. Pick one of the 3 or 4 answers. You get one try a day, then the card shows the right answer
+and why. A right answer pays 5 coins, once a day; the office checks it. Your streak (right
+answers on days in a row) and your best are kept in this browser. Not on wall displays or phones;
+the demo plays along but pays nothing.
+
+|                                                                                                                                                                |                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/games-puzzle.png" alt="A yellow sticky note with a question mark beside the whiteboard, and today's regex puzzle card" width="420"> | <img src="docs/screenshots/games-puzzle-answer.png" alt="The answered puzzle: the right choice, plus 5 coins, a 1-day streak and why" width="300"> |
+| The note and today's puzzle                                                                                                                                    | Answered: the coins, the streak and why                                                                                                            |
 
 ### While you were away
 
@@ -670,7 +776,8 @@ Regenerate them, and the ones in Features, with `pnpm build && pnpm screenshots`
   `~/.claude-room/events.db` (or `events.jsonl` on Node without `node:sqlite`) for replay and
   stats, and `~/.claude-room/costs.json` keeps the estimated cost per project per day (31 days)
   for This week, and `~/.claude-room/levels.json` keeps the office level's counts (numbers
-  only). The monitor zoom keeps only a short, capped snippet in memory and never writes
+  only). With games on, `~/.claude-room/coins.json` keeps your coins and what you bought (numbers
+  and ids only). The monitor zoom keeps only a short, capped snippet in memory and never writes
   it to disk. Delete `~/.claude-room` any time.
 - **Transcripts are read, never changed.** Model, token usage and todos come from the session
   transcripts in `~/.claude/projects`.

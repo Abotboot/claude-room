@@ -21,6 +21,8 @@ export interface CardSection {
   readonly empty?: string;
   /** A progress bar under the heading (the workflow board). */
   readonly progress?: CardProgress;
+  /** Rows are lines of code: fixed width, spaces kept (the daily puzzle). */
+  readonly code?: boolean;
 }
 
 export interface CardProgress {

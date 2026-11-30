@@ -6,6 +6,15 @@ export default defineConfig({
     outDir: '../dist/web',
     emptyOutDir: true,
     chunkSizeWarningLimit: 1200,
+    rolldownOptions: {
+      output: {
+        // The games add-on (web/src/games) loads on demand: its files are easy to tell apart.
+        chunkFileNames: (chunk) =>
+          chunk.facadeModuleId?.includes('/web/src/games/')
+            ? 'assets/games-[hash].js'
+            : 'assets/[name]-[hash].js',
+      },
+    },
   },
   server: {
     port: 5173,
