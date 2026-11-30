@@ -1,7 +1,7 @@
 {
   "name": "pixel-room",
   "displayName": "Claude Room (pixel office)",
-  "version": "0.1.1",
+  "version": "0.3.0",
   "description": "Watch your Claude Code agents work as tiny pixel office workers. Bundles the hooks that send events to a local Claude Room server (start it with: npx claude-room).",
   "author": {
     "name": "harpreetkbadhan",
