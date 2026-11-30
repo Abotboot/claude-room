@@ -34,7 +34,8 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1440, height: 810 },
     // The first-visit welcome is seen already, so it never sits over what a spec clicks.
-    // welcome.spec.ts starts from a fresh browser to test it.
+    // welcome.spec.ts starts from a fresh browser to test it. The browser already knows the
+    // office levels, so it starts in the garage like a new one (level.spec tests the older one).
     storageState: {
       cookies: [],
       // The shared server, and the offices busy.spec (4797) and recovery.spec (4798) start.
@@ -42,7 +43,10 @@ export default defineConfig({
         .flatMap((port) => [`http://localhost:${port}`, `http://127.0.0.1:${port}`])
         .map((origin) => ({
           origin,
-          localStorage: [{ name: 'claude-room.welcomed', value: '1' }],
+          localStorage: [
+            { name: 'claude-room.welcomed', value: '1' },
+            { name: 'claude-room.levels-since', value: '1' },
+          ],
         })),
     },
   },

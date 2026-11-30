@@ -50,7 +50,7 @@ export class Celebrations extends Container {
     this.particles = [...this.particles, ...burst('smoke', head)];
   }
 
-  pop(icon: 'bell' | 'thumb', head: Point): void {
+  pop(icon: 'bell' | 'thumb' | 'trophy', head: Point): void {
     this.pops = [...this.pops, { icon: ICONS[icon], at: head, age: 0 }];
   }
 

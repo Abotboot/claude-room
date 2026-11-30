@@ -6,6 +6,7 @@ import type { Note } from '../../../src/shared/notes';
 import type { RoomState } from '../../../src/shared/state';
 import { liftToAvoid, sameBoxes, type BubbleBox } from './bubbleLayout';
 import { Character } from './Character';
+import { CoffeeTalk } from './CoffeeTalk';
 import { Handoffs } from './errands';
 import { childrenOf } from './links';
 import { LAYOUT, tileCenter, toTile, walkableGrid, type Point } from './layout';
@@ -59,6 +60,8 @@ export class Director {
   /** Celebrations and couriers; add `fx.layer` to the scene above the actors. */
   readonly fx: FxDirector;
   private readonly team = new TeamLayer();
+  /** Agents on a break swap a line about their real work (the page sets its source). */
+  readonly talk = new CoffeeTalk();
   private hovered: string | null = null;
   /** Last bubble layout: a still room reuses it instead of re-solving every frame. */
   private lastBoxes: readonly BubbleBox[] = [];
@@ -151,6 +154,7 @@ export class Director {
 
   /** Drop every character at once (switching rooms); the next sync places them in place. */
   reset(): void {
+    this.talk.stop(this.chars);
     this.handoffs.clear();
     for (const char of this.chars.values()) {
       char.bubble.destroy(DESTROY_DEEP);
@@ -283,6 +287,7 @@ export class Director {
     }
     // A drawn look nobody in the room wears any more is freed.
     if (left) this.wardrobe.keep(new Set(this.chars.keys()));
+    this.talk.update(dtMs, this.chars);
     this.unstackBubbles();
     this.updateMonitors();
     this.team.update(dtMs);

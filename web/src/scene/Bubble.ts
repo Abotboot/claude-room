@@ -56,6 +56,8 @@ export class Bubble extends Container {
   private readonly buttons = new Container();
   private action: BubbleAction | null = null;
   private preview = '';
+  /** A coffee-talk line said out loud; it replaces the activity text while it lasts. */
+  private speech: string | null = null;
   private last: [string, string | null, BubbleStyle] = ['', null, 'normal'];
   private key = '';
   private cardW = 0;
@@ -97,9 +99,25 @@ export class Bubble extends Container {
     this.show(...this.last);
   }
 
+  /** Say a short line (coffee talk) over whatever the bubble shows; null goes back to normal. */
+  setSpeech(text: string | null): void {
+    if (text === this.speech) return;
+    this.speech = text;
+    this.show(...this.last);
+  }
+
+  /** The coffee-talk line on show, if any (for the end-to-end tests). */
+  get saying(): string | null {
+    return this.speech;
+  }
+
   /** `wrap`: long text (a thought) wraps onto several lines instead of one wide line. */
-  show(name: string, text: string | null, style: BubbleStyle, wrap = false): void {
-    this.last = [name, text, style];
+  show(name: string, rawText: string | null, rawStyle: BubbleStyle, wrap = false): void {
+    this.last = [name, rawText, rawStyle];
+    // An agent asking the boss never chats, so speech only ever replaces a calm bubble.
+    const speaking = this.speech !== null && rawStyle !== 'ask';
+    const text = speaking ? `“${this.speech}”` : rawText;
+    const style = speaking ? 'normal' : rawStyle;
     const withButtons = style === 'ask' && this.action !== null && this.preview !== '';
     const key = `${name}|${text ?? ''}|${style}|${withButtons}|${this.preview}|${wrap}`;
     if (key === this.key) return;

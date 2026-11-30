@@ -169,6 +169,18 @@ describe('paletteCommands', () => {
     expect(paletteCommands(full).some((x) => x.key === 'budget')).toBe(false);
   });
 
+  it('opens the office level card and switches everything unlocked', () => {
+    const cmds = paletteCommands({ ...full, level: true, unlockAll: false });
+    expect(rankCommands(cmds, 'level')[0]?.action).toEqual({ kind: 'level' });
+    expect(cmds.find((x) => x.key === 'unlock-all')?.label).toBe('Turn everything unlocked on');
+    const on = paletteCommands({ ...full, unlockAll: true });
+    expect(on.find((x) => x.key === 'unlock-all')?.label).toBe('Turn everything unlocked off');
+    expect(on.some((x) => x.key === 'level')).toBe(false);
+    expect(paletteCommands({ ...full, unlockAll: null }).some((x) => x.key === 'unlock-all')).toBe(
+      false,
+    );
+  });
+
   it('names the switch the other way when privacy or replay is on', () => {
     const labels = paletteCommands({ ...full, privacy: true, replay: true }).map((x) => x.label);
     expect(labels).toContain('Turn privacy mode off');

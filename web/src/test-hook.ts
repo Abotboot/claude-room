@@ -28,6 +28,8 @@ export interface TestHookParts {
   readonly items: () => MountedItems | null;
   readonly workflow: MountedWorkflow | null;
   readonly budget: MountedBudget;
+  /** How often each surprise happened, and the morning paper's day on the desk. */
+  readonly surprises: () => Readonly<Record<string, number | string | null>>;
 }
 
 /**
@@ -41,6 +43,7 @@ export function exposeTestHook(p: TestHookParts): void {
     chars: () => p.director.snapshot(),
     frames: () => frames,
     planes: () => p.director.planesInFlight,
+    talk: () => p.director.talk.current,
     camera: () => p.camera.current,
     layers: () => [...p.layers()],
     visitors: () => p.visitors.present(),
@@ -52,6 +55,7 @@ export function exposeTestHook(p: TestHookParts): void {
     github: () => p.github?.snapshot() ?? null,
     workflow: () => p.workflow?.snapshot() ?? null,
     budget: () => p.budget.snapshot(),
+    surprises: () => p.surprises(),
     // How many things are on the stage: the soak script watches it for leaks.
     sceneSize: () => countNodes(p.app.stage),
     pace: () => p.pacer.fps,

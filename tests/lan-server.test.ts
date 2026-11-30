@@ -188,6 +188,7 @@ describe('server with --lan: auth gate for phones', () => {
     ).toBe(403);
     expect((await http('GET', '/api/events', { cookie })).status).toBe(403);
     expect((await http('GET', '/api/insights?days=7', { cookie })).status).toBe(403);
+    expect((await http('GET', '/api/level', { cookie })).status).not.toBe(200);
   });
 
   it('refuses websockets without a session or from another origin', async () => {

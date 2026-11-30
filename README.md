@@ -212,6 +212,38 @@ Passing tests throw confetti, a commit rings a bell, a push launches a rocket, a
 arrive by courier with the connector's name on the box. Turn them all off with **Effects** in
 Settings.
 
+### Surprises
+
+A few small surprises, each set off by something that really happened:
+
+| Surprise                               | When it happens                                                                 | At most                              |
+| -------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------ |
+| Desk bell and a short cheer            | An agent merges a pull request with `gh pr merge`                               | Once every 2 minutes                 |
+| The plumber goes to the GitHub rack    | Checks on one of your pull requests turn red (needs GitHub in the office)       | Once every 15 minutes                |
+| Morning paper on the boss desk         | The first event after 6 quiet hours. It sums up the last working day            | Once a day                           |
+| A small trophy over the workflow board | A helper run of 10 minutes or more finishes                                     | Once every 5 minutes                 |
+| Pizza delivery                         | Friday from noon to 6 pm, someone is working, and the week had 15+ active hours | Once a day (shared with pizza night) |
+
+Their sounds play only when **Sound** is on. With reduced motion, you get a short note instead
+of anything that walks or pops. No surprise goes off in focus mode, replay, the stream overlay or
+on a phone. Privacy mode keeps names out of the morning paper. Turn them
+all off with **Surprises** in Settings, or type `surprises` in the command palette; type
+`morning` to read today's paper.
+
+<p align="center"><img src="docs/screenshots/surprises.png" alt="The plumber fixing the GitHub rack, its lights red" width="720"></p>
+
+### Coffee talk
+
+When two agents take a break together at the coffee machine or on the sofa, they swap a short
+speech bubble about what they really did lately: "Finally got the tests green", "Third try on
+that migration…", "Touched 12 files today". Each line is a fixed sentence filled in with counts
+and a short word (a file name or "the tests") from the agent's own events. Command text never
+shows. A pair talks at most once every 5 minutes. Privacy mode, kiosk and the stream overlay
+turn it into small talk ("Good coffee today"). Turn it off with **Coffee talk** in Settings,
+or type `coffee` in the command palette.
+
+<p align="center"><img src="docs/screenshots/coffee-talk.png" alt="Two agents on the sofa; one says: Tests are green again. Phew" width="720"></p>
+
 ### Stuck agents
 
 The office notices when an agent goes in circles, from its real events only:
@@ -294,12 +326,12 @@ check the setup with `npx claude-room doctor`.
 The bottom bar keeps the everyday buttons (sound, privacy, replay, bell, items, stats,
 recording, mini window). Everything else is in one **Settings** panel (the gear), in sections:
 
-- **Look:** office world (see [Worlds](#worlds)), lighting, page theme, office colours, season and holiday decorations, and the decor
+- **Look:** office world (see [Worlds](#worlds)), everything unlocked (see [The office grows](#the-office-grows)), lighting, page theme, office colours, season and holiday decorations, and the decor
   (rug, plants, desk items, posters, employee of the month).
 - **Sound:** sound on or off, volume and the lo-fi loop.
 - **Privacy:** privacy mode and hiding project names.
-- **Office:** energy bars, effects, focus mode, [stuck alerts](#stuck-agents) and an optional
-  [daily budget](#cost-guard).
+- **Office:** energy bars, effects, focus mode, [coffee talk](#coffee-talk),
+  [stuck alerts](#stuck-agents) and an optional [daily budget](#cost-guard).
 - **Opt-ins:** whether approve from the screen, messages from the screen and GitHub in the
   office are on, with the command that turns each one on or off. The page only shows this; the
   terminal command changes it. Approve from the screen is checked in your global settings and
@@ -370,6 +402,47 @@ Want your own? A world is one small recipe file, and Claude Code can write it fo
 something like "make a beach hut world" and follow [docs/worlds.md](docs/worlds.md) (the recipe
 fields, an example, and how to preview it with `?world=`).
 
+### The office grows
+
+The office starts small and grows with your real work. It has six levels: **Garage**, **Spare
+room**, **Small office**, **Office**, **Big office** and **Studio**. The **Lv** badge in the
+bottom bar shows your level and how far it is to the next one. Click it (or pick **Open the
+office level** in the command palette) for the card: what has counted so far and what each
+level brings.
+
+Points come from milestones the office counts from its own history, on your computer:
+
+- 10 points for each hour with agents at work (counted in quarter hours);
+- 5 for each task an agent finishes on its todo list;
+- 4 for each session (once a day);
+- 25 for each day of your longest streak of active days in a row;
+- 20 for each pull request merged with `gh pr merge`, while GitHub in the office is on.
+
+The garage has three open desks; the others wait under dust sheets, and the floor has moving
+boxes. Each level opens one more desk until all six are open, and adds decor: two plants, an
+office dog, a coffee bar, a plant wall and a jukebox. The drawn worlds open too: **Cozy cabin**
+at level 3, **Space station** at 4 and **Cyberpunk loft** at 5. Classic is always open.
+
+Nothing is ever taken away. An agent always gets its desk (the sheet comes off while it works),
+a world you once picked in this browser stays yours even after you switch away, and an
+existing office starts at the level its stored history earns. A browser that used the office
+before levels keeps everything it had: **Everything unlocked** starts on there (once, with a
+short note), and its worlds stay open even if you turn it off. Turn on **Everything unlocked** in Settings, under Look (or in the command
+palette), to have it all now. On a level up you get a short note and a party (no confetti
+with Effects off in Settings or reduced motion in your system), and the weekly newspaper prints it.
+
+The counts are kept in `~/.claude-room/levels.json` and only the office writes them: the page
+can read the level (`GET /api/level`, this computer only) but never change it. They hold
+numbers only, nothing from your agents' work. Level decor shows in Classic; phones and the demo
+show the full office, and the stream overlay shows none of it.
+
+|                                                                                                                                                |                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/level-garage.png" alt="Level 1, the garage: two desks under dust sheets and moving boxes on the floor" width="420"> | <img src="docs/screenshots/level-studio.png" alt="Everything unlocked: all six desks, plants, an office dog, a coffee bar, a plant wall and a jukebox" width="420"> |
+| Level 1, the garage                                                                                                                            | Everything unlocked                                                                                                                                                 |
+
+<p align="center"><img src="docs/screenshots/level-card.png" alt="The office level card: progress to the next level, what counted and what each level brings" width="720"></p>
+
 ### While you were away
 
 Come back to the office tab after 20 minutes or more and a small card says what happened
@@ -389,8 +462,8 @@ may be incomplete.
 
 Press **Ctrl+K** (**Cmd+K** on a Mac) for the command palette: type a few letters to find an
 agent (watch its monitor or open its conversation), any office item's card, the lighting, page
-theme or office colours, privacy mode, settings, replay, today's stats, the workflow board or
-what happened while you were away. ↑ and ↓ choose, Enter runs, Esc closes and puts focus back where it was. Press
+theme or office colours, privacy mode, settings, replay, today's stats, the workflow board, the
+office level or what happened while you were away. ↑ and ↓ choose, Enter runs, Esc closes and puts focus back where it was. Press
 **?** for the list of keyboard shortcuts. Neither key does anything while you type in a text field. The palette offers only
 what the page shows: privacy mode keeps conversations out, phones get agents and items only,
 and the kiosk and stream overlay have no palette.
@@ -413,7 +486,7 @@ and the kiosk and stream overlay have no palette.
 - Seasons: autumn (leaves, a scarf on the coat rack, a pumpkin) from 22 September to 30
   November, winter (pine tree, string lights, wreath, snow) from 1 December to 6 January. Pick
   one or turn them off under the gear button.
-- The office grows with your work: a trophy shelf, a bigger bookshelf, a deluxe coffee machine
+- The office grows with your work (see [The office grows](#the-office-grows)): a trophy shelf, a bigger bookshelf, a deluxe coffee machine
   and a big plant on the boss desk appear as you reach milestones. Desks get messy with open
   tasks (paper piles) and long sessions (mugs); finishing tasks clears them.
 - Visitors drop by now and then: the office cat naps on the sofa, a pigeon lands on the window
@@ -423,7 +496,8 @@ and the kiosk and stream overlay have no palette.
 ### Sounds
 
 **Off by default.** The speaker button turns on soft typing, footsteps, a ding when someone
-reaches the boss, a bell and an error buzz, each rate-limited so a busy office stays calm. A
+reaches the boss, a bell, an error buzz and, for surprises, a desk bell and a short cheer, each
+rate-limited so a busy office stays calm. A
 volume slider and an optional ambient **Lo-fi** loop appear in Settings (**Sound**) once sound
 is on. Everything is
 synthesized in the browser; nothing is downloaded.
@@ -595,7 +669,8 @@ Regenerate them, and the ones in Features, with `pnpm build && pnpm screenshots`
 - **What is stored.** Room events (not your prompts or file contents) are kept for 30 days in
   `~/.claude-room/events.db` (or `events.jsonl` on Node without `node:sqlite`) for replay and
   stats, and `~/.claude-room/costs.json` keeps the estimated cost per project per day (31 days)
-  for This week. The monitor zoom keeps only a short, capped snippet in memory and never writes
+  for This week, and `~/.claude-room/levels.json` keeps the office level's counts (numbers
+  only). The monitor zoom keeps only a short, capped snippet in memory and never writes
   it to disk. Delete `~/.claude-room` any time.
 - **Transcripts are read, never changed.** Model, token usage and todos come from the session
   transcripts in `~/.claude/projects`.

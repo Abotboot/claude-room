@@ -1,4 +1,6 @@
-import { lastWeek, newspaper, WEEK_MS, type Week } from '../../../src/shared/newspaper';
+import { morningPaper, type MorningEdition } from '../../../src/shared/morning-paper';
+import { lastWeek, newspaper, WEEK_MS, type Paper, type Week } from '../../../src/shared/newspaper';
+import { fetchLevel } from '../net/level';
 import { loadHistory } from '../replay/history';
 import { VISITOR_RULES, visitorPresent } from '../scene/visitor-schedule';
 
@@ -10,6 +12,18 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
   if (text !== undefined) e.textContent = text;
   return e;
 };
+
+/** The printed paper: masthead, dateline, headline and stories (text only). */
+function paperBody(p: Paper): HTMLElement[] {
+  const list = el('ul', 'paper-stories');
+  for (const s of p.stories) list.append(el('li', '', s));
+  return [
+    el('div', 'paper-masthead', p.title),
+    el('div', 'paper-dateline', p.dateline),
+    el('h2', 'paper-headline', p.headline),
+    list,
+  ];
+}
 
 /** Hours the office cat spent napping that week (the same clock-based visitor schedule). */
 function catNapHours(week: Week): number {
@@ -50,13 +64,39 @@ export class NewspaperDialog {
 
   /** Opens last week's edition, or an older one (`weeksBack`, from the bookshelf). */
   async open(weeksBack = 0): Promise<void> {
-    this.close();
     const week = lastWeek(Date.now() - weeksBack * WEEK_MS);
+    const read = await this.print('The Claude Room Times', async () => {
+      const [events, level] = await Promise.all([loadHistory(week.from, week.to), fetchLevel()]);
+      return newspaper(events, week, catNapHours(week), {
+        hideNames: this.hideNames(),
+        levelUps: level?.levelUps ?? [],
+      });
+    });
+    if (!read || weeksBack > 0) return;
+    try {
+      localStorage.setItem(READ_KEY, week.edition);
+    } catch {
+      // Not remembered: the dot just stays.
+    }
+    this.onRead();
+  }
+
+  /** Opens the morning paper: the last working day, from the event history. */
+  async openMorning(edition: MorningEdition, onRead: () => void): Promise<void> {
+    const read = await this.print('The Morning Paper', async () =>
+      morningPaper(await loadHistory(edition.from, edition.to), edition, this.hideNames()),
+    );
+    if (read) onRead();
+  }
+
+  /** Shows the dialog, then the paper once printed; true when it printed and is still open. */
+  private async print(label: string, load: () => Promise<Paper>): Promise<boolean> {
+    this.close();
     const root = el('div', 'stats-backdrop');
     const sheet = el('article', 'stats paper');
     sheet.setAttribute('role', 'dialog');
     sheet.setAttribute('aria-modal', 'true');
-    sheet.setAttribute('aria-label', 'The Claude Room Times');
+    sheet.setAttribute('aria-label', label);
     const close = el('button', 'stats-close', '×');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close the newspaper');
@@ -71,29 +111,16 @@ export class NewspaperDialog {
     this.root = root;
     close.focus();
     let body: HTMLElement[];
+    let ok = false;
     try {
-      const events = await loadHistory(week.from, week.to);
-      const p = newspaper(events, week, catNapHours(week), { hideNames: this.hideNames() });
-      const list = el('ul', 'paper-stories');
-      for (const s of p.stories) list.append(el('li', '', s));
-      body = [
-        el('div', 'paper-masthead', p.title),
-        el('div', 'paper-dateline', p.dateline),
-        el('h2', 'paper-headline', p.headline),
-        list,
-      ];
+      body = paperBody(await load());
+      ok = true;
     } catch (err) {
-      body = [el('p', 'stats-note', (err as Error).message || 'Could not print this week')];
+      body = [el('p', 'stats-note', (err as Error).message || 'Could not print the paper')];
     }
-    if (this.root !== root) return;
+    if (this.root !== root) return false;
     sheet.replaceChildren(close, ...body);
-    if (weeksBack > 0) return;
-    try {
-      localStorage.setItem(READ_KEY, week.edition);
-    } catch {
-      // Not remembered: the dot just stays.
-    }
-    this.onRead();
+    return ok;
   }
 
   close(): void {

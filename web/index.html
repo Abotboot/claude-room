@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="./src/first-run.css" />
     <link rel="stylesheet" href="./src/palette.css" />
     <link rel="stylesheet" href="./src/away.css" />
+    <link rel="stylesheet" href="./src/level.css" />
   </head>
   <body>
     <main class="app">
@@ -122,6 +123,14 @@
               Mini
             </button>
           </div>
+          <div class="seg level-seg" id="level-seg" hidden>
+            <button
+              type="button"
+              id="level-toggle"
+              class="level-badge"
+              aria-label="Office level"
+            ></button>
+          </div>
           <div class="seg">
             <button
               type="button"
@@ -193,6 +202,16 @@
             <p class="settings-hint">
               Classic is the painted office. Seasons, holidays, posters and upgrades show in Classic
               only.
+            </p>
+            <div class="settings-row">
+              <span>Everything unlocked</span>
+              <button type="button" id="settings-unlock-all" class="switch" aria-pressed="false">
+                Off
+              </button>
+            </div>
+            <p class="settings-hint">
+              The office grows with your work: more desks, decor and worlds at each level. Turn this
+              on to have it all now.
             </p>
             <label for="look-page">Page theme</label>
             <select id="look-page"></select>
@@ -291,6 +310,18 @@
               <span>Focus mode</span>
               <button type="button" id="settings-focus" class="switch" aria-pressed="false">
                 Off
+              </button>
+            </div>
+            <div class="settings-row">
+              <span>Coffee talk (agents chat on breaks)</span>
+              <button type="button" id="settings-coffee-talk" class="switch" aria-pressed="true">
+                On
+              </button>
+            </div>
+            <div class="settings-row">
+              <span>Surprises (desk bell, plumber, morning paper, trophy, pizza)</span>
+              <button type="button" id="settings-surprises" class="switch" aria-pressed="true">
+                On
               </button>
             </div>
             <div class="settings-row">

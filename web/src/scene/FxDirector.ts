@@ -157,14 +157,26 @@ export class FxDirector {
   /** The power flicker on a rare arrival, and pizza night. */
   private rareMoments(agents: readonly Agent[], arrived: readonly Agent[]): void {
     if (arrived.some((a) => flickerOnArrival(a.id))) this.flicker.start();
-    const now = Date.now();
-    if (!pizzaDue(agents, now, this.pizzaDay)) return;
+    if (pizzaDue(agents, Date.now(), this.pizzaDay)) this.deliverPizza(true);
+  }
+
+  /** The day pizza last came (pizza night or Friday pizza): at most one a day. */
+  get lastPizzaDay(): string | null {
+    return this.pizzaDay;
+  }
+
+  /**
+   * Pizza for the office: a courier brings it to the boss desk (`walk`), or with less motion
+   * the box is simply there. False when no courier could go.
+   */
+  deliverPizza(walk: boolean): boolean {
     const boss = LAYOUT.queue[0];
-    // Tonight's pizza only counts once a courier is really on its way.
-    if (!boss || !this.dispatch('pizza', 'pizza', boss)) return;
-    this.pizzaDay = dayKey(now);
+    // The pizza only counts once a courier is really on its way.
+    if (walk && (!boss || !this.dispatch('pizza', 'pizza', boss))) return false;
+    this.pizzaDay = dayKey(Date.now());
     writePizzaDay(this.pizzaDay);
     this.onDecor('pizza-box', PIZZA_BOX_MS);
+    return true;
   }
 
   private show(agentId: string, effect: AgentEffect, char: Character, spot: Point): void {

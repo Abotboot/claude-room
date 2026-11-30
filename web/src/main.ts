@@ -22,7 +22,7 @@ import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
 import { CanvasRecorder } from './stats/Recorder';
 import { StatsPanel } from './stats/StatsPanel';
-import { InsightsPanel } from './stats/InsightsPanel';
+import { InsightsPanel, fetchInsights } from './stats/InsightsPanel';
 import { WaitNotifier } from './ui/bell';
 import { CostToday } from './ui/costToday';
 import { applyViewMode } from './ui/kiosk';
@@ -37,6 +37,7 @@ import { RoomDecor } from './scene/RoomDecor';
 import { Rain } from './scene/Rain';
 import { Visitors } from './scene/Visitors';
 import { mountNewspaper } from './ui/mountNewspaper';
+import { mountSurprises } from './ui/mountSurprises';
 import { LAYOUT, walkableGrid } from './scene/layout';
 import { konamiStep } from './scene/rare';
 import { CameraRig } from './scene/CameraRig';
@@ -54,6 +55,7 @@ import { createRooms } from './ui/room-feed';
 import { exposeTestHook } from './test-hook';
 import { mountWorlds } from './worlds/mountWorlds';
 import { bindSwitch } from './ui/switches';
+import { mountCoffeeTalk } from './ui/mountCoffeeTalk';
 import { SettingsPanel } from './ui/settings';
 import { Sidebar } from './ui/sidebar';
 import { Selection, deskOf, taskAgent, wallAgent } from './ui/selection';
@@ -80,6 +82,7 @@ import { mountGithub } from './ui/mountGithub';
 import { mountWorkflow } from './ui/mountWorkflow';
 import { WORKFLOW_ITEM } from './scene/hotspots';
 import { mountPalette } from './ui/mountPalette';
+import { mountLevel } from './ui/mountLevel';
 import { mountAway, type MountedAway } from './ui/mountAway';
 import { scrollBehavior } from './ui/motion';
 import { OptInsSection } from './ui/OptInsSection';
@@ -246,6 +249,7 @@ async function boot(): Promise<void> {
       applyExtras();
       mounted?.setLayers(classic ? sceneLayers : []);
       portrait?.setFramed(classic && hasEmployeeFrame(sceneLayers));
+      level?.sync();
       if (latest) rooms.show(latest);
     },
   });
@@ -369,12 +373,24 @@ async function boot(): Promise<void> {
   });
   bindMetersToggle((on) => director.setEnergyVisible(on));
   bindLookSettings((m) => mood.set(m));
+  // The office level: badge, card, decor and desks it opens, worlds it unlocks (not the overlay).
+  const level = view.overlay
+    ? null
+    : mountLevel({
+        actors,
+        live: !phone.phone && !params.has('demo'),
+        classic: () => worlds.classic(),
+        theme: () => office.sceneTheme(),
+        toast: (text) => toasts.note(text),
+        party: () => director.party(),
+      });
   let shownRoom: string | null = null;
   const rooms = createRooms(director, sidebar, decor, view.kiosk || view.overlay, (s, room) => {
     roomState = s;
     // Desk numbers are the room's own: a zoomed desk means a different desk in another room.
     if (shownRoom !== null && room !== shownRoom && focusDesk !== null) zoomDesk(null);
     shownRoom = room;
+    level?.setAgents(Object.values(s.agents));
     // Desk numbers here are the room's own, so clutter lands on the right desks.
     officeLook.setClutter(
       inReplay ? [] : clutterFor(Object.values(s.agents), Date.now(), officeLook.currentClutter),
@@ -493,6 +509,12 @@ async function boot(): Promise<void> {
     stuckAlerts = on;
     notifier.setStuckAlerts(on && !phone.phone);
     saveStuckAlerts(on);
+  });
+  // Coffee talk: agents on a break swap a line about their real work (not on phones).
+  mountCoffeeTalk(director.talk, {
+    log: () => liveLog,
+    hidden: () => privacy || phone.forcePrivacy || view.kiosk || view.overlay,
+    live: () => !phone.phone && !inReplay,
   });
   bindSwitch('settings-hide-names', hideNames, (on) => {
     hideNames = on;
@@ -650,9 +672,21 @@ async function boot(): Promise<void> {
       workflow: mounted ? () => mounted?.items.open(WORKFLOW_ITEM) : null,
       insights: openWeek,
       budget: phone.phone ? null : () => budget.guard.focus(),
+      level: level?.open ?? null,
+      morning: () => paper?.openMorning ?? null,
     });
 
-  const handlers: FeedHandlers = {
+  // Surprises tied to real events: desk bell, plumber, morning paper, trophy, Friday pizza.
+  const surprises = mountSurprises({
+    fx: director.fx,
+    visitors,
+    sound,
+    paper,
+    note: (text) => toasts.note(text),
+    live: () => !inReplay && fxOn && !focus && !view.overlay && !phone.phone,
+    weekHours: insights ? async () => (await fetchInsights()).week.activeHours : null,
+  });
+  const handlers: FeedHandlers = surprises.wrap({
     onState: (s) => {
       liveState = s;
       costTodayUsd = costToday.update(s);
@@ -692,7 +726,7 @@ async function boot(): Promise<void> {
       mounted?.items.refresh();
       renderDesk();
     },
-  };
+  });
 
   // Every frame while something moves, a few a second while the room is calm.
   const pacer = new FramePacer(
@@ -724,6 +758,7 @@ async function boot(): Promise<void> {
       items: () => mounted,
       workflow,
       budget,
+      surprises: () => ({ ...surprises.snapshot(), paper: paper?.morningDay() ?? null }),
     });
   }
   // The demo script (and its copy of the reducer) loads only for ?demo.

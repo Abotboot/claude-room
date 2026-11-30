@@ -162,7 +162,9 @@ export interface PixelIcon {
 const BELL_GOLD = 0xe8b65a;
 const SKIN = 0xe8b48a;
 
-export const ICONS: Readonly<Record<'bell' | 'thumb' | 'rocket', PixelIcon>> = {
+export type IconName = 'bell' | 'thumb' | 'rocket' | 'trophy';
+
+export const ICONS: Readonly<Record<IconName, PixelIcon>> = {
   bell: {
     rows: [
       '...kk...',
@@ -188,6 +190,19 @@ export const ICONS: Readonly<Record<'bell' | 'thumb' | 'rocket', PixelIcon>> = {
       'kkkkkkkk',
     ],
     colors: { k: C.ink, s: SKIN, g: C.ok },
+  },
+  trophy: {
+    rows: [
+      'kkkkkkkk',
+      'kgggggyk',
+      'kgggggyk',
+      '.kgggyk.',
+      '..kgyk..',
+      '...kk...',
+      '..kggk..',
+      '.kkkkkk.',
+    ],
+    colors: { k: C.ink, g: BELL_GOLD, y: C.warn },
   },
   rocket: {
     rows: ['..kk..', '.kcck.', '.kcbk.', '.kcck.', 'kakcka', 'ka..ak', '..ff..', '..f...'],

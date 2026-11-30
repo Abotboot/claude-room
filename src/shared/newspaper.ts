@@ -4,6 +4,7 @@
  */
 import { dayStats } from './day-stats';
 import type { RoomEvent } from './events';
+import { levelInfo, type LevelUp } from './levels';
 
 export interface Week {
   readonly from: number;
@@ -60,6 +61,16 @@ function busiestDay(events: readonly RoomEvent[]): string | null {
 export interface PaperOptions {
   /** Privacy mode: no project or agent names in print. */
   readonly hideNames?: boolean;
+  /** When the office reached each level (from the office's own counts). */
+  readonly levelUps?: readonly LevelUp[];
+}
+
+/** "The office grew to level 3: Small office." for the highest level reached that week. */
+export function levelStory(levelUps: readonly LevelUp[], week: Week): string | null {
+  const inWeek = levelUps.filter((u) => u.at >= week.from && u.at < week.to);
+  if (inWeek.length === 0) return null;
+  const top = inWeek.reduce((a, b) => (b.level > a.level ? b : a));
+  return `The office grew to level ${top.level}: ${levelInfo(top.level).name}.`;
 }
 
 /** `catNapHours`: how long the office cat was around for a nap that week. */
@@ -98,6 +109,7 @@ export function newspaper(
             : `${plural(s.toolCalls, 'tool call')} and counting`;
   const day = busiestDay(inWeek);
   const stories = [
+    levelStory(opts.levelUps ?? [], week),
     s.busiest
       ? `Employee of the week: ${opts.hideNames ? 'a busy worker' : s.busiest.name}, with ${plural(s.busiest.tools, 'tool call')}.`
       : null,

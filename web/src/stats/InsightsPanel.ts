@@ -101,7 +101,7 @@ export function insightsBody(ins: Insights, privacy: boolean): HTMLElement[] {
   ];
 }
 
-async function fetchInsights(): Promise<Insights> {
+export async function fetchInsights(): Promise<Insights> {
   const res = await fetch(INSIGHTS_URL);
   if (!res.ok) throw new Error(res.status === 503 ? 'History is off' : 'Could not load this week');
   const ins = parseInsights(await res.json());

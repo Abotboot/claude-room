@@ -1,7 +1,7 @@
 import type { RoomState } from '../../../src/shared/state';
 
 /** Every sound the office can make. */
-export type Cue = 'type' | 'step' | 'ding' | 'bell' | 'buzz';
+export type Cue = 'type' | 'step' | 'ding' | 'bell' | 'buzz' | 'deskbell' | 'cheer';
 
 /** Minimum time between two cues of the same kind, so busy offices stay calm. */
 export const CUE_GAP_MS: Readonly<Record<Cue, number>> = {
@@ -10,6 +10,8 @@ export const CUE_GAP_MS: Readonly<Record<Cue, number>> = {
   ding: 600,
   bell: 900,
   buzz: 1_200,
+  deskbell: 2_000,
+  cheer: 4_000,
 };
 
 /** Extra random wait between typing ticks, so they sound like keys rather than a metronome. */

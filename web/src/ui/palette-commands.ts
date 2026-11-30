@@ -19,6 +19,11 @@ export type PaletteAction =
   | { readonly kind: 'away' }
   | { readonly kind: 'workflow' }
   | { readonly kind: 'budget' }
+  | { readonly kind: 'level' }
+  | { readonly kind: 'unlock-all' }
+  | { readonly kind: 'coffee-talk' }
+  | { readonly kind: 'surprises' }
+  | { readonly kind: 'morning' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -71,6 +76,16 @@ export interface PaletteInput {
   readonly insights?: boolean;
   /** The daily budget field (the cost guard), where the page has settings. */
   readonly budget?: boolean;
+  /** The office level card, once the office said its level. */
+  readonly level?: boolean;
+  /** "Everything unlocked": on or off, or null where there is no such switch. */
+  readonly unlockAll?: boolean | null;
+  /** Coffee talk (agents chat on breaks): on or off, or null where there is no such switch. */
+  readonly coffeeTalk?: boolean | null;
+  /** Surprises (desk bell, plumber, trophy...): on or off, or null where there is no switch. */
+  readonly surprises?: boolean | null;
+  /** A morning paper lies on the boss desk today. */
+  readonly morning?: boolean;
 }
 
 const cmd = (
@@ -214,6 +229,75 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
         'money',
         'guard',
       ]),
+    );
+  return [...out, ...levelCommands(input), ...officeCommands(input)];
+}
+
+function levelCommands(input: PaletteInput): PaletteCommand[] {
+  const out: PaletteCommand[] = [];
+  if (input.level)
+    out.push(
+      cmd('level', 'Open the office level', 'View', { kind: 'level' }, '', [
+        'level',
+        'grow',
+        'progress',
+        'unlock',
+        'xp',
+        'points',
+      ]),
+    );
+  if (input.unlockAll !== undefined && input.unlockAll !== null)
+    out.push(
+      cmd(
+        'unlock-all',
+        input.unlockAll ? 'Turn everything unlocked off' : 'Turn everything unlocked on',
+        'Look',
+        { kind: 'unlock-all' },
+        'Settings',
+        ['unlock', 'level', 'worlds', 'decor', 'all'],
+      ),
+    );
+  return out;
+}
+
+function officeCommands(input: PaletteInput): PaletteCommand[] {
+  const out: PaletteCommand[] = [];
+  if (input.coffeeTalk !== undefined && input.coffeeTalk !== null)
+    out.push(
+      cmd(
+        'coffee-talk',
+        input.coffeeTalk ? 'Turn coffee talk off' : 'Turn coffee talk on',
+        'View',
+        { kind: 'coffee-talk' },
+        'Settings',
+        ['coffee', 'talk', 'chat', 'break', 'speech', 'bubbles', 'sofa'],
+      ),
+    );
+  return [...out, ...surpriseCommands(input)];
+}
+
+function surpriseCommands(input: PaletteInput): PaletteCommand[] {
+  const out: PaletteCommand[] = [];
+  if (input.morning)
+    out.push(
+      cmd('morning', 'Read the morning paper', 'View', { kind: 'morning' }, 'Boss desk', [
+        'morning',
+        'paper',
+        'newspaper',
+        'yesterday',
+        'news',
+      ]),
+    );
+  if (input.surprises !== undefined && input.surprises !== null)
+    out.push(
+      cmd(
+        'surprises',
+        input.surprises ? 'Turn surprises off' : 'Turn surprises on',
+        'View',
+        { kind: 'surprises' },
+        'Settings',
+        ['surprise', 'bell', 'plumber', 'trophy', 'pizza', 'morning', 'paper'],
+      ),
     );
   return out;
 }

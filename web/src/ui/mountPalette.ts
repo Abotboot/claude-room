@@ -30,6 +30,10 @@ export interface PaletteDeps {
   readonly insights?: (() => void) | null;
   /** Puts the cursor in the daily budget field, or null where there is none. */
   readonly budget?: (() => void) | null;
+  /** Opens the office level card, or null where there is none (phones, the demo). */
+  readonly level?: (() => void) | null;
+  /** Opens today's morning paper; gives null while there is none on the desk. */
+  readonly morning?: () => (() => void) | null;
 }
 
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
@@ -45,11 +49,14 @@ const usable = (id: string): boolean => {
 function selectChoices(id: string): PaletteChoice[] {
   const s = $(id);
   if (!(s instanceof HTMLSelectElement)) return [];
-  return [...s.options].map((o) => ({
-    value: o.value,
-    label: o.textContent ?? o.value,
-    current: o.value === s.value,
-  }));
+  // Locked choices (worlds the office has not reached yet) are not offered.
+  return [...s.options]
+    .filter((o) => !o.disabled)
+    .map((o) => ({
+      value: o.value,
+      label: o.textContent ?? o.value,
+      current: o.value === s.value,
+    }));
 }
 
 const lightingButtons = (): HTMLButtonElement[] => [
@@ -92,6 +99,11 @@ function readPage(deps: PaletteDeps): PaletteInput {
     workflow: !!deps.workflow,
     insights: !!deps.insights,
     budget: c && usable('settings-toggle') && !!deps.budget,
+    level: !!deps.level && $('level-seg')?.hidden === false,
+    unlockAll: c && usable('settings-unlock-all') ? pressed('settings-unlock-all') : null,
+    coffeeTalk: c && usable('settings-coffee-talk') ? pressed('settings-coffee-talk') : null,
+    surprises: c && usable('settings-surprises') ? pressed('settings-surprises') : null,
+    morning: !!deps.morning?.(),
   };
 }
 
@@ -142,6 +154,16 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
     case 'budget':
       openWith('settings-toggle');
       return deps.budget?.();
+    case 'level':
+      return deps.level?.();
+    case 'unlock-all':
+      return $('settings-unlock-all')?.click();
+    case 'coffee-talk':
+      return $('settings-coffee-talk')?.click();
+    case 'surprises':
+      return $('settings-surprises')?.click();
+    case 'morning':
+      return deps.morning?.()?.();
     case 'help':
       return help.open();
   }

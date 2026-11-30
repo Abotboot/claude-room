@@ -45,7 +45,38 @@ export class Synth {
       this.tone(ctx, t, 'sine', 1046.5, 1.4, 0.1);
       this.tone(ctx, t, 'sine', 2093, 0.7, 0.03);
       this.tone(ctx, t + 0.02, 'sine', 1568, 1.0, 0.04);
-    } else this.buzz(ctx, t);
+    } else if (cue === 'deskbell') {
+      // Two quick taps on a counter bell.
+      for (const at of [t, t + 0.16]) {
+        this.tone(ctx, at, 'sine', 1975.5, 0.6, 0.08);
+        this.tone(ctx, at, 'sine', 3951, 0.25, 0.02);
+      }
+    } else if (cue === 'cheer') this.cheer(ctx, t);
+    else this.buzz(ctx, t);
+  }
+
+  /** A short "yay": a rising little arpeggio over a soft burst of noise, like a few claps. */
+  private cheer(ctx: AudioContext, t: number): void {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+      this.tone(ctx, t + 0.35 + i * 0.07, 'triangle', f, 0.4, 0.05),
+    );
+    if (!this.noise) return;
+    for (let i = 0; i < 5; i++) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1400 + i * 300;
+      const g = ctx.createGain();
+      const at = t + 0.3 + i * 0.09;
+      g.gain.setValueAtTime(0.06, at);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+      src
+        .connect(bp)
+        .connect(g)
+        .connect(this.master as GainNode);
+      src.start(at, i * 0.1, 0.08);
+    }
   }
 
   startPad(): void {
