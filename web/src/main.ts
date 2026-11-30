@@ -22,6 +22,7 @@ import { loadSprites } from './scene/sprites';
 import { ReplayMode } from './replay/ReplayMode';
 import { CanvasRecorder } from './stats/Recorder';
 import { StatsPanel } from './stats/StatsPanel';
+import { InsightsPanel } from './stats/InsightsPanel';
 import { WaitNotifier } from './ui/bell';
 import { CostToday } from './ui/costToday';
 import { applyViewMode } from './ui/kiosk';
@@ -382,12 +383,16 @@ async function boot(): Promise<void> {
   const costToday = new CostToday();
   window.addEventListener('pagehide', () => costToday.flush());
   let costTodayUsd: number | null = null;
+  // "This week" is counted on the computer running the office: not on phones or in the demo.
+  const insights = phone.phone || params.has('demo') ? null : new InsightsPanel(() => privacy);
+  const openWeek = insights ? () => void insights.open() : null;
   const statsPanel = new StatsPanel(
     document.getElementById('stats-toggle') as HTMLElement,
     () => costTodayUsd,
     () => achievements?.progress ?? emptyProgress(),
     () => privacy || phone.forcePrivacy,
     (text) => toasts.note(text),
+    openWeek,
   );
 
   // Privacy mode is a view over the same data: keep the raw feed, render a redacted copy.
@@ -568,7 +573,8 @@ async function boot(): Promise<void> {
         plant: (spot) => officeLook.plantAt(spot),
         picture: () => windowView(app, world, [bubbles, ...(mounted ? [mounted.layer] : [])]),
         // Esc closes the dialog on top (monitor, newspaper, stats) before the card under it.
-        escBlocked: () => monitor.isOpen || !!paper?.isOpen || statsPanel.isOpen,
+        escBlocked: () =>
+          monitor.isOpen || !!paper?.isOpen || statsPanel.isOpen || !!insights?.isOpen,
         github: () => github?.view() ?? null,
         githubWhere: phone.phone ? 'phone' : demo ? 'demo' : 'local',
         workflows: () => workflow?.boards() ?? [],
@@ -628,6 +634,7 @@ async function boot(): Promise<void> {
       controls: !phone.phone,
       away: away ? () => away?.open() : null,
       workflow: mounted ? () => mounted?.items.open(WORKFLOW_ITEM) : null,
+      insights: openWeek,
     });
 
   const handlers: FeedHandlers = {

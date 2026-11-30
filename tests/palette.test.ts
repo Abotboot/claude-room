@@ -155,6 +155,13 @@ describe('paletteCommands', () => {
     expect(paletteCommands(full).some((x) => x.key === 'away')).toBe(false);
   });
 
+  it('offers this week where the page has one', () => {
+    const cmds = paletteCommands({ ...full, insights: true });
+    expect(rankCommands(cmds, 'this week')[0]?.action).toEqual({ kind: 'insights' });
+    expect(rankCommands(cmds, 'last week')[0]?.label).toBe('Open this week');
+    expect(paletteCommands(full).some((x) => x.key === 'insights')).toBe(false);
+  });
+
   it('names the switch the other way when privacy or replay is on', () => {
     const labels = paletteCommands({ ...full, privacy: true, replay: true }).map((x) => x.label);
     expect(labels).toContain('Turn privacy mode off');

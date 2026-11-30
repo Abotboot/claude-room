@@ -26,6 +26,8 @@ export interface PaletteDeps {
   readonly away?: (() => void) | null;
   /** Opens the workflow board's card, or null where there is none (the stream overlay). */
   readonly workflow?: (() => void) | null;
+  /** Opens "This week", or null where there is none (phones, the demo). */
+  readonly insights?: (() => void) | null;
 }
 
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
@@ -86,6 +88,7 @@ function readPage(deps: PaletteDeps): PaletteInput {
     settings: c && usable('settings-toggle'),
     away: !!deps.away,
     workflow: !!deps.workflow,
+    insights: !!deps.insights,
   };
 }
 
@@ -131,6 +134,8 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
       return deps.away?.();
     case 'workflow':
       return deps.workflow?.();
+    case 'insights':
+      return deps.insights?.();
     case 'help':
       return help.open();
   }

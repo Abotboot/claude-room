@@ -15,6 +15,7 @@ export type PaletteAction =
   | { readonly kind: 'settings' }
   | { readonly kind: 'replay' }
   | { readonly kind: 'stats' }
+  | { readonly kind: 'insights' }
   | { readonly kind: 'away' }
   | { readonly kind: 'workflow' }
   | { readonly kind: 'help' };
@@ -65,6 +66,8 @@ export interface PaletteInput {
   readonly away?: boolean;
   /** The workflow board (helper runs), where the page has one. */
   readonly workflow?: boolean;
+  /** "This week" insights (this computer only: not on phones or in the demo). */
+  readonly insights?: boolean;
 }
 
 const cmd = (
@@ -166,6 +169,17 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
     );
   if (input.stats)
     out.push(cmd('stats', "Open today's stats", 'View', { kind: 'stats' }, '', ['day', 'report']));
+  if (input.insights)
+    out.push(
+      cmd('insights', 'Open this week', 'View', { kind: 'insights' }, '', [
+        'week',
+        'weekly',
+        'insights',
+        'trends',
+        'compare',
+        'last week',
+      ]),
+    );
   if (input.away)
     out.push(
       cmd('away', 'What happened while I was away', 'View', { kind: 'away' }, '', [

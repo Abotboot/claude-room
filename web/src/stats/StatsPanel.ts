@@ -126,6 +126,8 @@ export class StatsPanel {
     private readonly isPrivate: () => boolean = () => false,
     /** Shows a short message to the person (a toast). */
     private readonly notify: (text: string) => void = () => {},
+    /** Opens "This week", where the page has one (not on phones or in the demo). */
+    private readonly openWeek: (() => void) | null = null,
   ) {
     button.addEventListener('click', () => (this.root ? this.close() : void this.open()));
   }
@@ -190,6 +192,7 @@ export class StatsPanel {
       content.replaceChildren(
         ...body(stats, cost),
         this.saveButton(stats, cost),
+        ...this.weekButton(),
         ...badges(this.achievements()),
       );
     } catch (err) {
@@ -198,6 +201,20 @@ export class StatsPanel {
         el('p', 'stats-note', (err as Error).message || 'Could not load stats'),
       );
     }
+  }
+
+  /** "This week": closes today's wall and opens the week next to the one before. */
+  private weekButton(): HTMLElement[] {
+    const open = this.openWeek;
+    if (!open) return [];
+    const b = el('button', 'stats-save stats-week', 'This week');
+    b.type = 'button';
+    b.title = 'The last 7 days next to the 7 before';
+    b.addEventListener('click', () => {
+      this.close();
+      open();
+    });
+    return [b];
   }
 
   /** "Save as image": the day as a shareable office report card (PNG). */
