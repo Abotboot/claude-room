@@ -2,6 +2,10 @@
 
 # Claude Room
 
+[![npm](https://img.shields.io/npm/v/claude-room?color=cb3837&logo=npm)](https://www.npmjs.com/package/claude-room)
+[![license](https://img.shields.io/npm/l/claude-room)](LICENSE)
+[![node](https://img.shields.io/node/v/claude-room)](package.json)
+
 **Watch your Claude Code agents work as tiny pixel office workers, and see at a glance who needs you.**
 
 Every Claude Code session walks into a little office. It types at its desk when it edits code,
@@ -19,7 +23,11 @@ line**. Everything you see comes from real Claude Code hook events. Nothing is f
 
 ## Quick start
 
-Needs Node 18.18 or newer and Claude Code.
+Needs Node 18.18 or newer and Claude Code. Claude Room has two parts: the **office** (a small
+local web page) and the **hooks** (they tell the office what Claude Code is doing). Pick one
+way to add the hooks:
+
+**Option A: npm only (one command)**
 
 ```bash
 npx claude-room
@@ -28,6 +36,25 @@ npx claude-room
 The first run shows exactly what it will add to `~/.claude/settings.json`, makes a backup and
 asks before changing anything. Then it opens `http://localhost:4777`. Start (or restart)
 Claude Code in any project and your agents walk in.
+
+**Option B: Claude Code plugin (nothing written to `settings.json`)**
+
+In Claude Code:
+
+```text
+/plugin marketplace add harpreetkbadhan/claude-room
+/plugin install pixel-room@pixel-room
+```
+
+Restart Claude Code, then open the office in a terminal with `npx claude-room`. See
+[Claude Code plugin](#or-install-the-hooks-as-a-claude-code-plugin) for details.
+
+Use it often? Install it once instead of using `npx` each time:
+
+```bash
+npm install -g claude-room
+claude-room
+```
 
 Just want to look? Open `http://localhost:4777/?demo` for a made-up office that runs without
 Claude Code.
@@ -50,19 +77,33 @@ Claude Code.
 
 ### Or: install the hooks as a Claude Code plugin
 
-Prefer not to have anything written into `settings.json`? The package is also a Claude Code
-plugin, named `pixel-room` (plugin names starting with `claude-` are reserved for Anthropic).
-It bundles the same hooks, pointing at the emitter that ships inside the package:
+Prefer not to have anything written into `settings.json`? The npm package is also a Claude Code
+plugin, named `pixel-room`. It bundles the same hooks, pointing at the emitter that ships
+inside the package.
 
-```text
-/plugin marketplace add harpreetkbadhan/claude-room
-/plugin install pixel-room@pixel-room
-```
+1. In Claude Code, add this repo as a plugin marketplace and install the plugin:
 
-Restart Claude Code, then run `npx claude-room` as usual to open the office. When the plugin is
-enabled, `npx claude-room` doesn't offer to add settings hooks, and `npx claude-room doctor`
-reports `Hooks installed (plugin)`. If you used `npx claude-room install` before, run
-`npx claude-room uninstall` so events aren't sent twice (doctor warns about this).
+   ```text
+   /plugin marketplace add harpreetkbadhan/claude-room
+   /plugin install pixel-room@pixel-room
+   ```
+
+   Or pick it from the list: run `/plugin`, open **Discover**, and choose **pixel-room**.
+
+2. Restart Claude Code so the hooks load.
+3. Open the office in a terminal: `npx claude-room`. The plugin only sends events; the office
+   is what you look at.
+4. Check it: `npx claude-room doctor` should say `Hooks installed (plugin)`.
+
+When the plugin is enabled, `npx claude-room` doesn't offer to add settings hooks. If you used
+`npx claude-room install` before, run `npx claude-room uninstall` so events aren't sent twice
+(doctor warns about this).
+
+| In a terminal                                   | What it does                        |
+| ----------------------------------------------- | ----------------------------------- |
+| `claude plugin update pixel-room@pixel-room`    | Get the newest version              |
+| `claude plugin disable pixel-room@pixel-room`   | Pause the hooks (office goes quiet) |
+| `claude plugin uninstall pixel-room@pixel-room` | Remove the plugin                   |
 
 To try the plugin from a clone: `pnpm build && claude --plugin-dir .`
 
