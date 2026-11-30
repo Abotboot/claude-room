@@ -17,7 +17,7 @@ reads at the bookshelf, runs commands at the server rack and looks out of the wi
 searches the web. When it needs your permission it **walks to the BOSS desk (you) and waits in
 line**. Everything you see comes from real Claude Code hook events. Nothing is faked.
 
-<p align="center"><img src="docs/demo.gif" alt="Claude Room in action: pixel agents typing, reading and waiting at the boss desk" width="800"></p>
+<p align="center"><img src="docs/demo.gif" alt="Claude Room in action: tests pass and confetti falls, a commit rings a bell, a push launches a rocket past the window" width="720"></p>
 
 <p align="center"><img src="docs/screenshots/office.png" alt="The office: three agents at work, one waiting at the boss desk, the boss queue in the sidebar" width="900"></p>
 
