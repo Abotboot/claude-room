@@ -107,6 +107,9 @@ export function newspaper(
     )} changed.`,
     `${plural(pass, 'passing test run')} and ${plural(fail, 'failing one')}.`,
     `${plural(s.boss.visits, 'visit')} to the boss desk.`,
+    s.workflows.runs > 0
+      ? `${plural(s.workflows.runs, 'big helper run')}, with ${plural(s.workflows.helpers, 'helper')} in all.`
+      : null,
     day ? `The busiest day was ${day}.` : null,
     `The office cat napped for ${plural(catNapHours, 'hour')}.`,
   ].filter((x): x is string => x !== null);

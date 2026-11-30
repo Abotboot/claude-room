@@ -23,6 +23,9 @@ export function forPhone(msg: ServerMessage): ServerMessage {
       return { ...msg, entry: privateLog([msg.entry])[0] ?? msg.entry };
     case 'github':
       return { ...msg, github: githubOff() };
+    // Workflow boards stay on this computer: phones get none.
+    case 'workflows':
+      return { ...msg, runs: [] };
     default:
       return msg;
   }

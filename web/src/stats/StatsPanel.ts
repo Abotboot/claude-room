@@ -85,7 +85,10 @@ function body(s: DayStats, cost: number | null): HTMLElement[] {
   if (s.busiest) {
     busy.append('Busiest: ', el('b', '', s.busiest.name), ` · ${s.busiest.tools} tool calls`);
   } else busy.textContent = 'No one has used a tool yet today.';
-  return [tiles, busy, heatmap(s.hourly)];
+  const { runs, helpers } = s.workflows;
+  const flows =
+    runs > 0 ? [el('p', 'stat-busiest', `Helper runs: ${runs} · ${helpers} helpers in all`)] : [];
+  return [tiles, busy, ...flows, heatmap(s.hourly)];
 }
 
 /** Badges: earned ones bright, the rest dim with a progress bar and what they unlock. */

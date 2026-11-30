@@ -36,6 +36,8 @@ import {
 } from './http';
 import { agentCwds, createGithubFeed, type GithubOptions } from './github/feed';
 import type { GithubView } from '../shared/github';
+import type { WorkflowBoard } from '../shared/workflows';
+import { createWorkflowFeed, seedEvents } from './workflow-feed';
 import { createChallengeGuard } from './hook-auth';
 import { createRateLimiter, type RateRule } from './rate-limit';
 import { toolCallKey } from './tool-key';
@@ -162,7 +164,8 @@ export type ServerMessage =
   | { type: 'event'; entry: LogEntry }
   | { type: 'note'; note: Note }
   | { type: 'config'; config: RoomConfig }
-  | { type: 'github'; github: GithubView };
+  | { type: 'github'; github: GithubView }
+  | { type: 'workflows'; runs: WorkflowBoard[] };
 
 export async function startServer(opts: RoomServerOptions = {}): Promise<RoomServer> {
   const host = opts.host ?? '127.0.0.1';
@@ -232,6 +235,12 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       feed === 'phone' ? forPhone(msg) : feed === 'tool' ? withoutApprovals(msg) : msg,
     );
   const broadcast = (msg: ServerMessage) => clients.broadcast((feed) => encode(msg, feed));
+
+  const workflows = createWorkflowFeed({
+    now,
+    seed: seedEvents(store, now()),
+    onChange: (runs) => broadcast({ type: 'workflows', runs }),
+  });
 
   const github = createGithubFeed(opts.github ?? null, {
     cwds: () => agentCwds(state),
@@ -394,6 +403,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     const event = redactEvent(parsed);
     persist(event);
     setState(reduceEvent(event, raw));
+    workflows.add(event);
     // Typed in the terminal: the waiting message hook stops; a new one starts after this turn.
     // A prompt Claude Code makes itself (a woken session, a task notification) starts with "<".
     if (event.agentId === null && event.kind === 'prompt' && typedPrompt(raw)) {
@@ -508,12 +518,16 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       });
       ws.send(encode({ type: 'hello', state, log, config, approvals: broker.list() }, feed));
       ws.send(encode({ type: 'github', github: github.view() }, feed));
+      ws.send(encode({ type: 'workflows', runs: workflows.boards() }, feed));
       // GitHub is polled only while a page on this computer is open.
       if (feed === 'page') github.pageOpened();
     });
   });
 
-  const timer = setInterval(() => setState(tick(state, now())), opts.tickMs ?? 1_000);
+  const timer = setInterval(() => {
+    setState(tick(state, now()));
+    workflows.tick();
+  }, opts.tickMs ?? 1_000);
   timer.unref();
 
   await new Promise<void>((resolve, reject) => {
