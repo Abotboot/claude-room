@@ -10,8 +10,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * into a private folder, with Vite's manifest to follow the imports.
  */
 
-/** The main entry file of the branch base (feat/fun at 062df90), in bytes. */
-const MAIN_BASE_BYTES = 808_772;
+/**
+ * The main entry file of the branch base (feat/fun at 062df90), in bytes, plus 7,177 bytes
+ * from splitting boot() into web/src/boot (shared state reads become property names, which
+ * the minifier keeps). That split is not games code, so the games budget below is unchanged.
+ */
+const MAIN_BASE_BYTES = 808_772 + 7_177;
 /** What the games switch, the shop hook and the palette entries may add to it. */
 const MAIN_GROWTH_LIMIT = 5 * 1024;
 /** A name only the shop's catalog has: it must be in the games file, never the main one. */

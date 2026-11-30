@@ -222,7 +222,7 @@ button {
   color: var(--card-ink);
   background: var(--field);
   border: 2px solid var(--field-line);
-  padding: 4px 6px;
+  padding: 4px 8px;
 }
 .settings-empty {
   margin: 4px 0 0;

@@ -49,17 +49,15 @@ export function parsePrSnapshot(raw: unknown): PrSnapshot | null {
 export function prSnapshot(view: GithubView | null): PrSnapshot | null {
   if (!view || view.state !== 'ready') return null;
   return Object.fromEntries(
-    view.prs
-      .slice(0, MAX_SNAPSHOT)
-      .map((p) => [
-        prKey(p.repo, p.number),
-        {
-          title: cleanText(p.title, MAX_SNAPSHOT_TITLE),
-          checks: p.checks,
-          branch: p.branch,
-          mine: p.mine,
-        },
-      ]),
+    view.prs.slice(0, MAX_SNAPSHOT).map((p) => [
+      prKey(p.repo, p.number),
+      {
+        title: cleanText(p.title, MAX_SNAPSHOT_TITLE),
+        checks: p.checks,
+        branch: p.branch,
+        mine: p.mine,
+      },
+    ]),
   );
 }
 
@@ -83,12 +81,7 @@ const repoOf = (key: string): string => key.slice(0, key.lastIndexOf('#'));
  * pull requests for repos (and branches) agents in the office work in now, and only so many:
  * one that dropped off for any of those reasons may well be open still.
  */
-function stillWatched(
-  key: string,
-  seen: PrSeen,
-  view: GithubView,
-  beforeCapped: boolean,
-): boolean {
+function stillWatched(key: string, seen: PrSeen, view: GithubView, beforeCapped: boolean): boolean {
   if (beforeCapped || view.prs.length >= MAX_PRS) return false;
   const repo = repoOf(key);
   const desks = view.desks.filter((d) => d.repo === repo);
