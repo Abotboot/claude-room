@@ -1,6 +1,7 @@
 import type { ActivityKind } from './labels';
 import type { LogEntry } from './log';
 import type { Agent, RoomState } from './state';
+import { privateWatch } from './stuck';
 
 /** Shown instead of a permission question while privacy mode is on. */
 export const PRIVATE_QUESTION = 'Needs your OK';
@@ -29,7 +30,10 @@ function privateAgent(a: Agent): Agent {
     a.todos.length === 0 &&
     a.detail === null &&
     a.thought === null &&
-    !a.effect?.label
+    !a.effect?.label &&
+    a.stuck === null &&
+    a.watch.failLabel === null &&
+    a.watch.editLabel === null
   )
     return a;
   return {
@@ -41,6 +45,9 @@ function privateAgent(a: Agent): Agent {
     // The monitor zoom's code and commands never reach a privacy view.
     detail: null,
     thought: null,
+    // The stuck line keeps its reason, never the command or file name.
+    stuck: a.stuck ? { ...a.stuck, text: a.stuck.plain } : null,
+    watch: privateWatch(a.watch),
   };
 }
 
