@@ -72,8 +72,18 @@ describe('phone feed', () => {
     expect(update.type === 'approvals' && update.items).toEqual([]);
   });
 
-  it('passes notes and config through', () => {
+  it('passes config through without the daily budget', () => {
     const msg = { type: 'config' as const, config: emptyConfig() };
-    expect(forPhone(msg)).toBe(msg);
+    expect(forPhone(msg)).toEqual(msg);
+    const budgeted = { type: 'config' as const, config: { ...emptyConfig(), dailyBudgetUsd: 5 } };
+    expect(forPhone(budgeted)).toEqual(msg);
+    const hello = forPhone({
+      type: 'hello',
+      state: createRoom(),
+      log: [],
+      config: budgeted.config,
+      approvals: [],
+    });
+    expect(hello.type === 'hello' && hello.config).toEqual(emptyConfig());
   });
 });

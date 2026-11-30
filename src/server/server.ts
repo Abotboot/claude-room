@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer } from 'ws';
 import { APPROVAL_WAIT_MS, auditLine, type PendingApproval } from '../shared/approvals';
-import { emptyConfig, type RoomConfig } from '../shared/config';
+import { emptyConfig, withDailyBudget, type RoomConfig } from '../shared/config';
 import { toRoomEvent, transcriptRef, type RoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
 import { agentKey, applyMeta, createRoom, reduce, resolveAsk, tick } from '../shared/reducer';
@@ -480,7 +480,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     }
     if (url === '/api/state')
       return send(res, 200, viewer === 'phone' ? privateState(state) : state);
-    if (url === '/api/config') return send(res, 200, config);
+    if (url === '/api/config')
+      return send(res, 200, viewer === 'phone' ? withDailyBudget(config, null) : config);
     if (url === '/api/events' || url.startsWith('/api/events?')) {
       try {
         return handleEvents(new URL(url, 'http://localhost'), res);
