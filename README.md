@@ -155,6 +155,7 @@ and screen readers.
 | Posters and plants    | A quick picker to put the posters up or down and choose each plant.                                                                              |
 | GitHub rack           | Your open pull requests with their checks, and pull requests waiting for your review (see [GitHub in the office](#github-in-the-office-opt-in)). |
 | Mail tray             | How many GitHub notifications are unread, the latest few titles and a link to all of them.                                                       |
+| Workflow board        | Helper runs on show: progress, time running and the latest results (see [Workflow board](#workflow-board)).                                      |
 
 Cards only show what the rest of the page already shows: privacy mode keeps hiding questions,
 task names and costs, and **Hide project names** hides them here too. In kiosk mode and on a
@@ -212,6 +213,22 @@ reason and hides the command and file name.
 
 <p align="center"><img src="docs/screenshots/stuck.png" alt="The monitor of a stuck agent: Looks stuck: npm test failed 4 times in 1 minute" width="720"></p>
 
+### Workflow board
+
+When one session runs many helpers side by side (3 or more busy at once, or started within 2
+minutes of each other), a flip chart goes up by the boss desk. It shows how many helpers have
+finished and a progress bar: green for done, red for failed, amber for still running. Click it,
+or open the command palette and pick **Open the workflow board**, for the card: the session's
+name, helpers done, running and failed, how long the run has taken, and the last 5 helpers to
+finish with the first line of their answer when Claude Code sends one.
+
+Everything comes from the hook events the office already gets. A helper counts as failed when
+its last step failed, when its session ended before it finished, or when it has been silent for
+an hour. The board comes down 10 minutes after the run ends; today's stats and the weekly
+newspaper still count the run. Privacy mode hides the results, and phones get no board.
+
+<p align="center"><img src="docs/screenshots/workflow-board.png" alt="The workflow board card: eight helpers for one session, a progress bar, and the latest results" width="720"></p>
+
 ### Replay
 
 Press **Replay** (or open `http://localhost:4777/?replay`) to scrub through the last 24 hours at
@@ -222,7 +239,7 @@ Press **Replay** (or open `http://localhost:4777/?replay`) to scrub through the 
 ### Day stats and recording
 
 **Stats** opens today's wall: files changed, tests passed and failed, commits, estimated cost,
-boss visits, average wait, the busiest agent and activity by hour.
+boss visits, average wait, the busiest agent, helper runs and activity by hour.
 
 **Record 10s** saves a clip of the office. The button next to it switches between **WebM**
 video and **GIF** (480 px wide, easy to drop into a chat or a pull request). To record an
@@ -336,8 +353,8 @@ counts only. The time you last looked is kept in this browser.
 
 Press **Ctrl+K** (**Cmd+K** on a Mac) for the command palette: type a few letters to find an
 agent (watch its monitor or open its conversation), any office item's card, the lighting, page
-theme or office colours, privacy mode, settings, replay, today's stats or what happened while
-you were away. ↑ and ↓ choose, Enter runs, Esc closes and puts focus back where it was. Press
+theme or office colours, privacy mode, settings, replay, today's stats, the workflow board or
+what happened while you were away. ↑ and ↓ choose, Enter runs, Esc closes and puts focus back where it was. Press
 **?** for the list of keyboard shortcuts. Neither key does anything while you type in a text field. The palette offers only
 what the page shows: privacy mode keeps conversations out, phones get agents and items only,
 and the kiosk and stream overlay have no palette.
