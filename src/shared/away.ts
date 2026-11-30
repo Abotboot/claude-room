@@ -58,9 +58,15 @@ export interface AwaySummary {
   readonly github: readonly GithubChange[];
   /** Spent while away, in USD (null when not known). */
   readonly costUsd: number | null;
+  /** Not every event could be read (a very busy break): the counts may be low. */
+  readonly partial: boolean;
 }
 
 export interface AwayInput {
+  /**
+   * Stored events, oldest first: the window [from, to] plus a short lookback before `from`,
+   * which only sets each agent's todo list as it was when you left.
+   */
   readonly events: readonly RoomEvent[];
   readonly from: number;
   readonly to: number;
@@ -68,6 +74,8 @@ export interface AwayInput {
   readonly agents: readonly Agent[];
   readonly github?: readonly GithubChange[];
   readonly costUsd?: number | null;
+  /** The history was cut short (too many events to read them all). */
+  readonly partial?: boolean;
 }
 
 type Agents = ReadonlyMap<string, Agent>;
@@ -133,9 +141,14 @@ function failuresIn(events: readonly RoomEvent[], here: Agents): AwayFailure[] {
   return [...by.values()].sort((a, b) => b.count - a.count).slice(0, AWAY_TOP);
 }
 
-/** Tasks that moved into Done, replaying each agent's list through the window. */
+/**
+ * Tasks that moved into Done while you were away. Each agent's list is replayed from the
+ * events before `from` (the lookback) so the first completion in the window counts too;
+ * never from the live list, which is already the end state.
+ */
 function tasksIn(
   events: readonly RoomEvent[],
+  from: number,
   here: Agents,
 ): Pick<AwaySummary, 'tasksDone' | 'tasksBy'> {
   const lists = new Map<string, readonly Todo[]>();
@@ -143,10 +156,10 @@ function tasksIn(
   for (const e of events) {
     if (!e.todos) continue;
     const id = agentKey(e);
-    const prev = lists.get(id) ?? here.get(id)?.todos ?? [];
+    const prev = lists.get(id) ?? [];
     const next = applyTodoChange(prev, e.todos);
     lists.set(id, next);
-    const n = newlyDone(prev, next);
+    const n = e.at >= from ? newlyDone(prev, next) : 0;
     if (n > 0) done.set(id, { n: (done.get(id)?.n ?? 0) + n, agent: agentOf(e, here) });
   }
   const all = [...done.values()];
@@ -162,7 +175,11 @@ export function awaySummary(input: AwayInput): AwaySummary | null {
   const finished = finishedIn(events, here);
   const waiting = waitingNow(input.agents);
   const failCount = events.filter((e) => e.kind === 'tool_fail').length;
-  const tasks = tasksIn(events, here);
+  const tasks = tasksIn(
+    input.events.filter((e) => e.at <= to),
+    from,
+    here,
+  );
   const github = input.github ?? [];
   const cost = input.costUsd ?? null;
   const costUsd = cost !== null && Number.isFinite(cost) && cost >= MIN_COST ? cost : null;
@@ -176,5 +193,6 @@ export function awaySummary(input: AwayInput): AwaySummary | null {
     costUsd !== null;
   if (!happened) return null;
   const failures = failuresIn(events, here);
-  return { from, to, finished, waiting, failCount, failures, ...tasks, github, costUsd };
+  const partial = input.partial === true;
+  return { from, to, finished, waiting, failCount, failures, ...tasks, github, costUsd, partial };
 }

@@ -8,7 +8,7 @@ import {
 } from '../src/shared/away-github';
 import { awayLines, awaySince, type AwayWords } from '../src/shared/away-lines';
 import { toRoomEvent, type RoomEvent } from '../src/shared/events';
-import { githubOff, type GithubPr, type GithubView } from '../src/shared/github';
+import { githubOff, MAX_PRS, type GithubPr, type GithubView } from '../src/shared/github';
 import { createRoom, reduce } from '../src/shared/reducer';
 import type { Agent } from '../src/shared/state';
 
@@ -141,6 +141,58 @@ describe('awaySummary', () => {
     expect(s?.tasksBy?.name).toBe('shop');
   });
 
+  it('counts from the list as it was when you left, not the live one', () => {
+    const todo = (todos: object[]) =>
+      hook(shop, 'PreToolUse', { tool_name: 'TodoWrite', tool_input: { todos } });
+    const list = (a: string, b: string) => [
+      { content: 'one', status: a, activeForm: 'one' },
+      { content: 'two', status: b, activeForm: 'two' },
+    ];
+    const events = [
+      ev(FROM - 60_000, todo(list('pending', 'pending'))),
+      ev(min(2), todo(list('completed', 'pending'))),
+      ev(min(3), todo(list('completed', 'completed'))),
+    ];
+    // Live agent: its list now is all done, which must not be the starting point.
+    expect(summary(events)?.tasksDone).toBe(2);
+    // Completions before you left do not count.
+    const early = [
+      ev(FROM - 120_000, todo(list('pending', 'pending'))),
+      ev(FROM - 60_000, todo(list('completed', 'pending'))),
+      ev(min(3), todo(list('completed', 'completed'))),
+    ];
+    expect(summary(early)?.tasksDone).toBe(1);
+  });
+
+  it('counts a task finished by an agent that has since gone home', () => {
+    const todo = (status: string) =>
+      hook(shop, 'PreToolUse', {
+        tool_name: 'TodoWrite',
+        tool_input: { todos: [{ content: 'ship it', status, activeForm: 'ship' }] },
+      });
+    const events = [
+      ev(FROM - 60_000, todo('in_progress')),
+      ev(min(2), todo('completed')),
+      ev(min(3), hook(shop, 'SessionEnd')),
+    ];
+    const s = awaySummary({ events, from: FROM, to: TO, agents: [] });
+    expect(s?.tasksDone).toBe(1);
+    expect(s?.tasksBy).toMatchObject({ name: 'shop', here: false });
+    // Lookback events alone are no news.
+    expect(awaySummary({ events: events.slice(0, 1), from: FROM, to: TO, agents: [] })).toBeNull();
+  });
+
+  it('says when the history was cut short', () => {
+    const s = summary([ev(min(1), hook(shop, 'Stop'))], { partial: true });
+    expect(s?.partial).toBe(true);
+    expect(awayLines(s as AwaySummary, words()).at(-1)).toMatchObject({
+      key: 'partial',
+      text: 'Counts may be incomplete: there was too much to read.',
+      target: null,
+    });
+    expect(summary([ev(min(1), hook(shop, 'Stop'))])?.partial).toBe(false);
+  });
+
   it('keeps GitHub changes and the cost, and ignores events outside the window', () => {
     const change = { kind: 'opened', key: 'me/shop#1', title: 'Fix', checks: 'pending' } as const;
     const s = summary([ev(TO + 1, hook(shop, 'Stop'))], { github: [change], costUsd: 1.5 });
@@ -158,27 +210,36 @@ const pr = (n: number, checks: GithubPr['checks'], title = `PR ${n}`): GithubPr 
   mine: true,
   checks,
 });
-const view = (prs: GithubPr[]): GithubView => ({ ...githubOff(), state: 'ready', prs });
+const desk = (repo: string, branch: string) => ({ cwd: `/w/${branch}`, repo, branch, pr: null });
+const view = (prs: GithubPr[], desks = [desk('me/shop', 'main')]): GithubView => ({
+  ...githubOff(),
+  state: 'ready',
+  prs,
+  desks,
+});
 
 describe('GitHub while away', () => {
   it('snapshots only a ready card', () => {
     expect(prSnapshot(null)).toBeNull();
     expect(prSnapshot(githubOff())).toBeNull();
     expect(prSnapshot(view([pr(1, 'success')]))).toEqual({
-      'me/shop#1': { title: 'PR 1', checks: 'success' },
+      'me/shop#1': { title: 'PR 1', checks: 'success', branch: 'b1', mine: true },
     });
   });
 
   it('parses a stored snapshot and drops anything odd', () => {
     const ok: PrSnapshot = { 'me/shop#1': { title: 'x', checks: 'failure' } };
     expect(parsePrSnapshot(ok)).toEqual(ok);
+    const full = { 'me/shop#1': { title: 'x', checks: 'none', branch: 'fix/a', mine: false } };
+    expect(parsePrSnapshot(full)).toEqual(full);
+    expect(parsePrSnapshot({ a: { title: 'x', checks: 'none', branch: 'a b' } })).toBeNull();
     expect(parsePrSnapshot({ a: { title: 'x', checks: 'green' } })).toBeNull();
     expect(parsePrSnapshot('nope')).toBeNull();
   });
 
   it('finds new, finished-check and closed pull requests', () => {
     const before = prSnapshot(view([pr(1, 'pending'), pr(2, 'success'), pr(3, 'none')]));
-    const now = prSnapshot(view([pr(1, 'failure'), pr(3, 'pending'), pr(4, 'pending')]));
+    const now = view([pr(1, 'failure'), pr(3, 'pending'), pr(4, 'pending')]);
     expect(githubChanges(before, now).map((c) => [c.kind, c.key, c.checks])).toEqual([
       ['opened', 'me/shop#4', 'pending'],
       ['checks', 'me/shop#1', 'failure'],
@@ -186,6 +247,35 @@ describe('GitHub while away', () => {
     ]);
     expect(githubChanges(null, now)).toEqual([]);
     expect(githubChanges(before, null)).toEqual([]);
+    expect(githubChanges(before, githubOff())).toEqual([]);
+  });
+
+  it('does not call a pull request closed when its agent left the office', () => {
+    const before = prSnapshot(view([pr(12, 'pending')]));
+    // The agent in me/shop went home: no desk there now, so the card stopped listing its PRs.
+    expect(githubChanges(before, view([], []))).toEqual([]);
+    // After a restart with an agent in another repo only.
+    expect(githubChanges(before, view([], [desk('me/blog', 'main')]))).toEqual([]);
+  });
+
+  it('does not call a pull request closed when its agent switched branch', () => {
+    const other: GithubPr = { ...pr(7, 'none'), mine: false };
+    const before = prSnapshot(view([other], [desk('me/shop', 'b7')]));
+    expect(githubChanges(before, view([], [desk('me/shop', 'main')]))).toEqual([]);
+    const gone = githubChanges(before, view([], [desk('me/shop', 'b7')]));
+    expect(gone.map((c) => [c.kind, c.key])).toEqual([['closed', 'me/shop#7']]);
+  });
+
+  it('skips closed when either list was cut at its cap, or the snapshot is from before', () => {
+    const many = Array.from({ length: 40 }, (_, i) => pr(i + 1, 'none'));
+    const before = prSnapshot(view(many));
+    expect(githubChanges(before, view([])).some((c) => c.kind === 'closed')).toBe(false);
+    const full = Array.from({ length: MAX_PRS }, (_, i) => pr(i + 100, 'none'));
+    const small = prSnapshot(view([pr(1, 'none')]));
+    expect(githubChanges(small, view(full)).some((c) => c.kind === 'closed')).toBe(false);
+    // Remembered by an older version: no branch or owner, so it is never called closed.
+    const old: PrSnapshot = { 'me/shop#1': { title: 'x', checks: 'none' } };
+    expect(githubChanges(old, view([]))).toEqual([]);
   });
 });
 

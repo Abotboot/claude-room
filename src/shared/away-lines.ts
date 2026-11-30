@@ -11,7 +11,7 @@ export type AwayTarget =
   | { readonly kind: 'github' }
   | { readonly kind: 'stats' };
 
-export type AwayTone = 'done' | 'wait' | 'fail' | 'tasks' | 'github' | 'cost';
+export type AwayTone = 'done' | 'wait' | 'fail' | 'tasks' | 'github' | 'cost' | 'note';
 
 export interface AwayLine {
   /** Stable and unique within one card. */
@@ -124,7 +124,17 @@ function githubLines(s: AwaySummary, w: AwayWords): AwayLine[] {
   }));
 }
 
-/** Every line on the card, most urgent first: waiting, failures, finished, tasks, GitHub, cost. */
+const PARTIAL: AwayLine = {
+  key: 'partial',
+  text: 'Counts may be incomplete: there was too much to read.',
+  tone: 'note',
+  target: null,
+};
+
+/**
+ * Every line on the card, most urgent first: waiting, failures, finished, tasks, GitHub, cost,
+ * then a note when the history was cut short.
+ */
 export function awayLines(s: AwaySummary, w: AwayWords): readonly AwayLine[] {
   const cost: AwayLine[] =
     s.costUsd === null
@@ -144,5 +154,6 @@ export function awayLines(s: AwaySummary, w: AwayWords): readonly AwayLine[] {
     ...tasksLine(s, w),
     ...githubLines(s, w),
     ...cost,
+    ...(s.partial ? [PARTIAL] : []),
   ];
 }

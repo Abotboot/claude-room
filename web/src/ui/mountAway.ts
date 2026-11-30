@@ -10,7 +10,7 @@ import { dayKey } from '../../../src/shared/cost-ledger';
 import type { GithubView } from '../../../src/shared/github';
 import { formatUsd } from '../../../src/shared/pricing';
 import type { Agent } from '../../../src/shared/state';
-import { loadHistory } from '../replay/history';
+import { loadHistoryRange } from '../replay/history';
 import { AwayCard } from './AwayCard';
 import { loadLastSeen, saveLastSeen, spentSince, type LastSeen } from './away-seen';
 
@@ -20,6 +20,8 @@ const SEEN_EVERY_MS = 60_000;
 const SETTLE_MS = 1_500;
 /** Opened by hand before any break: the last hour. */
 const FALLBACK_MS = 60 * 60_000;
+/** Read this far back before the break, only to know each agent's todo list when you left. */
+const TODO_LOOKBACK_MS = 6 * 60 * 60_000;
 
 export interface AwayDeps {
   readonly host: HTMLElement;
@@ -86,14 +88,18 @@ export function mountAway(deps: AwayDeps): MountedAway {
   };
 
   async function summarise(seen: LastSeen, now: number): Promise<AwaySummary | null> {
-    const events = await loadHistory(seen.at, now);
+    const [before, during] = await Promise.all([
+      loadHistoryRange(Math.max(0, seen.at - TODO_LOOKBACK_MS), seen.at - 1),
+      loadHistoryRange(seen.at, now),
+    ]);
     return awaySummary({
-      events,
+      events: [...before.events, ...during.events],
       from: seen.at,
       to: now,
       agents: deps.agents(),
-      github: githubChanges(seen.prs, prSnapshot(deps.github())),
+      github: githubChanges(seen.prs, deps.github()),
       costUsd: spentSince(seen, dayKey(now), deps.costToday()),
+      partial: !during.complete || !before.complete,
     });
   }
 

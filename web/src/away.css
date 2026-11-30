@@ -104,3 +104,6 @@ body.overlay .away-card,
 body.kiosk .away-card {
   display: none;
 }
+.away-line.away-note {
+  font-style: italic;
+}
