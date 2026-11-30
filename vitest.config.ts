@@ -48,6 +48,8 @@ export default defineConfig({
         'web/src/look/moods.ts',
         'web/src/ui/item-cards-github.ts',
         'web/src/scene/github-spots.ts',
+        'web/src/scene/workflow-spot.ts',
+        'web/src/ui/item-cards-workflow.ts',
         'web/src/ui/desk-card.ts',
         'web/src/net/socket.ts',
         'web/src/scene/scene-size.ts',

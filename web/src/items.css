@@ -150,3 +150,32 @@ a.item-link {
 body.overlay .item-view {
   display: none;
 }
+
+/* The workflow board's card: a whiteboard in a wooden frame. */
+.item-view.item-board {
+  border-color: #8a5a3a;
+  box-shadow:
+    inset 0 0 0 3px var(--card-sunk),
+    4px 4px 0 var(--edge);
+}
+.item-progress {
+  position: relative;
+  height: 10px;
+  margin: 2px 0 8px;
+  background: var(--card-sunk);
+  border: 2px solid var(--edge);
+}
+.item-progress > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.item-progress-done {
+  background: var(--card-ok);
+}
+.item-progress-failed {
+  background: var(--card-bad);
+}
+.item-progress-running {
+  background: var(--warn, #d9a441);
+}

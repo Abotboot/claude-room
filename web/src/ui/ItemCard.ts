@@ -1,6 +1,7 @@
 import { safeGithubUrl } from '../../../src/shared/github';
 import { focusKeys, type FocusKeys } from './focus-keys';
-import type { CardChoice, CardSection, ItemCardModel } from './item-card';
+import { barParts } from '../scene/workflow-spot';
+import type { CardChoice, CardProgress, CardSection, ItemCardModel } from './item-card';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag);
@@ -35,6 +36,24 @@ function link(text: string, href: string, key: string): HTMLAnchorElement {
   a.rel = 'noopener noreferrer';
   a.dataset.focus = key;
   return a;
+}
+
+/** A bar in three colours (done, failed, running), with the numbers for screen readers. */
+function progressBar(p: CardProgress): HTMLElement {
+  const bar = el('div', 'item-progress');
+  const finished = p.done + p.failed;
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', String(p.total));
+  bar.setAttribute('aria-valuenow', String(finished));
+  bar.setAttribute('aria-valuetext', `${finished} of ${p.total} finished`);
+  for (const part of barParts(p, 100)) {
+    const fill = el('span', `item-progress-${part.kind}`);
+    fill.style.left = `${part.x}%`;
+    fill.style.width = `${part.w}%`;
+    bar.append(fill);
+  }
+  return bar;
 }
 
 /**
@@ -75,6 +94,7 @@ export class ItemCard {
     this.shownKey = key;
     this.box.hidden = false;
     this.box.setAttribute('aria-label', model.title);
+    this.box.classList.toggle('item-board', model.look === 'board');
     const keys = focusKeys();
     const close = button('×', 'desk-close', () => this.handlers.onClose(), keys('close'));
     close.setAttribute('aria-label', `Close ${model.title}`);
@@ -125,7 +145,9 @@ export class ItemCard {
 
   private section(s: CardSection, keys: FocusKeys): HTMLElement[] {
     const heading = el('h3', 'desk-sub', s.heading);
-    if (s.rows.length === 0) return s.empty ? [heading, el('p', 'item-empty', s.empty)] : [];
+    const bar = s.progress ? [progressBar(s.progress)] : [];
+    if (s.rows.length === 0)
+      return s.empty ? [heading, ...bar, el('p', 'item-empty', s.empty)] : [];
     const list = el('ul', 'item-rows');
     for (const r of s.rows) {
       const li = el('li', 'item-row');
@@ -140,7 +162,7 @@ export class ItemCard {
       if (r.note) li.append(el('span', 'item-note', r.note));
       list.append(li);
     }
-    return [heading, list];
+    return [heading, ...bar, list];
   }
 
   private choices(choices: readonly CardChoice[], keys: FocusKeys): HTMLElement {

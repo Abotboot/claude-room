@@ -24,6 +24,8 @@ export interface PaletteDeps {
   readonly controls: boolean;
   /** Opens the "While you were away" card, or null where there is none. */
   readonly away?: (() => void) | null;
+  /** Opens the workflow board's card, or null where there is none (the stream overlay). */
+  readonly workflow?: (() => void) | null;
 }
 
 const $ = (id: string): HTMLElement | null => document.getElementById(id);
@@ -69,7 +71,11 @@ function readPage(deps: PaletteDeps): PaletteInput {
       stuck: a.stuck?.text ?? null,
     })),
     conversations: agents.some((a) => deps.conversation(a.id) !== null),
-    items: deps.items().map((s) => ({ id: s.id, label: menuLabel(s) })),
+    // The workflow board has its own command, there even while no board is up.
+    items: deps
+      .items()
+      .filter((s) => s.kind !== 'workflow')
+      .map((s) => ({ id: s.id, label: menuLabel(s) })),
     lighting: c ? lightingChoices() : [],
     pageThemes: c ? selectChoices('look-page') : [],
     moods: c ? selectChoices('look-mood') : [],
@@ -79,6 +85,7 @@ function readPage(deps: PaletteDeps): PaletteInput {
     stats: c && usable('stats-toggle'),
     settings: c && usable('settings-toggle'),
     away: !!deps.away,
+    workflow: !!deps.workflow,
   };
 }
 
@@ -122,6 +129,8 @@ function runAction(deps: PaletteDeps, help: ShortcutHelp, a: PaletteAction): voi
       return openWith(`${a.kind}-toggle`);
     case 'away':
       return deps.away?.();
+    case 'workflow':
+      return deps.workflow?.();
     case 'help':
       return help.open();
   }

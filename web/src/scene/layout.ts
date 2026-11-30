@@ -1,4 +1,5 @@
 import { RACK_FOOTPRINT } from './github-spots';
+import { EASEL_FOOTPRINT } from './workflow-spot';
 
 /**
  * Floor plan for the designed office background (1080×810, 2× pixel art).
@@ -138,6 +139,7 @@ export const LAYOUT: Layout = {
     FIXTURES.sofa,
     FIXTURES.sideTable,
     RACK_FOOTPRINT, // GitHub rack
+    EASEL_FOOTPRINT, // workflow board (kept clear even while it is away)
   ],
   walkableExtra: [r(26, 128, 60, 30)], // door mat
 };

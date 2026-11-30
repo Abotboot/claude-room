@@ -68,6 +68,16 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('live feed recovery', () => {
+  it('passes on valid workflow boards and drops malformed ones', () => {
+    const got: number[] = [];
+    const stop = connectLive({ ...handlers, onWorkflows: (b) => void got.push(b.length) }, deps);
+    last().open();
+    last().say({ type: 'workflows', runs: 'nope' });
+    last().say({ type: 'workflows', runs: [{ id: 'x' }] });
+    expect(got).toEqual([0, 0]);
+    stop();
+  });
+
   it('a hello replaces the log, so a reconnect never doubles the rows', () => {
     const stop = connectLive(handlers, deps);
     last().open();

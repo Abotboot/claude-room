@@ -75,6 +75,8 @@ import {
   saveStuckAlerts,
 } from './ui/local-prefs';
 import { mountGithub } from './ui/mountGithub';
+import { mountWorkflow } from './ui/mountWorkflow';
+import { WORKFLOW_ITEM } from './scene/hotspots';
 import { mountPalette } from './ui/mountPalette';
 import { mountAway, type MountedAway } from './ui/mountAway';
 import { scrollBehavior } from './ui/motion';
@@ -145,6 +147,13 @@ async function boot(): Promise<void> {
 
   // GitHub in the office: the rack and mail tray (never in the stream overlay).
   const github = view.overlay ? null : mountGithub(scene, actors);
+  // The workflow board: a flip chart while a helper run is on show (never in the overlay).
+  const workflow = view.overlay
+    ? null
+    : mountWorkflow(scene, actors, (up) => {
+        mounted?.setWorkflow(up);
+        mounted?.items.refresh();
+      });
 
   // Camera: fits the whole office, or glides into one desk (click a desk to zoom in).
   let focusDesk: number | null = null;
@@ -562,6 +571,7 @@ async function boot(): Promise<void> {
         escBlocked: () => monitor.isOpen || !!paper?.isOpen || statsPanel.isOpen,
         github: () => github?.view() ?? null,
         githubWhere: phone.phone ? 'phone' : demo ? 'demo' : 'local',
+        workflows: () => workflow?.boards() ?? [],
       },
       {
         opened: () => {
@@ -617,6 +627,7 @@ async function boot(): Promise<void> {
       openItem: (spot) => mounted?.items.open(spot),
       controls: !phone.phone,
       away: away ? () => away?.open() : null,
+      workflow: mounted ? () => mounted?.items.open(WORKFLOW_ITEM) : null,
     });
 
   const handlers: FeedHandlers = {
@@ -653,6 +664,7 @@ async function boot(): Promise<void> {
       approvals = items;
       refreshApprovals();
     },
+    onWorkflows: (boards) => workflow?.set(boards),
     onGithub: (v) => {
       github?.set(v);
       mounted?.items.refresh();
@@ -688,6 +700,7 @@ async function boot(): Promise<void> {
       github,
       layers: () => sceneLayers,
       items: () => mounted,
+      workflow,
     });
   }
   // The demo script (and its copy of the reducer) loads only for ?demo.

@@ -16,6 +16,7 @@ export type PaletteAction =
   | { readonly kind: 'replay' }
   | { readonly kind: 'stats' }
   | { readonly kind: 'away' }
+  | { readonly kind: 'workflow' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -62,6 +63,8 @@ export interface PaletteInput {
   readonly settings: boolean;
   /** "What happened while I was away" (not on phones or in the demo). */
   readonly away?: boolean;
+  /** The workflow board (helper runs), where the page has one. */
+  readonly workflow?: boolean;
 }
 
 const cmd = (
@@ -171,6 +174,17 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
         'summary',
         'catch up',
         'since',
+      ]),
+    );
+  if (input.workflow)
+    out.push(
+      cmd('workflow', 'Open the workflow board', 'View', { kind: 'workflow' }, '', [
+        'workflow',
+        'helpers',
+        'subagents',
+        'fan-out',
+        'parallel',
+        'progress',
       ]),
     );
   return out;
