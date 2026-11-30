@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer } from 'ws';
 import { APPROVAL_WAIT_MS, auditLine, type PendingApproval } from '../shared/approvals';
-import { emptyConfig, withDailyBudget, type RoomConfig } from '../shared/config';
+import { emptyConfig, type RoomConfig } from '../shared/config';
 import { toRoomEvent, transcriptRef, type RoomEvent } from '../shared/events';
 import { toLogEntry, type LogEntry } from '../shared/log';
 import { agentKey, applyMeta, createRoom, reduce, resolveAsk, tick } from '../shared/reducer';
@@ -45,7 +45,9 @@ import { createChallengeGuard } from './hook-auth';
 import { createRateLimiter, type RateRule } from './rate-limit';
 import { toolCallKey } from './tool-key';
 import { createLanAccess, type LanOptions, type Viewer } from './lan-access';
-import { forPhone, withoutApprovals } from './phone-feed';
+import { forPhone, phoneConfig, withoutApprovals } from './phone-feed';
+import { createGames } from './games/routes';
+import type { RateRule as GameRule } from './rate-limit';
 import { privateState } from '../shared/privacy';
 import { MONTH_MS, topProject } from '../shared/employee';
 import { serveStatic } from './static';
@@ -139,6 +141,10 @@ export interface RoomServerOptions {
   costBookFile?: string | null;
   /** Where the office level's counts are saved (levels.json); memory only when omitted. */
   levelFile?: string | null;
+  /** Games add-on: where the coin ledger is saved (coins.json); memory only when omitted. */
+  coinFile?: string | null;
+  /** Override the rate limits of the game routes (tests). */
+  gameLimits?: Readonly<Record<string, GameRule>>;
 }
 
 /** Asks a status check; a missing one or one that throws counts as off. */
@@ -264,9 +270,22 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     github: opts.github != null,
   });
 
+  /** Games add-on: no coin work at all until the office's config turns games on. */
+  const games = createGames({
+    file: opts.coinFile ?? null,
+    store,
+    now,
+    github: opts.github != null,
+    ...(opts.gameLimits ? { limits: opts.gameLimits } : {}),
+  });
+  games.setOn(config.games === true);
+
   const github = createGithubFeed(opts.github ?? null, {
     cwds: () => agentCwds(state),
-    onUpdate: (view) => broadcast({ type: 'github', github: view }),
+    onUpdate: (view) => {
+      games.github(view);
+      broadcast({ type: 'github', github: view });
+    },
   });
   /** GitHub data is for the page on this computer only (phones get the "off" view). */
   const handleGithub = (req: IncomingMessage, res: ServerResponse) =>
@@ -428,6 +447,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     const event = redactEvent(parsed);
     persist(event);
     levels.add(event);
+    games.add(event);
     setState(reduceEvent(event, raw));
     workflows.add(event);
     // Typed in the terminal: the waiting message hook stops; a new one starts after this turn.
@@ -453,6 +473,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
   const applyConfig = (next: RoomConfig) => {
     if (configFile) saveConfig(configFile, next);
     config = next;
+    games.setOn(next.games === true);
     broadcast({ type: 'config', config });
   };
 
@@ -476,6 +497,8 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
       if (messages && url === '/api/message/cancel')
         return void handleMessageCancel(messages, req, res).catch(fail);
     }
+    if (url.startsWith('/api/games/'))
+      return void games.handle(req, res, url, viewer === 'local').catch(fail);
     if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
     // The office's data is for its own page and local tools, never another site's page.
     if (url.startsWith('/api/') && isCrossSiteRead(req))
@@ -493,7 +516,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     if (url === '/api/state')
       return send(res, 200, viewer === 'phone' ? privateState(state) : state);
     if (url === '/api/config')
-      return send(res, 200, viewer === 'phone' ? withDailyBudget(config, null) : config);
+      return send(res, 200, viewer === 'phone' ? phoneConfig(config) : config);
     if (url === '/api/events' || url.startsWith('/api/events?')) {
       try {
         return handleEvents(new URL(url, 'http://localhost'), res);
@@ -564,6 +587,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
     workflows.tick();
     costs.tick();
     levels.tick();
+    games.tick();
   }, opts.tickMs ?? 1_000);
   timer.unref();
 
@@ -583,6 +607,7 @@ export async function startServer(opts: RoomServerOptions = {}): Promise<RoomSer
         tailer?.close();
         costs.flush();
         levels.flush();
+        games.flush();
         broker.closeAll();
         messages?.inbox.closeAll();
         github.close();
