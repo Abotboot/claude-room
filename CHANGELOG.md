@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.1
+
+### Fixed
+
+- Arcade: a question from a second agent now pauses the game too. The banner names the newest agent and shows "+N more" when several are waiting.
+- `status`, `doctor` and `stop` now find the office that belongs to your `CLAUDE_ROOM_HOME`, using the port it recorded, instead of always checking 4777.
+- On a first visit the "while you were away" card waits until the welcome tour is closed, so the two no longer overlap.
+
+### Changed
+
+- The release workflow skips a version that is already on npm instead of failing.
+
 ## 0.3.0 (first public release)
 
 Watch your Claude Code agents work as tiny pixel office workers.
