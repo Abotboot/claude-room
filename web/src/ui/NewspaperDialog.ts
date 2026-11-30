@@ -1,4 +1,5 @@
 import { lastWeek, newspaper, WEEK_MS, type Week } from '../../../src/shared/newspaper';
+import { fetchLevel } from '../net/level';
 import { loadHistory } from '../replay/history';
 import { VISITOR_RULES, visitorPresent } from '../scene/visitor-schedule';
 
@@ -72,8 +73,11 @@ export class NewspaperDialog {
     close.focus();
     let body: HTMLElement[];
     try {
-      const events = await loadHistory(week.from, week.to);
-      const p = newspaper(events, week, catNapHours(week), { hideNames: this.hideNames() });
+      const [events, level] = await Promise.all([loadHistory(week.from, week.to), fetchLevel()]);
+      const p = newspaper(events, week, catNapHours(week), {
+        hideNames: this.hideNames(),
+        levelUps: level?.levelUps ?? [],
+      });
       const list = el('ul', 'paper-stories');
       for (const s of p.stories) list.append(el('li', '', s));
       body = [

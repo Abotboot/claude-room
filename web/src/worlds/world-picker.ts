@@ -50,3 +50,22 @@ export function bindWorldPicker(
     onPick(picked);
   });
 }
+
+/**
+ * Greys out worlds the office has not unlocked yet (with the level that opens each). The world
+ * now picked always stays open. `isOpen(id, current)`; `needs(id)`: the level that opens it.
+ */
+export function lockWorlds(
+  isOpen: (id: string, current: string) => boolean,
+  needs: (id: string) => number,
+): void {
+  const select = document.getElementById('look-world');
+  if (!(select instanceof HTMLSelectElement)) return;
+  for (const o of select.options) {
+    const entry = WORLDS.find((w) => w.id === o.value);
+    if (!entry) continue;
+    const open = isOpen(o.value, select.value);
+    o.disabled = !open;
+    o.textContent = open ? entry.name : `${entry.name} (level ${needs(o.value)})`;
+  }
+}

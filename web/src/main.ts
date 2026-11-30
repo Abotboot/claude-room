@@ -80,6 +80,7 @@ import { mountGithub } from './ui/mountGithub';
 import { mountWorkflow } from './ui/mountWorkflow';
 import { WORKFLOW_ITEM } from './scene/hotspots';
 import { mountPalette } from './ui/mountPalette';
+import { mountLevel } from './ui/mountLevel';
 import { mountAway, type MountedAway } from './ui/mountAway';
 import { scrollBehavior } from './ui/motion';
 import { OptInsSection } from './ui/OptInsSection';
@@ -246,6 +247,7 @@ async function boot(): Promise<void> {
       applyExtras();
       mounted?.setLayers(classic ? sceneLayers : []);
       portrait?.setFramed(classic && hasEmployeeFrame(sceneLayers));
+      level?.sync();
       if (latest) rooms.show(latest);
     },
   });
@@ -369,12 +371,24 @@ async function boot(): Promise<void> {
   });
   bindMetersToggle((on) => director.setEnergyVisible(on));
   bindLookSettings((m) => mood.set(m));
+  // The office level: badge, card, decor and desks it opens, worlds it unlocks (not the overlay).
+  const level = view.overlay
+    ? null
+    : mountLevel({
+        actors,
+        live: !phone.phone && !params.has('demo'),
+        classic: () => worlds.classic(),
+        theme: () => office.sceneTheme(),
+        toast: (text) => toasts.note(text),
+        party: () => director.party(),
+      });
   let shownRoom: string | null = null;
   const rooms = createRooms(director, sidebar, decor, view.kiosk || view.overlay, (s, room) => {
     roomState = s;
     // Desk numbers are the room's own: a zoomed desk means a different desk in another room.
     if (shownRoom !== null && room !== shownRoom && focusDesk !== null) zoomDesk(null);
     shownRoom = room;
+    level?.setAgents(Object.values(s.agents));
     // Desk numbers here are the room's own, so clutter lands on the right desks.
     officeLook.setClutter(
       inReplay ? [] : clutterFor(Object.values(s.agents), Date.now(), officeLook.currentClutter),
@@ -650,6 +664,7 @@ async function boot(): Promise<void> {
       workflow: mounted ? () => mounted?.items.open(WORKFLOW_ITEM) : null,
       insights: openWeek,
       budget: phone.phone ? null : () => budget.guard.focus(),
+      level: level?.open ?? null,
     });
 
   const handlers: FeedHandlers = {

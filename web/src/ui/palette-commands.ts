@@ -19,6 +19,8 @@ export type PaletteAction =
   | { readonly kind: 'away' }
   | { readonly kind: 'workflow' }
   | { readonly kind: 'budget' }
+  | { readonly kind: 'level' }
+  | { readonly kind: 'unlock-all' }
   | { readonly kind: 'help' };
 
 export interface PaletteCommand {
@@ -71,6 +73,10 @@ export interface PaletteInput {
   readonly insights?: boolean;
   /** The daily budget field (the cost guard), where the page has settings. */
   readonly budget?: boolean;
+  /** The office level card, once the office said its level. */
+  readonly level?: boolean;
+  /** "Everything unlocked": on or off, or null where there is no such switch. */
+  readonly unlockAll?: boolean | null;
 }
 
 const cmd = (
@@ -214,6 +220,33 @@ function viewCommands(input: PaletteInput): PaletteCommand[] {
         'money',
         'guard',
       ]),
+    );
+  return [...out, ...levelCommands(input)];
+}
+
+function levelCommands(input: PaletteInput): PaletteCommand[] {
+  const out: PaletteCommand[] = [];
+  if (input.level)
+    out.push(
+      cmd('level', 'Open the office level', 'View', { kind: 'level' }, '', [
+        'level',
+        'grow',
+        'progress',
+        'unlock',
+        'xp',
+        'points',
+      ]),
+    );
+  if (input.unlockAll !== undefined && input.unlockAll !== null)
+    out.push(
+      cmd(
+        'unlock-all',
+        input.unlockAll ? 'Turn everything unlocked off' : 'Turn everything unlocked on',
+        'Look',
+        { kind: 'unlock-all' },
+        'Settings',
+        ['unlock', 'level', 'worlds', 'decor', 'all'],
+      ),
     );
   return out;
 }

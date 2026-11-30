@@ -1,0 +1,55 @@
+/* Office level: the badge in the bottom bar and the level card. */
+.seg button.level-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.level-num {
+  font-family: var(--pixel);
+}
+.level-bar {
+  display: inline-block;
+  position: relative;
+  width: 48px;
+  height: 8px;
+  background: var(--card-sunk);
+  border: 2px solid var(--edge);
+  overflow: hidden;
+}
+.level-fill {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.level-card .level-bar {
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 8px 0 4px;
+}
+.level-progress {
+  margin: 4px 0 10px;
+  font: 13px/1.5 var(--mono);
+}
+.level-stats,
+.level-ladder {
+  margin: 6px 0;
+  padding-left: 20px;
+  font: 13px/1.6 var(--mono);
+}
+.level-ladder li.locked {
+  color: var(--card-muted);
+}
+.level-ladder b {
+  font-family: var(--pixel);
+  font-size: 15px;
+  font-weight: normal;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .level-fill {
+    transition: width 0.6s ease-out;
+  }
+}
+.seg.level-seg[hidden] {
+  display: none;
+}
