@@ -12,7 +12,7 @@ import { DashGame } from './DashGame';
 import { pressesButton, type PlayableGame } from './game';
 import { GameView } from './GameView';
 import { MergeGame } from './MergeGame';
-import { bannerText, isNewWait, waitingAgent, type Waiting } from './needs-you';
+import { bannerText, newestWaiting, newWaits, waitingAgents, type Waiting } from './needs-you';
 import { addScore, loadBoard, resultLine, saveBoard, scoreText, type Board } from './scores';
 import { SquashGame } from './SquashGame';
 import { GAME_NAMES, type GameId, type Sound } from './types';
@@ -269,17 +269,20 @@ export class Arcade {
   }
 
   private checkWaiting(): void {
-    const w = waitingAgent(this.d.everyone());
-    this.waiting = w;
-    if (isNewWait(w, this.seen)) {
-      this.seen.add(w.key);
+    const all = waitingAgents(this.d.everyone());
+    const fresh = newWaits(all, this.seen);
+    if (fresh.length > 0) {
+      // Every new question pauses the game, even with someone already waiting.
+      fresh.forEach((w) => this.seen.add(w.key));
       this.dismissed = null;
       this.pause();
     }
+    const w = newestWaiting(all);
+    this.waiting = w;
     const show = w !== null && this.dismissed !== w.key;
     this.banner.hidden = !show;
     if (!w || !show) return;
-    this.bannerLine.textContent = bannerText(w);
+    this.bannerLine.textContent = bannerText(w, all.length - 1);
     this.bannerGo.textContent = `Go to ${w.name}`;
   }
 
