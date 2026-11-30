@@ -173,4 +173,32 @@ describe('computeInsights', () => {
     const none = computeInsights({ store: fake, book: () => null, github: false }, NOW, 7);
     expect(none.week.costUsd).toBeNull();
   });
+
+  it('reads both windows in one pass when the store can', () => {
+    const e = toRoomEvent(hooks.bashStart, NOW - 60_000);
+    if (!e) throw new Error('bad fixture');
+    const calls: number[] = [];
+    const fake: EventStore = {
+      kind: 'jsonl',
+      append: () => {},
+      range: () => {
+        throw new Error('range() should not be called once per day');
+      },
+      ranges: (spans, limit) => {
+        calls.push(spans.length);
+        expect(limit).toBe(DAY_LIMIT);
+        return spans.map((sp) => ({
+          events: e.at >= sp.from && e.at <= sp.to ? [e] : [],
+          truncated: false,
+        }));
+      },
+      toolCounts: () => ({}),
+      prune: () => 0,
+      close: () => {},
+    };
+    const s = computeInsights({ store: fake, book: () => null, github: false }, NOW, 7);
+    expect(calls).toEqual([14]);
+    expect(s.partial).toBe(false);
+    expect(s.week.events).toBe(1);
+  });
 });

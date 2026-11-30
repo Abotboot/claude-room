@@ -27,17 +27,24 @@ export function openJsonlStore(file: string): EventStore {
       });
   };
 
+  /** Events in [from, to], oldest first; stable sort keeps insertion order for equal times. */
+  const pick = (all: readonly RoomEvent[], from: number, to: number, limit: number) => {
+    const hits = all.filter((e) => e.at >= from && e.at <= to).sort((a, b) => a.at - b.at);
+    return { events: hits.slice(0, limit), truncated: hits.length > limit };
+  };
+
   return {
     kind: 'jsonl',
     append(event) {
       appendFileSync(file, `${JSON.stringify(withoutDetail(event))}\n`, { mode: 0o600 });
     },
     range(from, to, limit = DEFAULT_RANGE_LIMIT): EventRange {
-      // Stable sort keeps insertion order for equal timestamps.
-      const hits = readAll()
-        .filter((e) => e.at >= from && e.at <= to)
-        .sort((a, b) => a.at - b.at);
-      return { events: hits.slice(0, limit), truncated: hits.length > limit };
+      return pick(readAll(), from, to, limit);
+    },
+    ranges(spans, limit): EventRange[] {
+      if (spans.length === 0) return [];
+      const all = readAll();
+      return spans.map((s) => pick(all, s.from, s.to, limit));
     },
     toolCounts(from, to) {
       const out: Record<string, number> = {};

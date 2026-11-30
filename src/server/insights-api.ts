@@ -15,7 +15,7 @@ import {
   type WindowAcc,
 } from '../shared/insights';
 import { send } from './http';
-import type { EventStore } from './store/types';
+import { readSpans, type EventRange, type EventStore } from './store/types';
 
 export const DEFAULT_DAYS = 7;
 /** Both windows must fit in the 30 days the store keeps. */
@@ -44,19 +44,16 @@ export function parseInsightsQuery(params: URLSearchParams): InsightsQuery {
   return { ok: true, days: parsed.data.days ?? DEFAULT_DAYS };
 }
 
-function readWindow(
-  store: EventStore,
-  days: readonly DayWindow[],
-  start: WindowAcc,
-): { acc: WindowAcc; partial: boolean } {
-  let acc = start;
-  let partial = false;
-  for (const d of days) {
-    const { events, truncated } = store.range(d.start, d.end, DAY_LIMIT);
-    acc = foldWindow(acc, events);
-    partial ||= truncated;
-  }
-  return { acc, partial };
+interface Folded {
+  readonly acc: WindowAcc;
+  readonly partial: boolean;
+}
+
+function foldDays(days: readonly EventRange[], start: WindowAcc): Folded {
+  return days.reduce<Folded>(
+    (w, d) => ({ acc: foldWindow(w.acc, d.events), partial: w.partial || d.truncated }),
+    { acc: start, partial: false },
+  );
 }
 
 export interface InsightsSource {
@@ -68,9 +65,12 @@ export interface InsightsSource {
 /** Counts both windows from the store and the cost book. */
 export function computeInsights(src: InsightsSource, now: number, days: number): Insights {
   const windows = insightWindows(now, days);
-  const before = readWindow(src.store, windows.before, emptyWindow());
+  // One read for every day of both windows (the JSONL store then scans its file once).
+  const all = [...windows.before, ...windows.week].map((d) => ({ from: d.start, to: d.end }));
+  const read = readSpans(src.store, all, DAY_LIMIT);
+  const before = foldDays(read.slice(0, windows.before.length), emptyWindow());
   // Todo lists carry over, so a task finished this week counts even if it was made before.
-  const week = readWindow(src.store, windows.week, emptyWindow(before.acc.lists));
+  const week = foldDays(read.slice(windows.before.length), emptyWindow(before.acc.lists));
   const book = src.book();
   const keys = (w: readonly DayWindow[]) => w.map((d) => d.key);
   return buildInsights({
